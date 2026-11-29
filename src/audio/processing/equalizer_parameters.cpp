@@ -38,6 +38,7 @@ float amplitude(float db) noexcept
 
 EqualizerParameters::EqualizerParameters(pcm::StreamSpec spec, EqualizerConfig config)
     : config_{config}
+    , program_{EqualizerProgram::graphic(config.layout)}
 {
     if (!config_.valid())
         throw std::invalid_argument{"invalid equalizer configuration"};
@@ -47,47 +48,40 @@ EqualizerParameters::EqualizerParameters(pcm::StreamSpec spec, EqualizerConfig c
 
 void EqualizerParameters::adopt_settings(const EqualizerParameters& active) noexcept
 {
-    gains_ = active.gains_;
-    enabled_ = active.enabled_;
+    program_ = active.program_;
     publish();
 }
 
 void EqualizerParameters::configure(pcm::StreamSpec spec) noexcept
 {
     spec_ = spec;
-    num_bands_ = 0;
-
-    const units::Frequency highest{spec.sample_rate * config_.highest_band_share};
-
-    while (num_bands_ < config_.layout.count && config_.layout.center(num_bands_) <= highest)
-        ++num_bands_;
 
     publish();
 }
 
 units::Frequency EqualizerParameters::band_center(std::size_t index) const noexcept
 {
-    return config_.layout.center(index);
+    return index < program_.count ? program_.bands[index].frequency : units::Frequency{};
 }
 
 void EqualizerParameters::set_band_gain(std::size_t index, float db) noexcept
 {
-    if (index >= config_.layout.count || !std::isfinite(db))
+    if (index >= program_.count || !std::isfinite(db))
         return;
 
     const float limit{config_.max_band_gain_db};
-    gains_[index] = std::clamp(db, -limit, limit);
+    program_.bands[index].gain_db = std::clamp(db, -limit, limit);
     publish();
 }
 
 float EqualizerParameters::band_gain(std::size_t index) const noexcept
 {
-    return index < config_.layout.count ? gains_[index] : 0.0F;
+    return index < program_.count ? program_.bands[index].gain_db : 0.0F;
 }
 
 void EqualizerParameters::set_enabled(bool enabled) noexcept
 {
-    enabled_ = enabled;
+    program_.enabled = enabled;
     publish();
 }
 
@@ -96,18 +90,18 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
     // The identity section validates the query even for a bypassed or empty cascade.
     auto response = BiquadCoefficients{}.response_db(spec_, frequency);
 
-    if (!response || !enabled_)
+    if (!response || !program_.enabled)
         return response;
 
     *response = 20.0 * std::log10(static_cast<double>(amplitude(preamp_db_)));
 
-    for (std::size_t index = 0; index < num_bands_; ++index) {
-        // Zero-gain sections are identities, even at a removable endpoint singularity.
-        if (gains_[index] == 0.0F)
+    for (std::size_t index = 0; index < program_.count; ++index) {
+        const auto& authored = program_.bands[index];
+
+        if (!band_active(index) || (authored.uses_gain() && authored.gain_db == 0.0F))
             continue;
 
-        const auto coefficients = BiquadCoefficients::peaking(spec_, band_center(index),
-            config_.layout.quality, gains_[index]);
+        const auto coefficients = BiquadCoefficients::design(spec_, authored);
         const auto band = coefficients.response_db(spec_, frequency);
 
         if (!band)
@@ -119,25 +113,56 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
     return response;
 }
 
+bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcept
+{
+    if (!program.valid(config_.max_band_gain_db))
+        return false;
+
+    for (const auto& band : program.view()) {
+        if (band.enabled && band.frequency <= spec_.sample_rate * config_.highest_band_share) {
+            const auto peak = BiquadCoefficients::design(spec_, band).peak_db();
+
+            if (!peak || !std::isfinite(*peak))
+                return false;
+        }
+    }
+
+    program_ = program;
+    publish();
+
+    return true;
+}
+
+bool EqualizerParameters::band_active(std::size_t index) const noexcept
+{
+    return index < program_.count && program_.bands[index].enabled &&
+        program_.bands[index].frequency <= spec_.sample_rate * config_.highest_band_share;
+}
+
 void EqualizerParameters::publish() noexcept
 {
     EqualizerPublication::Bank prepared{};
-    prepared.num_bands = num_bands_;
-    prepared.enabled = enabled_;
-
+    prepared.enabled = program_.enabled;
+    prepared.generation = ++generation_;
     float lifted{0.0F};
 
-    for (std::size_t index = 0; index < num_bands_; ++index) {
-        const float gain{gains_[index]};
-        prepared.coefficients[index] =
-            BiquadCoefficients::peaking(spec_, band_center(index), config_.layout.quality, gain);
-        lifted = std::max(lifted, gain);
-        prepared.shaping = prepared.shaping || gain != 0.0F;
+    for (std::size_t index = 0; index < program_.count; ++index) {
+        if (!band_active(index))
+            continue;
+
+        const auto& band = program_.bands[index];
+        const auto slot = prepared.num_bands++;
+        prepared.coefficients[slot] = BiquadCoefficients::design(spec_, band);
+        const auto peak = prepared.coefficients[slot].peak_db();
+        // Sum section maxima: conservative for overlapping or separated resonances alike.
+        if (peak && *peak > 1e-7)
+            lifted += static_cast<float>(*peak);
+        prepared.shaping = prepared.shaping || !band.uses_gain() || band.gain_db != 0.0F;
     }
 
+    num_bands_ = prepared.num_bands;
     preamp_db_ = -lifted;
     prepared.preamp = amplitude(preamp_db_);
-
     publication_.publish(prepared);
 }
 

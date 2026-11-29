@@ -101,6 +101,26 @@ const BandLayout& Equalizer::layout() const noexcept
     return impl_->config.layout;
 }
 
+const EqualizerProgram& Equalizer::program() const noexcept
+{
+    return impl_->processing->parameters.program();
+}
+
+bool Equalizer::apply_program(const EqualizerProgram& program) noexcept
+{
+    return impl_->processing->parameters.apply_program(program);
+}
+
+bool Equalizer::band_active(std::size_t index) const noexcept
+{
+    return impl_->processing->parameters.band_active(index);
+}
+
+pcm::StreamSpec Equalizer::stream_spec() const noexcept
+{
+    return impl_->processing->parameters.stream_spec();
+}
+
 std::size_t Equalizer::num_bands() const noexcept
 {
     return impl_->processing->parameters.num_bands();

@@ -22,12 +22,14 @@
 
 #include "biquad.hpp"
 #include "equalizer_config.hpp"
+#include "equalizer_publication.hpp"
 
 #include <wiola/media/stream_spec.hpp>
 
 #include <array>
 #include <cstddef>
 #include <span>
+#include <vector>
 
 namespace wiola::audio {
 
@@ -53,8 +55,24 @@ public:
 
 private:
     EqualizerParameters& parameters_;
-    std::array<Biquad, BandLayout::max_count> filters_{};
-    std::size_t num_bands_{0};
+
+    struct State {
+        std::array<Biquad, BandLayout::max_count> filters{};
+        EqualizerPublication::Bank settings{};
+
+        void accept(const EqualizerPublication::Bank& bank) noexcept;
+        void process(std::span<float> samples) noexcept;
+    };
+
+    static constexpr std::size_t chunk_frames{128};
+    static constexpr double transition_seconds{0.01};
+    std::array<State, 2> states_{};
+    std::vector<float> scratch_;
+    std::size_t channels_{0};
+    std::size_t active_{0};
+    std::size_t transition_frames_{1};
+    std::size_t progress_{0};
+    bool transitioning_{false};
 };
 
 } // namespace wiola::audio

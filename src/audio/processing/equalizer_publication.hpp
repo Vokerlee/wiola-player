@@ -27,6 +27,7 @@
 #include <atomic>
 #include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 
 namespace wiola::audio {
@@ -38,6 +39,7 @@ class EqualizerPublication {
 public:
     struct Bank {
         std::array<BiquadCoefficients, BandLayout::max_count> coefficients{};
+        std::uint64_t generation{0};
         float preamp{1.0F};
         std::size_t num_bands{0};
         bool shaping{false};

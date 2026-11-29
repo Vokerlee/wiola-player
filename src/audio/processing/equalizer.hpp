@@ -21,6 +21,7 @@
 #pragma once
 
 #include "equalizer_config.hpp"
+#include "equalizer_program.hpp"
 
 #include <wiola/audio/stage.hpp>
 #include <wiola/media/stream_spec.hpp>
@@ -50,6 +51,13 @@ public:
 
     [[nodiscard]] const BandLayout& layout() const noexcept;
 
+    [[nodiscard]] const EqualizerProgram& program() const noexcept;
+    /// Validates the complete authored program and publishes it as one immutable bank.
+    /// Invalid programs leave settings, pending updates and processing history unchanged.
+    [[nodiscard]] bool apply_program(const EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool band_active(std::size_t index) const noexcept;
+    [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept;
+
     [[nodiscard]] std::size_t num_bands() const noexcept;
 
     [[nodiscard]] units::Frequency band_center(std::size_t index) const noexcept;
@@ -60,7 +68,7 @@ public:
     [[nodiscard]] float preamp() const noexcept;
 
     /// Control-thread query of the current steady-state response, including preamp and bypass.
-    /// Uses active bands and the exact float coefficients used for rendering. Accepts DC through
+    /// Uses active bands and the exact coefficients used for rendering. Accepts DC through
     /// Nyquist; an invalid frequency/rate or undefined section returns nullopt. This is not a
     /// transient/true-peak bound. Like the gain accessors, serialize it with parameter updates.
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;

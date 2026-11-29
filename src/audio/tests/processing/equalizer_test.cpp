@@ -338,9 +338,9 @@ TEST(EqualizerResponse, QueriesDoNotAllocateConsumeUpdatesOrChangeFilterHistory)
     EXPECT_FLOAT_EQ(inspected->band_gain(6), -3.0F);
 }
 
-// Baseline reproducer: the largest-band preamp does not cover the combined cascade.
-// Response magnitude is useful for finding this, but is not a transient peak guarantee.
-TEST(EqualizerResponse, RevealsTheCurrentHeadroomShortfallForOverlappingBoosts)
+// The original overlap reproducer now qualifies the conservative section-maximum budget.
+// A steady-state magnitude budget is still not an arbitrary transient peak guarantee.
+TEST(EqualizerResponse, BudgetsOverlappingBoostsWithoutRelyingOnOutputClipping)
 {
     const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
 
@@ -351,7 +351,7 @@ TEST(EqualizerResponse, RevealsTheCurrentHeadroomShortfallForOverlappingBoosts)
     const auto predicted = equalizer->response_db(between);
 
     ASSERT_TRUE(predicted);
-    EXPECT_GT(*predicted, 1.0);
+    EXPECT_LE(*predicted, 0.0001);
     EXPECT_NEAR(*predicted, response_db(equalizer, stereo, between), 0.1);
 
     wiola::testing::SineSource source{stereo, between, 0.9F};
@@ -367,7 +367,7 @@ TEST(EqualizerResponse, RevealsTheCurrentHeadroomShortfallForOverlappingBoosts)
     for (const float sample : block)
         peak = std::max(peak, std::abs(sample));
 
-    EXPECT_GT(peak, 1.0F);
+    EXPECT_LE(peak, 1.0F);
 }
 
 TEST(Equalizer, LeavesSamplesUntouchedWhileFlat)
@@ -477,8 +477,8 @@ TEST(Equalizer, TakesNoRoomForACut)
     EXPECT_FLOAT_EQ(equalizer->preamp(), 0.0F);
 }
 
-/// The room is for the largest lift, not for their sum.
-TEST(Equalizer, TakesTheRoomTheLargestBoostNeeds)
+/// Summing section maxima is conservative even when boosts overlap.
+TEST(Equalizer, BudgetsTheCombinedSectionMaxima)
 {
     const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
 
@@ -486,7 +486,7 @@ TEST(Equalizer, TakesTheRoomTheLargestBoostNeeds)
     equalizer->set_band_gain(5, 9.0F);
     run_once(equalizer);
 
-    EXPECT_FLOAT_EQ(equalizer->preamp(), -9.0F);
+    EXPECT_FLOAT_EQ(equalizer->preamp(), -12.0F);
 }
 
 TEST(Equalizer, RunsNeitherBandsNorPreampWhileTurnedOff)
