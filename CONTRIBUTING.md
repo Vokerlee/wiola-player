@@ -108,32 +108,83 @@ Configuration fetches miniaudio and, when needed, GoogleTest; building the full 
 
 ## Interface translations
 
+Choose **View → Language** to switch immediately. Wiola preserves playback, open documents,
+selection, layouts and unsaved editor drafts. Language packs are ordinary Qt `.qm` translation
+files: users can create and install one without compiling Wiola, changing C++ or editing a registry.
+
+### Create and share a language pack
+
+1. In Wiola, choose **View → Language → Export translation template…** and save the `.ts` file.
+   The exported template contains the current application messages and their English source text.
+2. Open it in [Qt Linguist](https://doc.qt.io/qt-6/linguist-translators.html), choose the target
+   language, and translate the messages. Qt provides a
+   [standalone Windows Linguist installer](https://download.qt.io/linguist_releases/), so the full
+   Qt SDK and a compiler are unnecessary.
+3. Preserve substitution arguments such as `%1`, `%2` and `%n`. Fill in the plural forms offered
+   by Linguist for that language and use its validation tools. Keep the original source text and
+   context unchanged; they identify messages in the player.
+4. Save the editable `.ts` source. Use Linguist's **Release As…** action to produce a `.qm` file
+   with a descriptive name, for example `French - Camille.qm`. With Qt command-line tools, the
+   equivalent is `lrelease French.ts -qm "French - Camille.qm"`.
+5. Choose **View → Language → Import language…** and select the `.qm` file. It appears in the
+   menu and is selected immediately. Share the `.qm` for installation and the `.ts` for others to
+   maintain the translation.
+
+Incomplete or older packs work: missing messages use English source text. Standard Qt controls
+use the corresponding Qt translation bundled with the build when available. The target language
+must be recognized by the Qt version used to build Wiola; malformed, unsupported and oversized
+catalogs are rejected. The current size limit is 8 MiB per pack.
+
+### Update or remove an installed pack
+
+Select the pack in **View → Language**, then choose **Replace selected pack…** to install its
+updated `.qm`. The replacement must target the same language. It reloads immediately, including
+when its language code has not changed. The installed identity stays the same even if the update
+has a different file name. For a new Wiola version, export a fresh template and reuse the existing
+translations in Qt Linguist; missing new messages continue to fall back to English.
+
+Different file names allow several variants of the same language to coexist with each other and
+with the bundled language. Importing an already installed file name reports a duplicate and
+preserves the existing file. Use replacement explicitly to update it.
+
+**Remove selected pack…** asks for confirmation. When removing the selected pack, Wiola first
+saves and applies a bundled fallback for that locale, or English if none is bundled. A failed
+preference save prevents removal. If deleting the file fails afterward, the fallback remains
+selected and the pack remains installed. Bundled languages cannot be replaced or removed.
+
+Packs are copied into `languages/` beside Wiola's settings file, using Qt's platform configuration
+location. The original imported file is not modified. File names identify installed variants;
+locale metadata inside the `.qm` determines the language and its native name. No manifest, JSON
+index or executable plugin is required. Failed validation or an interrupted atomic replacement
+preserves the existing pack. A selected pack that disappears between launches falls back to
+English. Saved choices refer to catalog identities rather than arbitrary paths.
+
+### Develop bundled translations
+
 Qt-specific localization lives in `src/qt/localization`; the playback engine and catalog data do
-not depend on it. Choose **View → Language** to switch immediately. A language change updates
-text in the existing views and preserves playback, selection and unsaved editor drafts.
+not depend on it. Use the ordinary Qt `Text::tr()` context for presentation text. `Text::bind` and
+`Text::on_change` attach explicit rendering callbacks to QObject lifetimes; `Text::make` constructs
+a text-bound widget/action. Translate complete sentences with `.arg()` substitutions and Qt
+numerus arguments. Mark deferred descriptor labels with
+`QT_TRANSLATE_NOOP("wiola::gui::Text", "Source text")` and translate them when displayed. Keep user
+names, metadata, object names and persisted IDs unchanged.
 
-Use the ordinary Qt `Text::tr()` context for presentation text. `Text::bind` and `Text::on_change`
-attach explicit rendering callbacks to QObject lifetimes; `Text::make` constructs a text-bound
-widget/action. Translate complete sentences with `.arg()` substitutions and Qt numerus arguments.
-Mark deferred descriptor labels with `QT_TRANSLATE_NOOP("wiola::gui::Text", "Source text")` and translate
-them when displayed. Keep user names, metadata, object names and persisted IDs unchanged.
-
-Add `translations/wiola_<locale>.ts` in that module, with the catalog language set to its Qt/BCP 47
-locale code. The menu discovers bundled catalog metadata and uses native language names. Update
-catalog sources explicitly, then use Qt Linguist to edit translations. The English catalog keeps
-only plural forms; ordinary English text falls back to its C++ source:
+Add `translations/wiola_<locale>.ts` in that module, with the catalog language set to its Qt locale
+code. The menu discovers catalog metadata and uses native language names. Update tracked catalog
+sources explicitly, then edit them with Qt Linguist. The English catalog keeps only plural forms:
+ordinary English text falls back to its C++ source.
 
 ```bash
 cmake --build build-debug --target wiola_localization_lupdate
 cmake --build build-debug --target wiola-player
 ```
 
-Normal builds compile TS catalogs into embedded QM resources without editing their sources.
-Windows cross-builds use the same host Linguist tools and include the catalogs in the executable;
-they do not require a new Qt SDK build. CMake discovers those tools from the host installation;
+Normal builds compile TS catalogs into embedded QM resources without editing tracked sources.
+They generate the complete exportable template as a build artifact with the same host Linguist
+tools, including in Windows cross-builds. This does not require a new Qt SDK build.
 `Qt6LinguistTools_DIR` can select a nonstandard host-tools package. Portable component builds need
-neither Linguist nor translations. The localization tests validate completeness, placeholders,
-Russian/English plurals, preference failures and live state retention.
+neither Linguist nor translations. Native C++ tests cover pack installation, replacement,
+removal, failure recovery, template export and live state retention.
 
 ## Source file headers
 

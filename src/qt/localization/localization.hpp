@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "language_catalog.hpp"
+#include "language_pack_store.hpp"
 
 #include <QLocale>
 #include <QObject>
@@ -32,13 +32,6 @@
 
 namespace wiola::gui {
 
-enum class LanguageError {
-    none,
-    unsupported,
-    catalog,
-    settings,
-};
-
 /// One application-owned session. Presentation borrows no translator or settings object.
 class Localization final : public QObject {
     Q_OBJECT
@@ -46,32 +39,46 @@ class Localization final : public QObject {
 public:
     explicit Localization(const QSettings& settings,
         QStringList system_languages = QLocale::system().uiLanguages(),
-        QString resource_root = ":/wiola/i18n");
+        QString resource_root = ":/wiola/i18n", QString pack_directory = {});
     ~Localization() override;
 
     [[nodiscard]] const std::vector<LanguageCatalog>& catalogs() const { return catalogs_; }
 
+    /// Empty means follow the system; otherwise this is a catalog selection key.
     [[nodiscard]] const QString& requested() const { return requested_; }
 
+    /// Locale metadata of the catalog currently supplying application text.
     [[nodiscard]] const QString& active() const { return active_; }
 
     [[nodiscard]] LanguageError restore_error() const { return restore_error_; }
 
     [[nodiscard]] LanguageError select(const QString& requested);
+    [[nodiscard]] LanguagePackResult install_pack(const QString& source, QString replace = {});
+    [[nodiscard]] LanguageError remove_pack(QString id);
+    [[nodiscard]] LanguageError export_template(const QString& destination) const;
+
+    [[nodiscard]] const QString& pack_directory() const { return packs_.directory(); }
 
 signals:
+    void catalogs_changed();
     void changed();
 
 private:
     LanguageError apply(const QString& requested, bool persist);
+    void reload_catalogs();
 
     QString settings_file_;
     QSettings::Format settings_format_;
-    QString qt_catalog_root_;
+    QString catalog_root_, qt_catalog_root_;
+    LanguagePackStore packs_;
     QStringList system_languages_;
     std::vector<LanguageCatalog> catalogs_;
-    std::unique_ptr<QTranslator> translator_, qt_translator_;
-    QString requested_, active_{"en"};
+    // QTranslator borrows this allocation; destroy the translator before releasing the bytes.
+    QByteArray translation_data_;
+    std::unique_ptr<QTranslator> translator_, qt_translator_, source_translator_;
+    QString requested_;
+    QString active_{"en"};
+    QString active_catalog_;
     LanguageError restore_error_{LanguageError::none};
 };
 

@@ -4,9 +4,6 @@
 <context>
     <name>wiola::gui::Text</name>
     <message numerus="yes">
-        <location filename="../tests/language_switch_test.cpp" line="513"/>
-        <location filename="../tests/language_switch_test.cpp" line="517"/>
-        <location filename="../tests/language_switch_test.cpp" line="518"/>
         <location filename="../../widgets/documents/workspace_document.cpp" line="186"/>
         <source>%n tracks</source>
         <translation>
@@ -71,7 +68,6 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../tests/language_switch_test.cpp" line="473"/>
         <location filename="../../widgets/shell/document_command_router.cpp" line="247"/>
         <source>%n unavailable track(s) skipped</source>
         <translation>

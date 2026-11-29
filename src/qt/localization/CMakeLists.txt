@@ -10,7 +10,11 @@ find_package(
 
 wiola_add_library(
     wiola_localization
-    SOURCES language_catalog.cpp localization.cpp text.cpp
+    SOURCES
+        language_catalog.cpp
+        language_pack_store.cpp
+        localization.cpp
+        text.cpp
 )
 
 set_target_properties(wiola_localization PROPERTIES AUTOMOC ON)
@@ -57,17 +61,8 @@ execute_process(
     COMMAND_ERROR_IS_FATAL ANY
 )
 
-set(qt_catalogs)
-
-foreach(catalog IN LISTS catalogs)
-    get_filename_component(language "${catalog}" NAME_WE)
-    string(REGEX REPLACE "^wiola_" "" language "${language}")
-    set(qt_catalog "${qt_catalog_directory}/qtbase_${language}.qm")
-
-    if(EXISTS "${qt_catalog}")
-        list(APPEND qt_catalogs "${qt_catalog}")
-    endif()
-endforeach()
+# External app packs may target any Qt-supported language, not just bundled app languages.
+file(GLOB qt_catalogs CONFIGURE_DEPENDS "${qt_catalog_directory}/qtbase_*.qm")
 
 if(qt_catalogs)
     target_compile_definitions(
@@ -96,19 +91,89 @@ set(source_catalog "${CMAKE_CURRENT_SOURCE_DIR}/translations/wiola_en.ts")
 set(translated_catalogs ${catalogs})
 list(REMOVE_ITEM translated_catalogs "${source_catalog}")
 
+set(translation_inputs)
+
+foreach(directory IN LISTS translation_sources)
+    file(
+        GLOB_RECURSE inputs
+        CONFIGURE_DEPENDS
+        "${directory}/*.cpp"
+        "${directory}/*.hpp"
+    )
+    list(FILTER inputs EXCLUDE REGEX "/tests/")
+    list(APPEND translation_inputs ${inputs})
+endforeach()
+
+# Build artifacts give translators a complete template without changing tracked catalogs.
+set(template "${CMAKE_CURRENT_BINARY_DIR}/wiola_template.ts")
+
+add_custom_command(
+    OUTPUT "${template}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${template}"
+    COMMAND
+        Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_inputs}
+        -locations none -source-language en -no-obsolete -ts "${template}"
+    DEPENDS ${translation_inputs}
+    VERBATIM
+)
+
+qt6_add_resources(
+    wiola_localization
+    wiola_translation_template
+    PREFIX "/wiola/authoring"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}"
+    FILES "${template}"
+    OPTIONS --no-compress
+)
+
 # lupdate's CLI scans directories; its project-file mode expects individual files.
 add_custom_target(
     wiola_localization_lupdate
     COMMAND
-        Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_sources}
+        Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_inputs}
         -no-obsolete -ts ${translated_catalogs}
     COMMAND
-        Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_sources}
+        Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_inputs}
         -pluralonly -no-obsolete -ts "${source_catalog}"
     VERBATIM
 )
 
 if(WIOLA_BUILD_TESTS)
+    wiola_add_test(
+        gui_language_pack_test
+        SOURCES tests/language_pack_test.cpp
+        LIBS wiola_localization_widgets Qt6::Test
+    )
+
+    if(ENABLE_TSAN)
+        # QFileSystemModel requires instrumented QtGui, as in the existing picker contracts.
+        target_compile_definitions(
+            gui_language_pack_test
+            PRIVATE WIOLA_TEST_TSAN
+        )
+    endif()
+
+    file(
+        GLOB fixture_sources
+        CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/*.ts"
+    )
+
+    qt6_add_lrelease(
+        gui_language_pack_test
+        TS_FILES ${fixture_sources}
+        QM_FILES_OUTPUT_VARIABLE fixture_catalogs
+    )
+
+    qt6_add_resources(
+        gui_language_pack_test
+        wiola_pack_fixtures
+        PREFIX "/wiola/pack-tests"
+        BASE "${CMAKE_CURRENT_BINARY_DIR}"
+        FILES ${fixture_catalogs}
+        OPTIONS --no-compress
+    )
+
     wiola_add_test(
         gui_localization_test
         SOURCES tests/localization_test.cpp
