@@ -80,9 +80,6 @@ DocumentHost::DocumentHost(app::LibrarySession& library, app::PlaybackService& p
             commands_.execute(TrackCommand::play, std::move(context));
     });
 
-    connect(queue_, &NowPlayingDocument::removal_asked, &lifetime_,
-        [this] { dispatch(TrackCommand::remove, DocumentId::queue()); });
-
     connect(queue_, &NowPlayingDocument::transfer_active_asked, &lifetime_,
         [this] { dispatch(TrackCommand::transfer, DocumentId::queue()); });
 
@@ -185,7 +182,7 @@ void DocumentHost::configure_browser(TrackBrowser& browser)
 
     connect(&browser, &TrackBrowser::command_requested, &lifetime_,
         [this, &browser](TrackCommand command) {
-            if (command == TrackCommand::append)
+            if (command == TrackCommand::append || command == TrackCommand::remove)
                 if (const auto id = document_containing(browser))
                     dispatch(command, *id);
         });

@@ -815,6 +815,68 @@ TEST_F(DocumentCommandRouterTest, ClosedLibraryRejectsEveryCommandAndNeverOpensD
     EXPECT_TRUE(playback.playlist().tracks().empty());
 }
 
+TEST_F(DocumentCommandRouterTest, PlaylistMenuAndDeleteRemoveOccurrencesFromOnlyTheOpenedPlaylist)
+{
+    const auto source = library->playlists().create("Source").id;
+    const auto other = library->playlists().create("Other").id;
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    const auto first = library->repository().append_track(source, library::MediaId{"one"});
+    const auto second = library->repository().append_track(source, library::MediaId{"two"});
+    const auto duplicate = library->repository().append_track(source, library::MediaId{"one"});
+    const auto elsewhere = library->repository().append_track(other, library::MediaId{"one"});
+
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    ASSERT_TRUE(duplicate);
+    ASSERT_TRUE(elsewhere);
+    ASSERT_TRUE(seed.commit());
+
+    playback.add({media::local_resource("playing.wav")});
+    const auto queued = playback.playlist().tracks().front().id();
+    gui::MainWindow window{playback, *library, *preferences};
+    auto* host = window.findChild<gui::DocumentHost*>("documentTabs");
+
+    ASSERT_NE(host, nullptr);
+    ASSERT_TRUE(host->open_playlist(source));
+    window.show();
+
+    auto& browser = host->registry().playlist(source)->browser();
+    gui::TrackViewState state;
+    state.query.title = "one";
+    browser.set_view_state(state);
+    auto& table = browser.table();
+    table.selectRow(0);
+
+    auto* remove = table.findChild<QAction*>("removeSelectedTracks");
+
+    ASSERT_NE(remove, nullptr);
+    EXPECT_EQ(remove->text(), "Remove from this playlist");
+    ASSERT_TRUE(remove->isVisible());
+    ASSERT_TRUE(remove->isEnabled());
+
+    remove->trigger();
+
+    const auto* saved = library->repository().playlist(source);
+    ASSERT_EQ(saved->entries.size(), 2);
+    EXPECT_EQ(saved->entries[0].id, *second);
+    EXPECT_EQ(saved->entries[1].id, *duplicate);
+    ASSERT_EQ(table.visible_count(), 1);
+
+    table.selectRow(0);
+    table.setFocus();
+    QApplication::processEvents();
+    QTest::keyClick(&table, Qt::Key_Delete);
+
+    saved = library->repository().playlist(source);
+    ASSERT_EQ(saved->entries.size(), 1);
+    EXPECT_EQ(saved->entries.front().id, *second);
+    EXPECT_EQ(library->repository().playlist(other)->entries.front().id, *elsewhere);
+    EXPECT_NE(library->repository().track(library::MediaId{"one"}), nullptr);
+    EXPECT_EQ(playback.playlist().tracks().front().id(), queued);
+    EXPECT_EQ(host->currentWidget(), host->registry().playlist(source));
+    EXPECT_FALSE(remove->isEnabled());
+}
+
 } // namespace
 
 int main(int argc, char** argv)

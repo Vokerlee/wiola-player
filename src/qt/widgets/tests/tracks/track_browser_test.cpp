@@ -89,11 +89,18 @@ TEST(TrackBrowser, CapabilitiesGovernMenusAndKeyboardCommands)
     for (const auto capabilities : contexts) {
         TrackBrowser browser{capabilities};
         auto* move = action(browser, "Move to playlist");
-        auto* remove = action(browser, "Remove selected tracks");
+        auto* remove = browser.findChild<QAction*>("removeSelectedTracks");
 
         ASSERT_NE(move, nullptr);
         ASSERT_NE(remove, nullptr);
         EXPECT_EQ(move->isVisible(), capabilities.supports(TrackCommand::move));
+        EXPECT_EQ(remove->isVisible(), capabilities.supports(TrackCommand::remove));
+        EXPECT_FALSE(remove->isEnabled());
+
+        TrackRow row;
+        row.id = wiola::library::PlaylistEntryId{"selected"};
+        browser.show_rows({row});
+        browser.table().selectRow(0);
         EXPECT_EQ(remove->isEnabled(), capabilities.supports(TrackCommand::remove));
 
         int removals = 0;

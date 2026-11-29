@@ -64,8 +64,9 @@ public:
 
     static constexpr TrackCapabilities playlist() noexcept
     {
-        return {TrackCommand::play, TrackCommand::transfer, TrackCommand::transfer_destination,
-            TrackCommand::move, TrackCommand::apply_order, TrackCommand::append};
+        return {TrackCommand::play, TrackCommand::remove, TrackCommand::transfer,
+            TrackCommand::transfer_destination, TrackCommand::move, TrackCommand::apply_order,
+            TrackCommand::append};
     }
 
     static constexpr TrackCapabilities workspace() noexcept

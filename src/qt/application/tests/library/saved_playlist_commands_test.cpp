@@ -187,6 +187,76 @@ TEST_F(SavedPlaylistCommands, RollsBackRepositoryChangesWhenPersistenceFails)
     EXPECT_EQ(repository.playlist(retained)->name, "Retained");
 }
 
+TEST_F(SavedPlaylistCommands, RemovesOnlySelectedOccurrencesAndPersistsTheResult)
+{
+    using namespace wiola;
+
+    persistence::qt::LibraryStore storage{file()};
+    app::SavedPlaylistCommands commands{repository,
+        [&](const library::LibraryRepository& records) {
+            return storage.save(library::snapshot_of(records)).succeeded();
+        }};
+    library::TrackRecord track;
+    track.id = {"shared"};
+    ASSERT_TRUE(repository.put_track(track));
+
+    const auto source = commands.create("Source").id;
+    const auto other = commands.create("Other").id;
+    const auto first = repository.append_track(source, track.id);
+    const auto duplicate = repository.append_track(source, track.id);
+    const auto elsewhere = repository.append_track(other, track.id);
+
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(duplicate);
+    ASSERT_TRUE(elsewhere);
+
+    const std::vector entries{*first, *first};
+    ASSERT_TRUE(commands.remove_entries(source, entries));
+    ASSERT_EQ(repository.playlist(source)->entries.size(), 1);
+    EXPECT_EQ(repository.playlist(source)->entries.front().id, *duplicate);
+    EXPECT_EQ(repository.playlist(other)->entries.front().id, *elsewhere);
+    EXPECT_NE(repository.track(track.id), nullptr);
+
+    library::LibrarySnapshot restored;
+    ASSERT_TRUE(storage.load(restored).succeeded());
+    EXPECT_EQ(restored.tracks, repository.tracks());
+    EXPECT_EQ(restored.playlists, repository.playlists());
+    EXPECT_EQ(restored.workspaces, repository.workspaces());
+}
+
+TEST_F(SavedPlaylistCommands, InvalidOrUnpersistedEntryRemovalRollsBackTheWholeSelection)
+{
+    using namespace wiola;
+
+    bool accepted = true;
+    app::SavedPlaylistCommands commands{repository, [&](const auto&) { return accepted; }};
+    library::TrackRecord track;
+    track.id = {"shared"};
+    ASSERT_TRUE(repository.put_track(track));
+
+    const auto source = commands.create("Source").id;
+    const auto other = commands.create("Other").id;
+    const auto first = repository.append_track(source, track.id);
+    const auto foreign = repository.append_track(other, track.id);
+
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(foreign);
+
+    const auto before = library::snapshot_of(repository);
+    EXPECT_FALSE(commands.remove_entries(source, {}));
+    EXPECT_FALSE(commands.remove_entries(library::PlaylistId{"missing"}, std::vector{*first}));
+    EXPECT_FALSE(commands.remove_entries(source, std::vector{*first, *foreign}));
+    EXPECT_EQ(repository.tracks(), before.tracks);
+    EXPECT_EQ(repository.playlists(), before.playlists);
+    EXPECT_EQ(repository.workspaces(), before.workspaces);
+
+    accepted = false;
+    EXPECT_FALSE(commands.remove_entries(source, std::vector{*first}));
+    EXPECT_EQ(repository.tracks(), before.tracks);
+    EXPECT_EQ(repository.playlists(), before.playlists);
+    EXPECT_EQ(repository.workspaces(), before.workspaces);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

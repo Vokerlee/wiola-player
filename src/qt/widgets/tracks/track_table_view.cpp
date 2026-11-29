@@ -167,7 +167,9 @@ TrackTableView::TrackTableView(QWidget* parent)
     connect(append, &QAction::triggered, this, &TrackTableView::append_asked);
 
     QAction* remove = new QAction{"Remove selected tracks", this};
+    remove->setObjectName("removeSelectedTracks");
     addAction(remove);
+    require_selection(remove, TrackCommand::remove);
     connect(remove, &QAction::triggered, this, &TrackTableView::removal_asked);
 
     QAction* add_active = new QAction{"Add to active playlist", this};
@@ -357,11 +359,17 @@ void TrackTableView::finish_browser_restore()
 void TrackTableView::set_capabilities(TrackCapabilities capabilities)
 {
     capabilities_ = capabilities;
+    command_actions_.at(TrackCommand::remove)
+        ->setText(capabilities == TrackCapabilities::playlist() ? "Remove from this playlist"
+                : capabilities == TrackCapabilities::queue()    ? "Remove from play queue"
+                                                                : "Remove selected tracks");
+
     for (const auto& [command, action] : command_actions_) {
         const bool available = capabilities_.supports(command);
         action->setVisible(available);
         action->setEnabled(available &&
-            (command != TrackCommand::append || !chosen_rows().empty()));
+            ((command != TrackCommand::append && command != TrackCommand::remove) ||
+                !chosen_rows().empty()));
     }
 }
 

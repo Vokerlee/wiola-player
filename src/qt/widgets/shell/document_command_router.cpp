@@ -216,6 +216,23 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
         return;
 
     if (command == TrackCommand::remove) {
+        if (const auto* playlist = context.document.playlist()) {
+            std::vector<library::PlaylistEntryId> entries;
+
+            for (const auto& selected : context.selection)
+                if (const auto* entry = std::get_if<library::PlaylistEntryId>(&selected.occurrence))
+                    entries.push_back(*entry);
+
+            if (entries.empty())
+                return;
+
+            const auto result = library_->playlists().remove_entries(*playlist, entries);
+            publish({result ? QString{"%1 track(s) removed from playlist"}.arg(entries.size())
+                            : "Could not save the playlist removal"});
+
+            return;
+        }
+
         if (!context.document.is_queue())
             return;
 
