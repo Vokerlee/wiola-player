@@ -27,34 +27,6 @@
 namespace wiola::library {
 namespace {
 
-MediaChange changed_media(const TrackRecord* before, const TrackRecord& after)
-{
-    MediaChange result{.media = after.id,
-        .metadata_revision = after.metadata_revision,
-        .content_revision = after.content_revision};
-
-    if (!before) {
-        result.fields = MediaChangeFields::all;
-        return result;
-    }
-
-    const auto add = [&result](bool changed, MediaChangeFields field) {
-        if (changed)
-            result.fields = result.fields | field;
-    };
-    add(before->embedded != after.embedded, MediaChangeFields::embedded);
-    add(before->overrides != after.overrides, MediaChangeFields::overrides);
-    add(before->tags != after.tags, MediaChangeFields::tags);
-    add(before->locations != after.locations, MediaChangeFields::locations);
-    add(before->missing != after.missing, MediaChangeFields::availability);
-    add(before->fingerprint != after.fingerprint ||
-            before->content_revision != after.content_revision,
-        MediaChangeFields::content);
-    add(before->metadata_revision != after.metadata_revision, MediaChangeFields::revisions);
-
-    return result;
-}
-
 template<typename Map, typename Undo, typename Id>
 void touch(Map& records, Undo& undo, const Id& id)
 {
@@ -163,7 +135,7 @@ CommitResult InMemoryTransaction::commit()
 
         auto& batch = delta->changes;
         difference(repository_.data_.tracks_, tracks_, batch.media, batch.removed_media,
-            changed_media);
+            MediaChange::between);
 
         const auto identity = [](const auto*, const auto& record) {
             return record.id;

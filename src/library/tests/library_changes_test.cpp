@@ -23,6 +23,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -398,3 +399,56 @@ TEST(LibraryChanges, EveryChangedOrRemovedCollectionMakesTheBatchNonempty)
 }
 
 } // namespace
+
+TEST(MediaChange, ClassifiesEachDomainLayerIndependentlyOfStorage)
+{
+    struct ChangeCase {
+        MediaChangeFields expected;
+        void (*apply)(TrackRecord&);
+    };
+
+    const std::array changes{
+        ChangeCase{MediaChangeFields::embedded,
+                   [](TrackRecord& record) { record.embedded.title = "New"; }                        },
+        ChangeCase{MediaChangeFields::overrides,
+                   [](TrackRecord& record) { record.overrides.title = "Authored"; }                  },
+        ChangeCase{MediaChangeFields::tags,
+                   [](TrackRecord& record) { record.tags.push_back({TagId{"tag"}, "mood", "calm"}); }},
+        ChangeCase{MediaChangeFields::locations,
+                   [](TrackRecord& record) { record.locations.emplace_back("song.flac"); }           },
+        ChangeCase{MediaChangeFields::availability,
+                   [](TrackRecord& record) { record.missing = true; }                                },
+        ChangeCase{MediaChangeFields::content,
+                   [](TrackRecord& record) { record.fingerprint = "changed"; }                       },
+        ChangeCase{MediaChangeFields::content,
+                   [](TrackRecord& record) { ++record.content_revision; }                            },
+        ChangeCase{MediaChangeFields::revisions,
+                   [](TrackRecord& record) { ++record.metadata_revision; }                           },
+    };
+    const auto before = track();
+    EXPECT_EQ(MediaChange::between(&before, before).fields, MediaChangeFields::none);
+
+    for (const auto& change : changes) {
+        auto after = before;
+        change.apply(after);
+        const auto classified = MediaChange::between(&before, after);
+        EXPECT_EQ(classified.fields, change.expected);
+        EXPECT_EQ(classified.media, after.id);
+        EXPECT_EQ(classified.content_revision, after.content_revision);
+        EXPECT_EQ(classified.metadata_revision, after.metadata_revision);
+    }
+}
+
+TEST(MediaChange, InsertionsDescribeAllFieldsAndOwnTheirRecordIdentity)
+{
+    auto after = track("inserted");
+    after.metadata_revision = 7;
+    after.content_revision = 3;
+    const auto classified = MediaChange::between(nullptr, after);
+    after.id = MediaId{"reused-query-buffer"};
+
+    EXPECT_EQ(classified.fields, MediaChangeFields::all);
+    EXPECT_EQ(classified.media, MediaId{"inserted"});
+    EXPECT_EQ(classified.metadata_revision, 7U);
+    EXPECT_EQ(classified.content_revision, 3U);
+}
