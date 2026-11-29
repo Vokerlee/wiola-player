@@ -45,32 +45,6 @@ Mono, stereo, and 5.1-side channel layouts are supported. Unsupported layouts ar
 downmixed. A matching filename extension alone does not guarantee that a particular file is
 playable.
 
-## Using the player
-
-- **Open tracks** replaces the temporary **Play queue**. Open a saved playlist or the play queue
-  and press **Add** to append files to that tab.
-- Use **+ New playlist** in the library sidebar to create a saved playlist. Right-click tracks to
-  add or move them to another playlist, or add them to the play queue.
-- Double-click a track or press **Enter** to play it. Use the previous, play/pause, and next buttons
-  in the playback bar, or click the position bar to seek.
-- In a saved playlist, select one or more tracks and drag them to change their saved order, or use
-  **Alt+Up/Down**. Sorting and filtering are supported, and hidden tracks remain in the playlist.
-  Editing a saved playlist leaves the existing playback queue running.
-- Search by title, use **More filters** for artist and album, or click a column heading to sort.
-- Right-click a track and choose **Edit track details...**, or press **Alt+Enter**, to edit its
-  metadata. Edits can stay in the application; writing them into the audio file is an explicit
-  action where the format supports it.
-- Remove selected entries through the track menu or **Delete**. This does not delete audio files.
-- Open a folder with **File → Open folder...**. Select it in the sidebar and press **Delete** or
-  choose **Close folder** from its context menu to stop browsing it; its files stay on disk.
-- Open a saved playlist and choose **File → Save playlist as...** to export it. Use
-  **File → Import playlist...** to import a playlist file.
-- **Repeat**, **Shuffle**, volume, and **EQ** stay in the playback bar. The ten-band equalizer offers
-  up to ±12 dB per band; **+** allows volume amplification up to 140%.
-
-Saved playlists, folder registrations, library edits, appearance, volume, and equalizer settings are
-restored for the next run. Track reading and folder scanning run in the background.
-
 ## Make it your own
 
 Choose **Light theme**, **Dark theme**, **Midnight**, or **Studio** under **View → Theme**. Use
