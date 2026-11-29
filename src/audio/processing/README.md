@@ -24,4 +24,13 @@ The reader's bank remains immutable until that reader acquires again. Its next e
 
 ProcessingChain construction requires non-null stage leases and owns those dependencies directly. Applications do not need an extra retaining factory around the chain. Rendering iterates existing leases by const reference, with no ownership changes or reference-count operations in the callback.
 
+`Equalizer::response_db` is a serialized control-thread query of the steady-state cascade,
+including its current preamp and bypass state. It evaluates the same rounded float coefficients
+as the renderer in double precision, without consuming a published bank or touching filter
+history. Frequencies run from DC through Nyquist; invalid domains or undefined sections return
+`nullopt`. Inactive high-frequency bands do not contribute. The result describes settled tonal
+gain, not transition behavior or a bound on arbitrary transient/true peaks. In particular, the
+current largest-band preamp can leave overlapping boosts above unity; the response/render
+regression records that limitation before a later headroom-policy change.
+
 Prepare/configure through `Stage::prepare(stage_lease, spec)` and `Stage::configure(stage_lease, spec)`. Driver implementations override the private `prepare_change` hook. The facade retains the actual stage and versions each nonempty candidate; preparation destruction retires the driver candidate before its owner. `ready()` preflights the whole chain, and `commit()` rejects stale or already applied candidates without partial application. Candidate builders/activation are serialized control operations and must not invoke callbacks that reenter configuration. Stateless preparation still returns null without a retention wrapper. Rendering keeps its existing direct, allocation-free interface.

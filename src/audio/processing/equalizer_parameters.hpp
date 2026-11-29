@@ -28,6 +28,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 namespace wiola::audio {
 
@@ -58,6 +59,8 @@ public:
     [[nodiscard]] float band_gain(std::size_t index) const noexcept;
 
     [[nodiscard]] float preamp() const noexcept { return preamp_db_; }
+
+    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
 
     void set_enabled(bool enabled) noexcept;
 

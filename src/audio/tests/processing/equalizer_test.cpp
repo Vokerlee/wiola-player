@@ -213,6 +213,163 @@ TEST(Equalizer, StartsFlatAndOn)
         EXPECT_FLOAT_EQ(equalizer->band_gain(i), 0.0F) << "band " << i;
 }
 
+TEST(EqualizerResponse, FlatAndBypassedSettingsHaveUnityResponse)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+
+    for (const Frequency tone : {0_Hz, 1_kHz, 24_kHz}) {
+        ASSERT_TRUE(equalizer->response_db(tone));
+        EXPECT_DOUBLE_EQ(*equalizer->response_db(tone), 0.0);
+    }
+
+    equalizer->set_band_gain(5, 12.0F);
+    equalizer->set_enabled(false);
+
+    EXPECT_DOUBLE_EQ(*equalizer->response_db(1_kHz), 0.0);
+    EXPECT_FALSE(equalizer->response_db(25_kHz));
+}
+
+TEST(EqualizerResponse, RejectsAnUnusableRateAndUndefinedSections)
+{
+    const auto no_rate = wiola::core::Lease<Equalizer>::make(StreamSpec{.sample_rate = Frequency{},
+        .num_channels = 2});
+
+    EXPECT_FALSE(no_rate->response_db(0_Hz));
+
+    EqualizerConfig config;
+    config.max_band_gain_db = std::numeric_limits<float>::max();
+    const auto extreme = wiola::core::Lease<Equalizer>::make(stereo, config);
+
+    extreme->set_band_gain(5, config.max_band_gain_db);
+
+    EXPECT_FALSE(extreme->response_db(1_kHz));
+}
+
+TEST(EqualizerResponse, FlatSectionsRemainIdentityAtRemovableEndpointSingularities)
+{
+    const BandLayout layout{.first = Frequency{1e-20}, .count = 1};
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo, layout);
+
+    const auto response = equalizer->response_db(0_Hz);
+
+    ASSERT_TRUE(response);
+    EXPECT_DOUBLE_EQ(*response, 0.0);
+}
+
+TEST(EqualizerResponse, PredictsTheRenderedCascadeIncludingItsPreamp)
+{
+    for (const Frequency rate : {8_kHz, 44100_Hz, 48_kHz, 96_kHz}) {
+        const StreamSpec spec{.sample_rate = rate, .num_channels = 2};
+        const auto equalizer = wiola::core::Lease<Equalizer>::make(spec);
+
+        equalizer->set_band_gain(3, -4.0F);
+        equalizer->set_band_gain(5, 6.0F);
+        equalizer->set_band_gain(6, 9.0F);
+
+        for (const Frequency tone : {125_Hz, 500_Hz, 1_kHz, 1500_Hz, 3_kHz}) {
+            const auto predicted = equalizer->response_db(tone);
+
+            ASSERT_TRUE(predicted);
+            EXPECT_NEAR(*predicted, response_db(equalizer, spec, tone), 0.1)
+                << "rate=" << rate.hz() << " tone=" << tone.hz();
+        }
+    }
+}
+
+TEST(EqualizerResponse, TracksCommittedStreamChangesAndExcludesInactiveBands)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+
+    equalizer->set_band_gain(9, 12.0F);
+
+    const auto high_rate_response = equalizer->response_db(8_kHz);
+    ASSERT_TRUE(high_rate_response);
+    EXPECT_LT(*high_rate_response, -1.0);
+
+    const auto prepared = wiola::audio::Stage::prepare(equalizer,
+        StreamSpec{.sample_rate = 8_kHz, .num_channels = 1});
+
+    EXPECT_EQ(equalizer->response_db(8_kHz), high_rate_response);
+    ASSERT_TRUE(prepared->commit());
+    EXPECT_FALSE(equalizer->response_db(8_kHz));
+    EXPECT_DOUBLE_EQ(*equalizer->response_db(1_kHz), 0.0);
+    EXPECT_FLOAT_EQ(equalizer->band_gain(9), 12.0F);
+
+    wiola::audio::Stage::configure(equalizer, stereo);
+
+    EXPECT_EQ(equalizer->response_db(8_kHz), high_rate_response);
+}
+
+TEST(EqualizerResponse, QueriesDoNotAllocateConsumeUpdatesOrChangeFilterHistory)
+{
+    const auto inspected = wiola::core::Lease<Equalizer>::make(stereo);
+    const auto reference = wiola::core::Lease<Equalizer>::make(stereo);
+
+    inspected->set_band_gain(5, 6.0F);
+    reference->set_band_gain(5, 6.0F);
+
+    auto actual = samples();
+    auto expected = actual;
+    inspected->process(actual);
+    reference->process(expected);
+
+    inspected->set_band_gain(6, -3.0F);
+    reference->set_band_gain(6, -3.0F);
+
+    bool valid{true};
+
+    {
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+        const wiola::testing::AllocationFailure fail{0};
+#endif
+        for (int tone = 0; tone <= 24000; tone += 250) {
+            const auto response = inspected->response_db(Frequency{static_cast<double>(tone)});
+            valid = valid && response && std::isfinite(*response);
+        }
+    }
+
+    actual = samples();
+    expected = actual;
+    inspected->process(actual);
+    reference->process(expected);
+
+    EXPECT_TRUE(valid);
+    EXPECT_EQ(actual, expected);
+    EXPECT_FLOAT_EQ(inspected->band_gain(6), -3.0F);
+}
+
+// Baseline reproducer: the largest-band preamp does not cover the combined cascade.
+// Response magnitude is useful for finding this, but is not a transient peak guarantee.
+TEST(EqualizerResponse, RevealsTheCurrentHeadroomShortfallForOverlappingBoosts)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+
+    equalizer->set_band_gain(5, 12.0F);
+    equalizer->set_band_gain(6, 12.0F);
+
+    const Frequency between{std::sqrt(2.0) * 1000.0};
+    const auto predicted = equalizer->response_db(between);
+
+    ASSERT_TRUE(predicted);
+    EXPECT_GT(*predicted, 1.0);
+    EXPECT_NEAR(*predicted, response_db(equalizer, stereo, between), 0.1);
+
+    wiola::testing::SineSource source{stereo, between, 0.9F};
+    std::array<float, 1024> block{};
+
+    for (int index = 0; index < 40; ++index) {
+        source.render(block);
+        equalizer->process(block);
+    }
+
+    float peak{0.0F};
+
+    for (const float sample : block)
+        peak = std::max(peak, std::abs(sample));
+
+    EXPECT_GT(peak, 1.0F);
+}
+
 TEST(Equalizer, LeavesSamplesUntouchedWhileFlat)
 {
     const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);

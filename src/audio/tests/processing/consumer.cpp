@@ -93,6 +93,11 @@ int main()
     if (samples[0] != 0.25F || samples[1] != -0.25F)
         return 1;
 
+    const auto response = equalizer->response_db(wiola::units::Frequency{1000.0});
+
+    if (!response || *response != 0.0)
+        return 4;
+
     equalizer->set_band_gain(0, 3.0F);
     chain->process(samples);
 

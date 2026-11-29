@@ -28,6 +28,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace wiola::audio {
@@ -57,6 +58,12 @@ public:
     [[nodiscard]] float band_gain(std::size_t index) const noexcept;
 
     [[nodiscard]] float preamp() const noexcept;
+
+    /// Control-thread query of the current steady-state response, including preamp and bypass.
+    /// Uses active bands and the exact float coefficients used for rendering. Accepts DC through
+    /// Nyquist; an invalid frequency/rate or undefined section returns nullopt. This is not a
+    /// transient/true-peak bound. Like the gain accessors, serialize it with parameter updates.
+    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
 
     void set_enabled(bool enabled) noexcept;
 
