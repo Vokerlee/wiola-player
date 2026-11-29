@@ -76,6 +76,7 @@ public:
     [[nodiscard]] const TrackTableView& table() const noexcept { return *table_; }
 
 signals:
+    void reorder_requested(wiola::app::PlaylistReorder request);
     void row_activated(wiola::gui::TrackRowId id);
     void command_requested(wiola::gui::TrackCommand command);
     void selection_changed();

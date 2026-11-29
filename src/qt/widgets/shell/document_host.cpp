@@ -174,6 +174,23 @@ void DocumentHost::configure_browser(TrackBrowser& browser)
 {
     // Keep custom tags internal until their release interface is redesigned.
     browser.set_custom_tags_visible(false);
+    connect(&browser, &TrackBrowser::reorder_requested, &lifetime_,
+        [this, &browser](app::PlaylistReorder request) {
+            const auto id = document_containing(browser);
+            const auto reorder = commands_.reorder_playlist;
+
+            if (!id || !id->playlist() || !reorder)
+                return;
+
+            QPointer<TrackBrowser> retained{&browser};
+            auto state = browser.capture_browser_state();
+            state.view.sort_keys.clear();
+
+            if (reorder(*id->playlist(), std::move(request)) && retained) {
+                retained->restore_browser_state(std::move(state));
+                retained->table().finish_browser_restore();
+            }
+        });
 
     connect(&browser, &TrackBrowser::edit_requested, &lifetime_, [this] {
         if (commands_.edit_track)

@@ -183,6 +183,12 @@ void TrackTableModel::request_projection()
     projection_generation_ = projector_->request(projection_input(), effective_view_state());
 }
 
+Qt::ItemFlags TrackTableModel::flags(const QModelIndex& index) const
+{
+    const auto flags = QAbstractTableModel::flags(index);
+    return index.isValid() ? flags | Qt::ItemIsDragEnabled : flags;
+}
+
 int TrackTableModel::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(rows_.size());

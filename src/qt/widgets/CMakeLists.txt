@@ -42,6 +42,7 @@ wiola_add_library(
         tracks/track_browser.cpp
         tracks/track_table_model.cpp
         tracks/track_table_view.cpp
+        tracks/track_reordering.cpp
         tracks/track_search_panel.cpp
         tracks/tag_filter_panel.cpp
         appearance/theme_style.cpp

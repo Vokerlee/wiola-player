@@ -54,6 +54,7 @@ public:
     void choose_add_tracks(DocumentId document);
     void choose_folder();
     void close_folder(const library::WorkspaceId& id);
+    bool reorder_playlist(const library::PlaylistId& id, const app::PlaylistReorder& request);
     void import_playlist();
     void export_playlist(std::optional<library::PlaylistId> id);
     void play_saved(const library::PlaylistId& id,

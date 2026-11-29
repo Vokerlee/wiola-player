@@ -411,6 +411,32 @@ TEST_F(DocumentHostTest, LayoutRegistrationFollowsOpenDocumentsAndOwnedBrowserPa
         nullptr);
 }
 
+TEST_F(DocumentHostTest, FailedReorderingKeepsTheViewAndClosedDocumentsCannotSubmitMoves)
+{
+    const auto saved = library->playlists().create("Saved").id;
+    gui::DocumentCommands commands;
+    int requests = 0;
+    commands.reorder_playlist = [&](const auto& id, const auto&) {
+        ++requests;
+        EXPECT_EQ(id, saved);
+        return false;
+    };
+    gui::DocumentHost host{*library, playback, *preferences, std::move(commands)};
+    ASSERT_TRUE(host.open_playlist(saved));
+    auto& browser = host.registry().playlist(saved)->browser();
+    gui::TrackViewState state;
+    state.sort_keys = {{.field = gui::TrackSortField::title}};
+    browser.set_view_state(state);
+
+    browser.reorder_requested({});
+    EXPECT_EQ(requests, 1);
+    EXPECT_EQ(browser.view_state(), state);
+
+    ASSERT_TRUE(host.close(gui::DocumentId::playlist(saved)));
+    browser.reorder_requested({});
+    EXPECT_EQ(requests, 1);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

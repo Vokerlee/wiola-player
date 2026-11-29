@@ -24,6 +24,7 @@
 #include "track_table_model.hpp"
 
 #include <app/library/tag_key_catalog.hpp>
+#include <wiola/app/library/playlist_order.hpp>
 #include <wiola/presentation/tracks/browser_view_state.hpp>
 #include <wiola/presentation/tracks/track_commands.hpp>
 #endif
@@ -39,6 +40,8 @@ class QAction;
 class QMenu;
 
 namespace wiola::gui {
+
+class TrackReordering;
 
 class TrackTableView final : public QTableView {
     Q_OBJECT
@@ -96,6 +99,7 @@ public:
     [[nodiscard]] std::vector<TrackRowId> chosen_rows() const;
 
 signals:
+    void reorder_requested(wiola::app::PlaylistReorder request);
     void presentation_restored();
     void browser_preferences_changed();
     void row_chosen(wiola::gui::TrackRowId id);
@@ -110,6 +114,11 @@ signals:
     void order_application_asked();
 
 protected:
+    void startDrag(Qt::DropActions actions) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
 
@@ -132,6 +141,7 @@ private:
     std::map<TrackCommand, QAction*> command_actions_;
     std::map<TrackColumnId, QAction*> column_actions_;
     TrackTableModel model_;
+    TrackReordering* reordering_{nullptr};
     const library::LibraryRepository* catalog_repository_{};
     std::optional<std::uint64_t> catalog_revision_;
     const app::TagKeyCatalog* tag_catalog_{nullptr};

@@ -41,6 +41,7 @@ struct DocumentCommands {
     std::function<void(TrackCommand, DocumentCommandContext)> execute;
     std::function<void(library::PlaylistId, std::optional<library::PlaylistEntryId>)> play_playlist;
     std::function<void(library::WorkspaceId, bool)> rescan;
+    std::function<bool(library::PlaylistId, app::PlaylistReorder)> reorder_playlist;
 };
 
 class DocumentHost final : public QTabWidget {

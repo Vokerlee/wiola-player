@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "track_reordering.hpp"
 #include "track_table_view.hpp"
 
 #include <qt/widgets/appearance/presentation_tokens.hpp>
@@ -74,6 +75,9 @@ TrackTableView::TrackTableView(QWidget* parent)
     , model_{*this, tokens.playlist.artwork}
 {
     setModel(&model_);
+    reordering_ = new TrackReordering{*this, model_,
+        [this](auto request) { emit reorder_requested(std::move(request)); }};
+    reordering_->set_available(capabilities_.supports(TrackCommand::reorder));
     model_.on_async_projection([this](auto apply) {
         apply_projection(apply);
         emit view_state_changed();
@@ -359,6 +363,11 @@ void TrackTableView::finish_browser_restore()
 void TrackTableView::set_capabilities(TrackCapabilities capabilities)
 {
     capabilities_ = capabilities;
+    reordering_->set_available(capabilities.supports(TrackCommand::reorder));
+    setToolTip(capabilities.supports(TrackCommand::reorder)
+            ? "Double-click a track or press Enter to play. Drag tracks or use Alt+Up/Down to "
+              "arrange the playlist."
+            : "Double-click a track or press Enter to play it");
     command_actions_.at(TrackCommand::remove)
         ->setText(capabilities == TrackCapabilities::playlist() ? "Remove from this playlist"
                 : capabilities == TrackCapabilities::queue()    ? "Remove from play queue"
@@ -779,6 +788,37 @@ std::vector<TrackRowId> TrackTableView::chosen_rows() const
     return tracks;
 }
 
+void TrackTableView::startDrag(Qt::DropActions)
+{
+    reordering_->start();
+}
+
+void TrackTableView::dragEnterEvent(QDragEnterEvent* event)
+{
+    if (reordering_->enter(*event))
+        setState(DraggingState);
+}
+
+void TrackTableView::dragMoveEvent(QDragMoveEvent* event)
+{
+    // Keep Qt's edge scrolling while the gesture owns insertion feedback and the edit intent.
+    QTableView::dragMoveEvent(event);
+    reordering_->move(*event);
+}
+
+void TrackTableView::dragLeaveEvent(QDragLeaveEvent* event)
+{
+    reordering_->leave();
+    QTableView::dragLeaveEvent(event);
+}
+
+void TrackTableView::dropEvent(QDropEvent* event)
+{
+    stopAutoScroll();
+    setState(NoState);
+    reordering_->drop(*event);
+}
+
 void TrackTableView::mousePressEvent(QMouseEvent* event)
 {
     pending_restore_.reset();
@@ -788,6 +828,11 @@ void TrackTableView::mousePressEvent(QMouseEvent* event)
 void TrackTableView::keyPressEvent(QKeyEvent* event)
 {
     pending_restore_.reset();
+
+    if (reordering_->key(*event)) {
+        event->accept();
+        return;
+    }
 
     if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) &&
         !event->modifiers().testAnyFlags(Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier |

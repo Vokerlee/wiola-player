@@ -111,6 +111,32 @@ library::CommitResult SavedPlaylistCommands::remove(const library::PlaylistId& i
     return transaction.commit();
 }
 
+library::CommitResult SavedPlaylistCommands::reorder_entries(const library::PlaylistId& id,
+    const PlaylistReorder& request)
+{
+    const auto* source = repository_.playlist(id);
+
+    if (!source)
+        return false;
+
+    auto entries = reordered_playlist_entries(source->entries, request);
+
+    if (!entries)
+        return false;
+
+    if (*entries == source->entries)
+        return true;
+
+    auto playlist = *source;
+    playlist.entries = std::move(*entries);
+    library::RepositoryTransaction transaction{repository_, persistence()};
+
+    if (!repository_.put_playlist(std::move(playlist)))
+        return false;
+
+    return transaction.commit();
+}
+
 library::CommitResult SavedPlaylistCommands::remove_entries(const library::PlaylistId& id,
     std::span<const library::PlaylistEntryId> entries)
 {

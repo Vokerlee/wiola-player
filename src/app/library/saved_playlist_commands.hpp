@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "playlist_order.hpp"
+
 #include <wiola/library/transactional_repository.hpp>
 
 #include <functional>
@@ -46,6 +48,8 @@ public:
         const std::string& name);
     [[nodiscard]] PlaylistCreation duplicate(const library::PlaylistId& id);
     [[nodiscard]] library::CommitResult remove(const library::PlaylistId& id);
+    [[nodiscard]] library::CommitResult reorder_entries(const library::PlaylistId& id,
+        const PlaylistReorder& request);
     [[nodiscard]] library::CommitResult remove_entries(const library::PlaylistId& id,
         std::span<const library::PlaylistEntryId> entries);
 

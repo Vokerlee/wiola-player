@@ -270,16 +270,18 @@ TEST(TrackCapabilities, RestrictsCommandsToTheOwningDocument)
     using gui::TrackCommand;
     const std::vector commands{TrackCommand::play, TrackCommand::remove, TrackCommand::transfer,
         TrackCommand::move, TrackCommand::apply_order, TrackCommand::append,
-        TrackCommand::transfer_destination};
+        TrackCommand::transfer_destination, TrackCommand::reorder};
 
     for (const auto command : commands) {
         EXPECT_FALSE(TrackCapabilities{}.supports(command));
         EXPECT_TRUE(TrackCapabilities::all().supports(command));
         EXPECT_EQ(TrackCapabilities::queue().supports(command),
-            command != TrackCommand::move && command != TrackCommand::append);
+            command != TrackCommand::move && command != TrackCommand::append &&
+                command != TrackCommand::reorder);
         EXPECT_TRUE(TrackCapabilities::playlist().supports(command));
         EXPECT_EQ(TrackCapabilities::workspace().supports(command),
-            command != TrackCommand::remove && command != TrackCommand::move);
+            command != TrackCommand::remove && command != TrackCommand::move &&
+                command != TrackCommand::reorder);
     }
     EXPECT_EQ(TrackCapabilities{}, TrackCapabilities{});
     EXPECT_NE(TrackCapabilities::queue(), TrackCapabilities::playlist());

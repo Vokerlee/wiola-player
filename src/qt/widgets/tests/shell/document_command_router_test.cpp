@@ -30,6 +30,7 @@
 #include <qt/widgets/shell/main_window.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <qt/widgets/tests/support/player_dialogs.hpp>
+#include <qt/widgets/tests/support/playlist_drag.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/media/local/resource.hpp>
@@ -1061,6 +1062,84 @@ TEST_F(DocumentCommandRouterTest, SidebarDeleteClosesOnlyTheSelectedFolderAndKee
     ASSERT_TRUE(library->flush().succeeded());
     app::LibrarySession restored{codec::ffmpeg::make_provider()};
     EXPECT_EQ(restored.repository().workspace(folder.id), nullptr);
+}
+
+TEST_F(DocumentCommandRouterTest,
+    DragAndKeyboardReorderSortedFilteredPlaylistsWithoutInterruptingPlayback)
+{
+    const auto source = library->playlists().create("Source").id;
+    const auto other = library->playlists().create("Other").id;
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    const auto first = library->repository().append_track(source, library::MediaId{"one"});
+    const auto second = library->repository().append_track(source, library::MediaId{"two"});
+    const auto duplicate = library->repository().append_track(source, library::MediaId{"one"});
+    const auto elsewhere = library->repository().append_track(other, library::MediaId{"one"});
+
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    ASSERT_TRUE(duplicate);
+    ASSERT_TRUE(elsewhere);
+    ASSERT_TRUE(seed.commit());
+
+    const auto playing = wiola::testing::write_wav("playing-during-reorder.wav",
+        wiola::testing::source_rate, platform::qt::QtPathAdapter::from_qt(directory.path()));
+    static_cast<void>(playback.open({media::local_resource(playing)}));
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        playback.pump();
+        return !playback.reading();
+    }));
+    ASSERT_EQ(playback.play(), engine::CommandResult::accepted);
+    const auto queued = playback.playlist().current()->id();
+
+    gui::MainWindow window{playback, *library, *preferences};
+    auto* host = window.findChild<gui::DocumentHost*>("documentTabs");
+    ASSERT_NE(host, nullptr);
+    ASSERT_TRUE(host->open_playlist(source));
+    auto& browser = host->registry().playlist(source)->browser();
+    gui::TrackViewState state;
+    state.sort_keys = {
+        {.field = gui::TrackSortField::title, .direction = gui::TrackSortDirection::descending}
+    };
+    browser.set_view_state(state);
+    window.resize(1100, 720);
+    window.show();
+    QApplication::processEvents();
+    auto& table = browser.table();
+    table.selectRow(2);
+
+    ASSERT_TRUE(wiola::testing::drop_playlist_entries(table, {*duplicate}, 0));
+    const auto* saved = library->repository().playlist(source);
+    ASSERT_EQ(saved->entries.size(), 3);
+    EXPECT_EQ(saved->entries[0].id, *duplicate);
+    EXPECT_EQ(saved->entries[1].id, *second);
+    EXPECT_EQ(saved->entries[2].id, *first);
+    EXPECT_TRUE(browser.view_state().sort_keys.empty());
+    EXPECT_EQ(table.chosen_rows(), (std::vector<gui::TrackRowId>{*duplicate}));
+    EXPECT_EQ(playback.playlist().current()->id(), queued);
+    EXPECT_TRUE(playback.playing());
+
+    state.sort_keys.clear();
+    state.query.title = "one";
+    browser.set_view_state(state);
+    ASSERT_EQ(table.visible_count(), 2);
+    table.selectRow(1);
+    QTest::keyClick(&table, Qt::Key_Up, Qt::AltModifier);
+
+    saved = library->repository().playlist(source);
+    ASSERT_EQ(saved->entries.size(), 3);
+    EXPECT_EQ(saved->entries[0].id, *first);
+    EXPECT_EQ(saved->entries[1].id, *duplicate);
+    EXPECT_EQ(saved->entries[2].id, *second);
+    EXPECT_EQ(library->repository().playlist(other)->entries.front().id, *elsewhere);
+    EXPECT_EQ(playback.playlist().current()->id(), queued);
+    EXPECT_TRUE(playback.playing());
+    EXPECT_EQ(browser.view_state().query.title, "one");
+    EXPECT_EQ(table.chosen_rows(), (std::vector<gui::TrackRowId>{*first}));
+
+    const auto expected = saved->entries;
+    ASSERT_TRUE(library->flush().succeeded());
+    app::LibrarySession restored{codec::ffmpeg::make_provider()};
+    EXPECT_EQ(restored.repository().playlist(source)->entries, expected);
 }
 
 } // namespace
