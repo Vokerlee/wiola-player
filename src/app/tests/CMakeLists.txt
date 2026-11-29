@@ -143,6 +143,13 @@ if(TARGET wiola_playback_service)
     endforeach()
 endif()
 
+if(TARGET app_playback_preferences_test)
+    target_link_libraries(
+        app_playback_preferences_test
+        PRIVATE wiola_test_allocation_failure
+    )
+endif()
+
 if(WIOLA_COMPONENT_BUILD)
     return()
 endif()

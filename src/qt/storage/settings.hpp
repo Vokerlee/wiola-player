@@ -49,8 +49,7 @@ public:
     void write_panel_state(const QByteArray& state);
     void write_volume_position(int position) override;
     void write_boosted(bool boosted) override;
-    void write_equalizer_enabled(bool enabled) override;
-    void write_band_gain(std::size_t index, float db) override;
+    void write_equalizer_program(const audio::EqualizerProgram& program) override;
 
 private:
     QSettings& settings_;

@@ -40,6 +40,16 @@ public:
     /// flat, and the domain applies its own gain bounds.
     void apply_restored(bool enabled, std::span<const float> gains) noexcept;
 
+    void apply_restored(const PlayerSettings& settings) noexcept;
+
+    [[nodiscard]] audio::EqualizerProgram program() const noexcept;
+    [[nodiscard]] bool apply_program(const audio::EqualizerProgram& program);
+    [[nodiscard]] bool band_active(std::size_t index) const noexcept;
+    [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept;
+    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
+    void set_spectrum_enabled(bool enabled);
+    [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
+
     void set_enabled(bool enabled);
     void set_band_gain(std::size_t index, float db);
 

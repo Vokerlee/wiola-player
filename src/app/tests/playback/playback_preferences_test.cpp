@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <allocation_failure.hpp>
 #include <fakes/decoder.hpp>
 #include <fakes/output.hpp>
 #include <fakes/provider.hpp>
@@ -29,6 +30,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -58,16 +60,15 @@ public:
         values.boosted = boosted;
     }
 
-    void write_equalizer_enabled(bool enabled) override
+    void write_equalizer_program(const audio::EqualizerProgram& program) override
     {
         writing();
-        values.equalizer_enabled = enabled;
-    }
+        values.equalizer_program = program;
+        values.equalizer_enabled = program.enabled;
+        bands.clear();
 
-    void write_band_gain(std::size_t index, float db) override
-    {
-        writing();
-        bands[index] = db;
+        for (std::size_t index = 0; index < program.count; ++index)
+            bands[index] = program.bands[index].gain_db;
     }
 
     app::PlayerSettings values;
@@ -137,7 +138,7 @@ TEST_F(PlaybackPreferencesPolicy, TheStoreReceivesTheGainAcceptedByTheAudioPolic
     EXPECT_FALSE(store.values.equalizer_enabled);
 
     equalizer.set_band_gain(0, equalizer.max_band_gain() * 2);
-    ASSERT_EQ(store.bands.size(), 1U);
+    ASSERT_EQ(store.bands.size(), equalizer.program().count);
     EXPECT_FLOAT_EQ(store.bands.at(0), equalizer.max_band_gain());
     EXPECT_FLOAT_EQ(store.bands.at(0), playback.equalizer_band(0));
 }
@@ -388,3 +389,154 @@ TEST(PlaybackComposition, DestructionCancelsAndJoinsASuppliedProviderBeforeRelea
 }
 
 } // namespace
+
+TEST_F(PlaybackPreferencesPolicy, CompleteProgramsArePersistedAndRejectedAfterShutdown)
+{
+    app::EqualizerControl control{playback, store};
+    auto program = control.program();
+    program.bands[0].kind = audio::FilterKind::low_shelf;
+    program.bands[0].frequency = units::Frequency{80.0};
+    program.bands[0].quality = 0.7;
+    program.bands[0].gain_db = 3.0F;
+    ASSERT_TRUE(control.apply_program(program));
+    ASSERT_TRUE(store.values.equalizer_program);
+    EXPECT_EQ(*store.values.equalizer_program, program);
+    EXPECT_TRUE(control.band_active(0));
+    EXPECT_EQ(control.stream_spec(), pcm::StreamSpec{});
+    EXPECT_TRUE(control.response_db(units::Frequency{1000.0}));
+
+    app::PlayerSettings restored;
+    restored.equalizer_program = program;
+    control.apply_restored(restored);
+    EXPECT_EQ(control.program(), program);
+    const auto writes = store.writes;
+    playback.stop_accepting();
+    EXPECT_FALSE(control.apply_program(program));
+    EXPECT_EQ(store.writes, writes);
+    control.set_spectrum_enabled(true);
+    EXPECT_FALSE(control.spectrum());
+}
+
+TEST(SpectrumMonitor, PublishesSpectraAndStopsBeforeReleasingCaptureDependencies)
+{
+    const auto before = core::Lease<audio::SpectrumCapture>::make();
+    const auto after = core::Lease<audio::SpectrumCapture>::make();
+    const pcm::StreamSpec spec{.sample_rate = units::Frequency{48000.0}, .num_channels = 2};
+    audio::Stage::configure(before, spec);
+    audio::Stage::configure(after, spec);
+    app::SpectrumMonitor monitor{before, after};
+    EXPECT_FALSE(monitor.snapshot());
+    monitor.set_enabled(true);
+    monitor.set_enabled(true);
+    std::vector<float> samples(audio::SpectrumFeed::window_frames * 2, 0.25F);
+    before->process(samples);
+    after->process(samples);
+
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && view->before && view->after;
+    }));
+    const auto first = monitor.snapshot();
+    EXPECT_NEAR(first->before->bins[0].dbfs(), 20.0 * std::log10(0.25), 1e-6);
+
+    samples.assign(samples.size(), 0.5F);
+    before->process(samples);
+    after->process(samples);
+    ASSERT_TRUE(wait_for([&] { return monitor.snapshot()->revision > first->revision; }));
+    EXPECT_GT(monitor.snapshot()->before->bins[0].power, first->before->bins[0].power);
+
+    before->reset();
+    after->reset();
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && !view->before && !view->after;
+    }));
+
+    audio::Stage::configure(before, {.sample_rate = units::Frequency{44100.0}, .num_channels = 1});
+    audio::Stage::configure(after, {.sample_rate = units::Frequency{44100.0}, .num_channels = 1});
+    before->process(samples);
+    after->process(samples);
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && view->before && view->after && view->before->spec.num_channels == 1;
+    }));
+    monitor.set_enabled(false);
+    EXPECT_FALSE(monitor.snapshot());
+}
+
+TEST(SpectrumMonitor, DiscardsAnalysisCompletedAfterItsSourceEpochWasReset)
+{
+    const auto before = core::Lease<audio::SpectrumCapture>::make();
+    const auto after = core::Lease<audio::SpectrumCapture>::make();
+    audio::Stage::configure(before, {});
+    audio::Stage::configure(after, {});
+    audio::SpectrumAnalyzer analyzer{audio::SpectrumFeed::window_frames};
+    std::binary_semaphore entered{0}, resume{0};
+    bool first{true};
+    app::SpectrumMonitor monitor{before, after,
+        [&](pcm::StreamSpec spec, std::span<const float> samples) {
+            if (first) {
+                first = false;
+                entered.release();
+                resume.acquire();
+            }
+            return analyzer.analyze(spec, samples);
+        }};
+    monitor.set_enabled(true);
+    std::vector<float> samples(audio::SpectrumFeed::window_frames * 2, 0.25F);
+    before->process(samples);
+    after->process(samples);
+    const bool started = entered.try_acquire_for(std::chrono::seconds{5});
+    before->reset();
+    after->reset();
+    resume.release();
+    ASSERT_TRUE(started);
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && !view->before && !view->after;
+    }));
+    before->process(samples);
+    after->process(samples);
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && view->before && view->after;
+    }));
+}
+
+TEST(SpectrumMonitor, AnalysisFailureDisablesCaptureAndPublishesAnUnavailableStatus)
+{
+    const auto before = core::Lease<audio::SpectrumCapture>::make();
+    const auto after = core::Lease<audio::SpectrumCapture>::make();
+    audio::Stage::configure(before, {});
+    audio::Stage::configure(after, {});
+    app::SpectrumMonitor monitor{before, after,
+        [](pcm::StreamSpec, std::span<const float>) -> audio::Spectrum {
+            throw std::runtime_error{"controlled analyzer failure"};
+        }};
+    monitor.set_enabled(true);
+    std::vector<float> samples(audio::SpectrumFeed::window_frames * 2, 0.25F);
+    before->process(samples);
+    ASSERT_TRUE(wait_for([&] {
+        const auto view = monitor.snapshot();
+        return view && view->unavailable;
+    }));
+    monitor.set_enabled(false);
+    EXPECT_FALSE(monitor.snapshot());
+}
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST(SpectrumMonitor, FailedWorkerStartRestoresTheUnsubscribedState)
+{
+    const auto before = core::Lease<audio::SpectrumCapture>::make();
+    const auto after = core::Lease<audio::SpectrumCapture>::make();
+    app::SpectrumMonitor monitor{before, after};
+    {
+        wiola::testing::AllocationFailure fail{0, wiola::testing::AllocationFailure::Mode::once};
+        EXPECT_THROW(monitor.set_enabled(true), std::bad_alloc);
+    }
+    ASSERT_TRUE(monitor.snapshot());
+    EXPECT_TRUE(monitor.snapshot()->unavailable);
+    monitor.set_enabled(false);
+    EXPECT_FALSE(monitor.snapshot());
+}
+#endif
