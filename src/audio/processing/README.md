@@ -185,3 +185,108 @@ frequencies, Q and gains. Parametric cases cover every filter kind, shelf endpoi
 Butterworth corners and notch rejection. `audio_equalizer_program_test` checks full validation,
 identity/order retention, inactive bands, stream changes and allocation-free growth to capacity.
 The standalone consumer verifies the exported C++ target without exposing these private formulas.
+
+## Live spectrum capture and measurement
+
+`wiola::audio_analysis` is an independently linkable portable target. `SpectrumCapture` is a
+transparent Stage; `SpectrumFeed` owns one stream's bounded windows; `SpectrumAnalyzer` is
+worker-owned numerical analysis. None requires Qt, a decoder, inference or a device SDK.
+The capture stage does not modify its input samples. Analysis subscription is optional.
+
+```mermaid
+flowchart LR
+    PCM --> Before[SpectrumCapture before EQ] --> EQ --> After[SpectrumCapture after EQ]
+    After --> Volume --> Output
+    Before -. copied complete windows .-> Worker[SpectrumAnalyzer worker]
+    After -. copied complete windows .-> Worker
+    Worker --> Snapshot[Owned spectrum values] --> View[Optional display]
+```
+
+### Capture, hop and lifetime
+
+The default window contains `N=8192` frames, with a hop of `N/4=2048` frames. Each capture
+owns a circular PCM window and three preallocated snapshot slots. At 48 kHz this spans about
+170.7 ms and can publish about every 42.7 ms after the first complete window. At 44.1 kHz,
+frequency-bin spacing is about 5.38 Hz; at 48 kHz it is about 5.86 Hz. Window duration and
+hop are analysis cadence, not latency inserted into the audible signal.
+
+The producer copies complete interleaved frames and ignores an incomplete trailing frame.
+After filling the window, it copies chronological samples to its owned write slot and publishes
+with one atomic exchange. The consumer copies its held read slot on its own thread. Slow
+consumption coalesces old snapshots; it cannot block the producer or grow memory. Disabled
+capture does no sample copying. No FFT, file access, heap operation or shared-pointer ownership
+operation runs in `SpectrumCapture::process`.
+
+`LatestBuffer<Value>` owns the common three-slot algorithm used by both EQ parameter banks
+and spectrum windows. Exactly one producer and one consumer use a buffer. The exchange
+releases the producer's completed writes and acquires the consumer's retired slot; the
+consumer's exchange acquires completed writes and releases its previously held read slot.
+A reader's slot is immutable until its next acquisition. There is no compare-exchange retry
+loop. Atomic index storage is required to be lock-free. Preallocated vectors may be filled in
+place by the producer; only the analysis consumer copies/resizes its own destination.
+
+Stream preparation builds an independent feed before activation. Activation occurs with output
+quiescent, swaps the render-owned feed and publishes an owned feed handle for worker discovery.
+Atomic shared ownership is used only by control/analysis roles, never the render role. Retained
+old feeds remain valid until their consumers release them. Reset increments an epoch and clears
+partial-window progress; consumers reject published windows from an earlier epoch. A new
+subscription starts fresh capture rather than mixing earlier samples with current material.
+
+### Periodic Hann window and DFT
+
+For channel `c`, multiply one window of PCM by a periodic Hann window:
+
+```math
+w[n] = 0.5 - 0.5 cos(2 pi n/N),    n=0,...,N-1
+X_c[k] = sum_n x_c[n] w[n] exp(-j 2 pi k n/N)
+f_k = k F_s/N.
+```
+
+The denominator is `N`, rather than `N-1`: the window is periodic for spectral analysis.
+The [SciPy Hann reference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.windows.hann.html)
+distinguishes this analysis window from its symmetric filter-design form. The DFT sign and
+unnormalized forward convention are the standard definitions described in the
+[FFTW reference](https://www.fftw.org/doc/What-FFTW-Really-Computes.html); neither Python nor
+FFTW is a runtime dependency here.
+
+The private radix-2 implementation uses a precomputed bit-reversal permutation and roots
+`exp(-j 2 pi k/N)`. At each butterfly level, `even+root*odd` and `even-root*odd` combine two
+half-transforms. Its work is `O(N log2 N)` with `O(N)` preallocated scratch. Valid plan sizes
+are powers of two from 8 through 65536 frames. A plan is reused for every channel/window;
+it has one owner and is not reentrant. The narrow analyzer interface can later adopt another
+qualified FFT backend without changing capture, playback or views.
+
+### Display normalization and stereo aggregation
+
+The coherent sum of the Hann weights is `W=sum_n w[n]=N/2`. A real-signal display retains
+bins `0..N/2`, doubles interior-bin amplitudes and leaves DC/Nyquist amplitudes undoubled:
+
+```math
+s_k = 1 for k=0 or k=N/2, otherwise 2
+P[k] = (1/C) sum_c |s_k X_c[k]/W|^2
+A_dBFS[k] = 10 log10(P[k]).
+```
+
+`SpectrumBin::power` is this squared coherent amplitude. It is not a power spectral density
+and summing it does not give RMS energy. A full-scale bin-centered sine has 0 dBFS at its
+peak bin; amplitude 0.5 gives -6.0206 dBFS. Full-scale DC/Nyquist also calibrate to 0 dBFS.
+Hann sidelobes/leakage and off-bin scalloping still exist: a line spectrum is a measurement,
+not an exact isolated-note detector or a verdict on recording quality. Noise-bin levels depend
+on resolution; do not compare them as density across different FFT sizes without conversion.
+
+Average channel powers, not waveforms: opposite-phase stereo channels retain their spectral
+energy. A signal in only one of two channels reads 3.0103 dB below equal-level stereo under
+this channel-average convention. Non-finite input samples become zero for measurement and
+are counted in `invalid_samples`; the analyzer never rewrites the source PCM. Silent/invalid
+bins display a finite floor, default -120 dBFS. Display smoothing must operate on these powers
+before converting to dB and is independent of audible equalizer processing.
+
+### Analysis verification
+
+`audio_spectrum_analyzer_test` compares the transform against an independent direct DFT with
+known eight-point window weights. It checks DC/Nyquist and sine calibration, distant bins,
+anti-phase/one-sided stereo, silence, malformed windows, invalid plans and non-finite samples.
+`audio_spectrum_capture_test` verifies chronological overlapping windows across arbitrary
+chunk boundaries, epoch/subscription resets, retained feeds after stream changes, callback
+allocation rejection, unmodified PCM and untorn slow-consumer stress under TSan. Existing EQ
+publication tests also qualify the extracted common handoff.

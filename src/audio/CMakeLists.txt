@@ -61,8 +61,28 @@ wiola_target_headers(
 
 target_link_libraries(wiola_audio_dsp PUBLIC wiola::audio_output)
 
+add_library(
+    wiola_audio_analysis
+    STATIC
+    processing/spectrum_analyzer.cpp
+    processing/spectrum_capture.cpp
+)
+
+add_library(wiola::audio_analysis ALIAS wiola_audio_analysis)
+
+target_compile_features(wiola_audio_analysis PUBLIC cxx_std_23)
+
+target_link_libraries(wiola_audio_analysis PUBLIC wiola::audio_output)
+
+wiola_target_headers(
+    wiola_audio_analysis
+    wiola/audio
+    HEADERS processing/spectrum_analyzer.hpp processing/spectrum_capture.hpp
+)
+
 if(COMMAND wiola_apply_build_controls)
     wiola_apply_build_controls(wiola_audio_dsp)
+    wiola_apply_build_controls(wiola_audio_analysis)
 endif()
 
 if(WIOLA_BUILD_TESTS)

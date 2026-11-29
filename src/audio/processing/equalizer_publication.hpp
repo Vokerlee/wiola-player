@@ -22,10 +22,9 @@
 
 #include "biquad.hpp"
 #include "equalizer_config.hpp"
+#include "latest_buffer.hpp"
 
 #include <array>
-#include <atomic>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -60,15 +59,7 @@ public:
 
 private:
     static_assert(std::is_trivially_copyable_v<Bank>);
-    static_assert(std::atomic<std::size_t>::is_always_lock_free);
-    static constexpr std::size_t slot_count{3};
-    static constexpr std::size_t pending_flag{std::bit_ceil(slot_count)};
-    static constexpr std::size_t slot_mask{pending_flag - 1};
-
-    std::array<Bank, slot_count> banks_{};
-    std::size_t write_slot_{0};
-    std::size_t read_slot_{1};
-    std::atomic<std::size_t> exchange_slot_{2};
+    LatestBuffer<Bank> banks_;
 };
 
 } // namespace wiola::audio
