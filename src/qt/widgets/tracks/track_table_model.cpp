@@ -22,6 +22,7 @@
 
 #include <app/library/search_index.hpp>
 #include <qt/projection/track_projection.hpp>
+#include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/clock.hpp>
 #include <wiola/library/records.hpp>
 #include <wiola/library/repository.hpp>
@@ -39,6 +40,7 @@
 #include <map>
 #include <set>
 #include <type_traits>
+#include <utility>
 
 namespace wiola::gui {
 
@@ -207,9 +209,21 @@ QVariant TrackTableModel::data(const QModelIndex& index, int role) const
 
     const TrackRow& track{rows_[static_cast<std::size_t>(index.row())]};
 
+    const bool active = playback_ && playback_->matches(track);
+    const QString activity = active
+        ? (playback_->activity == TrackPlayback::Activity::playing ? "Playing" : "Paused")
+        : QString{};
+
     if (role == Qt::ToolTipRole)
-        return platform::qt::QtPathAdapter::display(track.location) +
+        return (active ? activity + " — " : QString{}) +
+            platform::qt::QtPathAdapter::display(track.location) +
             (track.missing ? " — unavailable" : "");
+
+    if (role == Qt::AccessibleTextRole && active && index.column() == Column::title)
+        return QString::fromStdString(track.metadata.title) + ", " + activity;
+
+    if (role == Qt::DecorationRole && active && index.column() == Column::title)
+        return playback_icon();
 
     if (role == Qt::DisplayRole && index.column() >= standard_columns) {
         const std::size_t column = static_cast<std::size_t>(index.column() - standard_columns);
@@ -260,7 +274,7 @@ QVariant TrackTableModel::data(const QModelIndex& index, int role) const
             });
     }
 
-    if (current_ != track.id)
+    if (!active && current_ != track.id)
         return {};
 
     if (role == Qt::FontRole) {
@@ -271,7 +285,7 @@ QVariant TrackTableModel::data(const QModelIndex& index, int role) const
     }
 
     if (role == Qt::BackgroundRole && index.column() != Column::cover) {
-        QColor marked{109, 159, 220};
+        QColor marked{styled_.palette().color(QPalette::Highlight)};
         marked.setAlpha(40);
 
         return marked;
@@ -394,6 +408,47 @@ void TrackTableModel::set_current(std::optional<TrackRowId> current)
         if (first.isValid())
             emit dataChanged(first, index(first.row(), columnCount() - 1),
                 {Qt::FontRole, Qt::BackgroundRole});
+    }
+}
+
+QIcon TrackTableModel::playback_icon() const
+{
+    if (playback_palette_ != styled_.palette().cacheKey() || playing_icon_.isNull()) {
+        playback_palette_ = styled_.palette().cacheKey();
+
+        const auto icon = [this](QStyle::StandardPixmap symbol) {
+            const auto source = styled_.style()->standardIcon(symbol);
+            auto result = tinted_icon(source, styled_.palette(), QPalette::Highlight);
+            auto selected = styled_.palette();
+            selected.setColor(QPalette::Highlight, selected.color(QPalette::HighlightedText));
+
+            const auto selected_icon = tinted_icon(source, selected, QPalette::Highlight);
+            result.addPixmap(selected_icon.pixmap(24, 24), QIcon::Selected);
+
+            return result;
+        };
+
+        playing_icon_ = icon(QStyle::SP_MediaPlay);
+        paused_icon_ = icon(QStyle::SP_MediaPause);
+    }
+
+    return playback_->activity == TrackPlayback::Activity::playing ? playing_icon_ : paused_icon_;
+}
+
+void TrackTableModel::set_playback(std::optional<TrackPlayback> playback)
+{
+    if (playback_ == playback)
+        return;
+
+    const auto previous = std::exchange(playback_, std::move(playback));
+
+    for (int row = 0; row < rowCount(); ++row) {
+        const auto& track = rows_[static_cast<std::size_t>(row)];
+
+        if ((previous && previous->matches(track)) || (playback_ && playback_->matches(track)))
+            emit dataChanged(index(row, 0), index(row, columnCount() - 1),
+                {Qt::DecorationRole, Qt::FontRole, Qt::BackgroundRole, Qt::ToolTipRole,
+                    Qt::AccessibleTextRole});
     }
 }
 

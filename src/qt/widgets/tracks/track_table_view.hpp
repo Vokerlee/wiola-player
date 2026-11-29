@@ -85,6 +85,11 @@ public:
         model_.set_current(std::move(current));
     }
 
+    void set_playback(std::optional<TrackPlayback> playback)
+    {
+        model_.set_playback(std::move(playback));
+    }
+
     void set_custom_tags_visible(bool visible);
     bool set_view_state(TrackViewState state);
 

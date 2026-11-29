@@ -459,6 +459,30 @@ void DocumentHost::refresh_playback()
     const QScopedValueRollback<bool> updating{updating_activity_, true};
     const auto active = active_playlist();
 
+    const auto snapshot = playback_.snapshot();
+    std::optional<TrackPlayback> queue_playback, library_playback;
+
+    if (snapshot.loaded && (snapshot.playing || snapshot.state == engine::PlaybackState::paused)) {
+        const auto activity =
+            snapshot.playing ? TrackPlayback::Activity::playing : TrackPlayback::Activity::paused;
+
+        if (const auto* entry = playback_.playlist().current())
+            queue_playback = TrackPlayback{entry->id(), activity};
+
+        if (const auto path = media::local_path(snapshot.track)) {
+            const auto media = library_.media_at(*path);
+
+            if (media.valid())
+                library_playback = TrackPlayback{media, activity};
+        }
+    }
+
+    queue_->browser().table().set_playback(std::move(queue_playback));
+
+    for (const auto& [id, document] : registry_.workspaces())
+        if (document)
+            document->browser().table().set_playback(library_playback);
+
     if (activity_palette_ != palette().cacheKey()) {
         activity_palette_ = palette().cacheKey();
         activity_icon_ = playlist_activity_icon(*this);
@@ -469,6 +493,8 @@ void DocumentHost::refresh_playback()
 
         if (!document || !playlist)
             continue;
+
+        document->browser().table().set_playback(library_playback);
 
         const bool playing = active == id;
         document->set_active(playing);

@@ -39,6 +39,7 @@ wiola_target_headers(
         tracks/track_column_identity.hpp
         tracks/track_commands.hpp
         tracks/track_identity.hpp
+        tracks/track_playback.hpp
         tracks/track_projection.hpp
         tracks/track_row.hpp
         tracks/track_sort.hpp

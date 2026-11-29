@@ -19,11 +19,13 @@
  */
 
 #include <fakes/output.hpp>
+#include <fixtures/wav.hpp>
 #include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
 #include <qt/widgets/documents/workspace_document.hpp>
 #include <qt/widgets/layout/view_registry.hpp>
 #include <qt/widgets/shell/document_host.hpp>
+#include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <qt/widgets/tracks/track_table_view.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
@@ -63,6 +65,92 @@ protected:
     std::unique_ptr<app::LibrarySession> library;
     std::unique_ptr<app::SessionPreferences> preferences;
 };
+
+TEST_F(DocumentHostTest, MarksPlaybackInOpenPlaylistsIndependentlyOfTheInspectedTrack)
+{
+    const auto root = platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto playing_file =
+        wiola::testing::write_wav("playing.wav", wiola::testing::source_rate, root);
+    const auto next_file = wiola::testing::write_wav("next.wav", wiola::testing::source_rate, root);
+    const auto saved = library->playlists().create("Saved").id;
+    const auto other = library->playlists().create("Other").id;
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    std::vector<library::PlaylistEntryId> entries;
+
+    for (const auto& file : {playing_file, next_file}) {
+        library::TrackRecord track;
+        track.id = library->media_at(file);
+        track.locations = {file};
+        track.embedded.title = file.stem().string();
+        ASSERT_TRUE(library->repository().put_track(track));
+
+        const auto entry = library->repository().append_track(saved, track.id);
+        ASSERT_TRUE(entry);
+        entries.push_back(*entry);
+    }
+
+    ASSERT_TRUE(library->repository().append_track(other, library->media_at(playing_file)));
+    ASSERT_TRUE(seed.commit());
+    gui::DocumentHost host{*library, playback, *preferences, {}};
+    ASSERT_TRUE(host.open_playlist(other));
+    ASSERT_TRUE(host.open_playlist(saved));
+    auto& table = host.registry().playlist(saved)->browser().table();
+    auto& other_table = host.registry().playlist(other)->browser().table();
+    table.selectRow(1);
+
+    static_cast<void>(playback.open({media::local_resource(playing_file),
+        media::local_resource(next_file)}));
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        playback.pump();
+        return !playback.reading();
+    }));
+    ASSERT_TRUE(playback.loaded());
+    ASSERT_EQ(playback.play(), engine::CommandResult::accepted);
+    ASSERT_TRUE(host.queue().show_playlist(playback.playlist()));
+    host.refresh_playback();
+
+    const auto marked = [](const gui::TrackTableView& view, int row) {
+        return view.model()->index(row, gui::title).data(Qt::DecorationRole).isValid();
+    };
+    EXPECT_TRUE(marked(table, 0));
+    EXPECT_FALSE(marked(table, 1));
+    EXPECT_TRUE(marked(other_table, 0));
+    EXPECT_TRUE(marked(host.queue().browser().table(), 0));
+    EXPECT_FALSE(marked(host.queue().browser().table(), 1));
+    EXPECT_EQ(table.chosen_rows(), (std::vector<gui::TrackRowId>{entries[1]}));
+    EXPECT_EQ(host.registry().active(), gui::DocumentId::playlist(saved));
+
+    ASSERT_EQ(playback.pause(), engine::CommandResult::accepted);
+    host.refresh_playback();
+    EXPECT_TRUE(marked(table, 0));
+    EXPECT_TRUE(table.model()
+            ->index(0, gui::title)
+            .data(Qt::AccessibleTextRole)
+            .toString()
+            .endsWith(", Paused"));
+
+    ASSERT_EQ(playback.resume(), engine::CommandResult::accepted);
+    ASSERT_TRUE(playback.next_track());
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        playback.pump();
+        return !playback.reading();
+    }));
+    host.refresh_playback();
+    EXPECT_FALSE(marked(table, 0));
+    EXPECT_TRUE(marked(table, 1));
+    EXPECT_FALSE(marked(other_table, 0));
+    EXPECT_EQ(table.chosen_rows(), (std::vector<gui::TrackRowId>{entries[1]}));
+
+    playback.stop();
+    host.refresh_playback();
+    EXPECT_FALSE(marked(table, 1));
+    EXPECT_FALSE(marked(host.queue().browser().table(), 1));
+
+    playback.clear();
+    host.refresh_playback();
+    EXPECT_FALSE(marked(table, 0));
+    EXPECT_FALSE(marked(table, 1));
+}
 
 TEST_F(DocumentHostTest,
     RestoresLastOpenedPlaylistIndependentlyOfTheVisibleQueueAndLegacyDestination)

@@ -21,6 +21,7 @@
 #include <app/library/search_index.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/presentation/tracks/track_commands.hpp>
+#include <wiola/presentation/tracks/track_playback.hpp>
 #include <wiola/presentation/tracks/track_view_pipeline.hpp>
 #include <wiola/presentation/tracks/track_view_state.hpp>
 
@@ -44,6 +45,49 @@ library::TrackRecord record(std::string id, std::string title)
     result.embedded.title = std::move(title);
     result.locations = {"music/track.flac"};
     return result;
+}
+
+TEST(TrackPlayback, QueueMarkerMatchesOnlyThePlayingOccurrence)
+{
+    gui::TrackRow first, duplicate;
+    first.id = engine::QueueEntryId{1};
+    first.media = library::MediaId{"recording"};
+    duplicate = first;
+    duplicate.id = engine::QueueEntryId{2};
+    const gui::TrackPlayback marker{engine::QueueEntryId{2}};
+
+    EXPECT_FALSE(marker.matches(first));
+    EXPECT_TRUE(marker.matches(duplicate));
+
+    duplicate.id = library::PlaylistEntryId{"2"};
+    EXPECT_FALSE(marker.matches(duplicate));
+}
+
+TEST(TrackPlayback, LibraryMarkerMatchesRecordingAcrossDocumentOccurrences)
+{
+    const library::MediaId media{"recording"};
+    const gui::TrackPlayback marker{media, gui::TrackPlayback::Activity::paused};
+    gui::TrackRow row;
+    row.media = media;
+
+    for (const gui::TrackRowId& occurrence : {gui::TrackRowId{library::PlaylistEntryId{"one"}},
+             gui::TrackRowId{library::PlaylistEntryId{"two"}},
+             gui::TrackRowId{gui::WorkspaceTrackId{library::WorkspaceId{"folder"}, media}}}) {
+        row.id = occurrence;
+        EXPECT_TRUE(marker.matches(row));
+    }
+
+    row.media = library::MediaId{"other"};
+    EXPECT_FALSE(marker.matches(row));
+    EXPECT_NE(marker, (gui::TrackPlayback{media, gui::TrackPlayback::Activity::playing}));
+}
+
+TEST(TrackPlayback, InvalidTargetsNeverMarkEmptyRows)
+{
+    const gui::TrackRow row;
+
+    EXPECT_FALSE(gui::TrackPlayback{engine::QueueEntryId{}}.matches(row));
+    EXPECT_FALSE(gui::TrackPlayback{library::MediaId{}}.matches(row));
 }
 
 TEST(TrackPresentation, OwnsResolvedMetadataAndPreservesOccurrenceIdentity)
