@@ -1107,6 +1107,47 @@ TEST_F(MainWindowShell,
     EXPECT_TRUE(action(*menu(window, "&View"), "Use saved custom theme")->isChecked());
 }
 
+TEST_F(MainWindowShell, AddActionFollowsTheOpenedDocumentAndDisablesFolderAndEmptyViews)
+{
+    using namespace wiola;
+
+    app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
+    app::LibrarySession library{codec::ffmpeg::make_provider()};
+    app::PlaybackPreferences preferences{playback};
+    const auto saved = library.playlists().create("My music").id;
+    QTemporaryDir directory;
+
+    ASSERT_TRUE(directory.isValid());
+
+    const auto folder = library.repository().create_workspace(
+        platform::qt::QtPathAdapter::from_qt(directory.path())
+    );
+    gui::MainWindow window{playback, library, preferences};
+    auto* host = window.findChild<gui::DocumentHost*>("documentTabs");
+    auto* add = action(*menu(window, "&File"), "Add");
+
+    ASSERT_NE(host, nullptr);
+    ASSERT_NE(add, nullptr);
+    EXPECT_TRUE(add->isEnabled());
+    EXPECT_EQ(add->toolTip(), "Add tracks to Play queue");
+
+    ASSERT_TRUE(host->open_playlist(saved));
+    EXPECT_TRUE(add->isEnabled());
+    EXPECT_EQ(add->toolTip(), "Add tracks to My music");
+
+    ASSERT_TRUE(host->open_workspace(folder));
+    EXPECT_FALSE(add->isEnabled());
+
+    ASSERT_TRUE(host->close(gui::DocumentId::workspace(folder)));
+    ASSERT_TRUE(host->close(gui::DocumentId::playlist(saved)));
+    ASSERT_TRUE(host->close(gui::DocumentId::queue()));
+    EXPECT_FALSE(add->isEnabled());
+
+    ASSERT_TRUE(host->activate(gui::DocumentId::queue()));
+    EXPECT_TRUE(add->isEnabled());
+    EXPECT_EQ(add->toolTip(), "Add tracks to Play queue");
+}
+
 TEST_F(MainWindowShell, ReleaseHidesCustomTagsAcrossDocumentsWhileKeepingMetadataEditing)
 {
     using namespace wiola;

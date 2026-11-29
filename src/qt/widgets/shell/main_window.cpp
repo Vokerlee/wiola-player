@@ -381,7 +381,10 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         &MainWindow::set_shuffled);
 
     connect(actions_.action(PlayerAction::add), &QAction::triggered, commands_,
-        [commands = commands_] { commands->choose_tracks(true); });
+        [commands = commands_, host = document_host_] {
+            if (const auto document = host->registry().active())
+                commands->choose_add_tracks(*document);
+        });
 
     connect(actions_.action(PlayerAction::remove), &QAction::triggered, document_host_,
         [host = document_host_] {
@@ -857,6 +860,14 @@ void MainWindow::show_document_context()
     QString destination = "None selected";
 
     document_host_->refresh_playback();
+
+    const auto opened = document_host_->registry().active();
+    const bool can_add = opened && (opened->is_queue() || opened->playlist());
+    actions_.set_available(PlayerAction::add, can_add);
+    actions_.action(PlayerAction::add)
+        ->setToolTip(can_add
+                ? QString{"Add tracks to %1"}.arg(documents_->tabText(documents_->currentIndex()))
+                : "Open a playlist or the play queue to add tracks");
 
     const auto active = document_host_->active_playlist();
     navigation_->set_active_playlist(active);

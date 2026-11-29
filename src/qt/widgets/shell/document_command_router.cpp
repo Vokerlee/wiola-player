@@ -84,6 +84,51 @@ void DocumentCommandRouter::choose_tracks(bool append)
         open(paths, append);
 }
 
+void DocumentCommandRouter::choose_add_tracks(DocumentId document)
+{
+    if (!library_ || (!document.is_queue() && !document.playlist()))
+        return;
+
+    const auto* playlist = document.playlist();
+
+    if (playlist && !library_->repository().playlist(*playlist))
+        return;
+
+    const QPointer<DocumentCommandRouter> alive{this};
+    auto paths = dialogs_.tracks(playback_.playback_extensions());
+
+    if (!alive || !library_ || paths.empty())
+        return;
+
+    if (document.is_queue()) {
+        open(std::move(paths), true);
+        return;
+    }
+
+    std::vector<app::MediaTransfer> selected;
+
+    for (const auto& path : paths)
+        selected.push_back({library_->media_at(path), path});
+
+    app::PlaylistTransfer transfer{library_->repository(), library_->playlist_destination(),
+        library_->persistence()};
+    const auto result = transfer.add_to(*playlist, selected);
+
+    if (!alive || !library_)
+        return;
+
+    if (result.succeeded())
+        for (const auto& path : paths) {
+            library_->request_metadata(path);
+
+            if (!alive || !library_)
+                return;
+        }
+
+    publish({result.succeeded() ? QString{"%1 track(s) added to playlist"}.arg(result.added)
+                                : "Could not save tracks to the playlist"});
+}
+
 void DocumentCommandRouter::choose_folder()
 {
     if (!library_)

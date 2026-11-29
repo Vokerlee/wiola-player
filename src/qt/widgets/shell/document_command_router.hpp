@@ -51,6 +51,7 @@ public:
     void execute(TrackCommand command, DocumentCommandContext context);
     void open(std::vector<std::filesystem::path> paths, bool append = false);
     void choose_tracks(bool append = false);
+    void choose_add_tracks(DocumentId document);
     void choose_folder();
     void import_playlist();
     void export_playlist(std::optional<library::PlaylistId> id);

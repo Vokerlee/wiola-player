@@ -877,6 +877,146 @@ TEST_F(DocumentCommandRouterTest, PlaylistMenuAndDeleteRemoveOccurrencesFromOnly
     EXPECT_FALSE(remove->isEnabled());
 }
 
+TEST_F(DocumentCommandRouterTest,
+    AddPickerTargetsTheCapturedPlaylistAndLoadsMetadataWithoutChangingPlayback)
+{
+    const auto source = library->playlists().create("Source").id;
+    const auto other = library->playlists().create("Other").id;
+    const auto root = platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto first =
+        wiola::testing::write_wav("first-added.wav", wiola::testing::source_rate, root);
+    const auto second =
+        wiola::testing::write_wav("second-added.wav", wiola::testing::source_rate, root);
+    playback.add({media::local_resource("queued.wav")});
+    playback.set_repeat(engine::RepeatMode::all);
+
+    const auto queued = playback.playlist().tracks().front().id();
+    gui::DocumentHost host{*library, playback, preferences->ui_session(), {}};
+    ASSERT_TRUE(host.open_playlist(source));
+
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {first, second, first};
+    dialogs.prompted = [&] {
+        EXPECT_TRUE(host.open_playlist(other));
+    };
+    auto commands = router(dialogs);
+    commands.choose_add_tracks(*host.registry().active());
+
+    const auto* saved = library->repository().playlist(source);
+    const auto first_media = library->media_at(first);
+    const auto second_media = library->media_at(second);
+
+    ASSERT_EQ(saved->entries.size(), 3);
+    EXPECT_EQ(saved->entries[0].media, first_media);
+    EXPECT_EQ(saved->entries[1].media, second_media);
+    EXPECT_EQ(saved->entries[2].media, first_media);
+    EXPECT_NE(saved->entries[0].id, saved->entries[2].id);
+    EXPECT_TRUE(library->repository().playlist(other)->entries.empty());
+    EXPECT_EQ(host.registry().active(), gui::DocumentId::playlist(other));
+    ASSERT_EQ(playback.playlist().tracks().size(), 1);
+    EXPECT_EQ(playback.playlist().tracks().front().id(), queued);
+    EXPECT_EQ(playback.repeat(), engine::RepeatMode::all);
+    ASSERT_EQ(outcomes.size(), 1);
+    EXPECT_FALSE(outcomes.back().queue_changed);
+    EXPECT_EQ(outcomes.back().message, "3 track(s) added to playlist");
+
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        return library->repository().track(first_media)->embedded.duration.has_value() &&
+            library->repository().track(second_media)->embedded.duration.has_value();
+    }));
+    EXPECT_TRUE(QFile::exists(platform::qt::QtPathAdapter::to_qt(first)));
+    EXPECT_TRUE(QFile::exists(platform::qt::QtPathAdapter::to_qt(second)));
+}
+
+TEST_F(DocumentCommandRouterTest, AddPickerTargetsTheQueueEvenIfTheVisibleTabChangesWhilePicking)
+{
+    const auto saved = library->playlists().create("Saved").id;
+    gui::DocumentHost host{*library, playback, preferences->ui_session(), {}};
+    playback.add({media::local_resource("queued.wav")});
+    playback.set_repeat(engine::RepeatMode::all);
+
+    const auto queued = playback.playlist().tracks().front().id();
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {"one.wav", "two.wav"};
+    dialogs.prompted = [&] {
+        EXPECT_TRUE(host.open_playlist(saved));
+    };
+    auto commands = router(dialogs);
+    commands.choose_add_tracks(*host.registry().active());
+
+    ASSERT_EQ(playback.playlist().tracks().size(), 3);
+    EXPECT_EQ(playback.playlist().tracks().front().id(), queued);
+    EXPECT_EQ(playback.playlist().tracks()[1].resource(), media::local_resource("one.wav"));
+    EXPECT_EQ(playback.playlist().tracks()[2].resource(), media::local_resource("two.wav"));
+    EXPECT_EQ(playback.repeat(), engine::RepeatMode::none);
+    EXPECT_TRUE(library->repository().playlist(saved)->entries.empty());
+    EXPECT_EQ(host.registry().active(), gui::DocumentId::playlist(saved));
+    ASSERT_EQ(outcomes.size(), 1);
+    EXPECT_TRUE(outcomes.back().queue_changed);
+}
+
+TEST_F(DocumentCommandRouterTest, AddPickerCancellationAndUnsupportedDocumentsDoNotChangeAnything)
+{
+    const auto saved = library->playlists().create("Saved").id;
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    auto commands = router(dialogs);
+    commands.choose_add_tracks(gui::DocumentId::playlist(saved));
+    EXPECT_EQ(dialogs.prompts, 1);
+    EXPECT_TRUE(outcomes.empty());
+
+    commands.choose_add_tracks(gui::DocumentId::playlist(library::PlaylistId{}));
+    commands.choose_add_tracks(gui::DocumentId::workspace(library::WorkspaceId{"folder"}));
+    commands.choose_add_tracks(gui::DocumentId::playlist(library::PlaylistId{"missing"}));
+
+    EXPECT_EQ(dialogs.prompts, 1);
+    EXPECT_TRUE(outcomes.empty());
+    EXPECT_TRUE(library->repository().playlist(saved)->entries.empty());
+    EXPECT_TRUE(playback.playlist().tracks().empty());
+}
+
+TEST_F(DocumentCommandRouterTest, AddPickerDoesNotFallBackToTheQueueIfItsPlaylistDisappears)
+{
+    const auto saved = library->playlists().create("Saved").id;
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {"one.wav"};
+    dialogs.prompted = [&] {
+        EXPECT_TRUE(library->playlists().remove(saved));
+    };
+    auto commands = router(dialogs);
+    commands.choose_add_tracks(gui::DocumentId::playlist(saved));
+
+    EXPECT_TRUE(playback.playlist().tracks().empty());
+    EXPECT_EQ(library->repository().playlist(saved), nullptr);
+    ASSERT_EQ(outcomes.size(), 1);
+    EXPECT_EQ(outcomes.back().message, "Could not save tracks to the playlist");
+    EXPECT_FALSE(outcomes.back().queue_changed);
+}
+
+TEST_F(DocumentCommandRouterTest, AddPickerCanCloseItsRouterOrLibraryDuringTheDialog)
+{
+    const auto saved = library->playlists().create("Saved").id;
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {"one.wav"};
+    auto commands =
+        std::make_unique<gui::DocumentCommandRouter>(*library, playback, preferences->queue(),
+            dialogs, [this](const auto& outcome) { outcomes.push_back(outcome); });
+    dialogs.prompted = [&] {
+        commands.reset();
+    };
+    commands->choose_add_tracks(gui::DocumentId::playlist(saved));
+    EXPECT_TRUE(outcomes.empty());
+    EXPECT_TRUE(library->repository().playlist(saved)->entries.empty());
+
+    auto remaining = router(dialogs);
+    dialogs.prompted = [&] {
+        library.reset();
+    };
+    remaining.choose_add_tracks(gui::DocumentId::queue());
+    remaining.choose_add_tracks(gui::DocumentId::queue());
+    EXPECT_TRUE(outcomes.empty());
+    EXPECT_TRUE(playback.playlist().tracks().empty());
+}
+
 } // namespace
 
 int main(int argc, char** argv)
