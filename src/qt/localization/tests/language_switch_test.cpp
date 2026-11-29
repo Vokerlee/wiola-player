@@ -24,6 +24,7 @@
 #include <qt/localization/localization.hpp>
 #include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
+#include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
 #include <qt/widgets/layout/classic_layout.hpp>
 #include <qt/widgets/layout/editor/layout_editor_dialog.hpp>
@@ -43,6 +44,7 @@
 #include <wiola/qt/paths.hpp>
 
 #include <QActionGroup>
+#include <QApplication>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -488,6 +490,76 @@ TEST_F(LanguageSwitchTest, LayoutFailureMessagesRemainSpecificInBothLanguages)
     EXPECT_NE(layout_session_error_message(LayoutSessionError::unsupported_version), version);
     EXPECT_NE(layout_session_error_message(LayoutSessionError::rollback_failed), rollback);
     EXPECT_NE(layout_session_error_message(LayoutSessionError::write_failed), write);
+}
+
+TEST_F(LanguageSwitchTest, EveryBundledLanguageRetainsSelectionDraftsAndTheExistingPlaybackView)
+{
+    auto language = localization();
+    app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
+    app::LibrarySession library{codec::ffmpeg::make_provider()};
+    app::PlaybackPreferences preferences{playback};
+    const auto root = platform::qt::QtPathAdapter::from_qt(data_.path());
+    const auto path = wiola::testing::write_wav("retained.wav", wiola::testing::source_rate, root);
+    MainWindow window{playback, library, preferences, language};
+    watch(window);
+    window.setUpdatesEnabled(false);
+    window.open({path});
+
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        playback.pump();
+        window.refresh();
+        return playback.loaded();
+    }));
+    ASSERT_EQ(playback.play(), engine::CommandResult::accepted);
+
+    auto* host = static_cast<DocumentHost*>(window.findChild<QTabWidget*>("documentTabs"));
+    ASSERT_NE(host, nullptr);
+    auto& table = host->queue().browser().table();
+    table.selectRow(0);
+    auto* inspector = static_cast<TrackInspector*>(window.findChild<QWidget*>("trackInspector"));
+    ASSERT_NE(inspector, nullptr);
+    auto* draft = inspector->findChild<QLineEdit*>("standardTitle");
+    draft->setText("User draft / Черновик / مسودة");
+    const auto selection = table.chosen_rows();
+    const QPersistentModelIndex index{table.model()->index(0, title)};
+    const auto current = playback.playlist().current()->id();
+    auto* central = window.centralWidget();
+    const auto layout = window.layout_json();
+    const auto catalogs = language->catalogs();
+    EXPECT_EQ(catalogs.size(), QDir{":/wiola/i18n"}.entryList({"wiola_*.qm"}, QDir::Files).size());
+
+    for (const auto& catalog : catalogs) {
+        SCOPED_TRACE(catalog.code.toStdString());
+        ASSERT_EQ(language->select(catalog.key()), LanguageError::none);
+        QCoreApplication::processEvents();
+        QTranslator expected;
+        ASSERT_TRUE(expected.load(catalog.resource));
+        const auto header = expected.translate("wiola::gui::Text", "Title");
+        EXPECT_EQ(table.model()->headerData(title, Qt::Horizontal).toString(),
+            header.isEmpty() ? QString{"Title"} : header);
+        EXPECT_EQ(QApplication::layoutDirection(), QLocale{catalog.code}.textDirection());
+        EXPECT_EQ(draft->text(), "User draft / Черновик / مسودة");
+        EXPECT_EQ(table.chosen_rows(), selection);
+        EXPECT_TRUE(index.isValid());
+        EXPECT_EQ(window.centralWidget(), central);
+        EXPECT_EQ(window.layout_json(), layout);
+        EXPECT_TRUE(playback.playing());
+        EXPECT_EQ(playback.playlist().current()->id(), current);
+    }
+
+    ASSERT_EQ(language->select("en"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(QApplication::layoutDirection(), Qt::LeftToRight);
+}
+
+TEST_F(LanguageSwitchTest, DistributionOmitsUkrainianApplicationAndStandardQtCatalogs)
+{
+    auto language = localization();
+    for (const auto& catalog : language->catalogs())
+        EXPECT_NE(QLocale{catalog.code}.language(), QLocale::Ukrainian);
+
+    const QDir qt{":/wiola/i18n/qt"};
+    EXPECT_TRUE(qt.entryList({"qtbase_uk*.qm"}, QDir::Files).isEmpty());
 }
 
 TEST_F(LanguageSwitchTest, RussianPluralFormsFollowQtRulesAndEnglishRestoresSingular)

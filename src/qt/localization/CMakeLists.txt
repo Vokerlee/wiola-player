@@ -64,6 +64,9 @@ execute_process(
 # External app packs may target any Qt-supported language, not just bundled app languages.
 file(GLOB qt_catalogs CONFIGURE_DEPENDS "${qt_catalog_directory}/qtbase_*.qm")
 
+# Ukrainian is not part of this distribution's bundled languages.
+list(FILTER qt_catalogs EXCLUDE REGEX "/qtbase_uk(_[^/]*)?\\.qm$")
+
 if(qt_catalogs)
     target_compile_definitions(
         wiola_localization
@@ -131,10 +134,10 @@ add_custom_target(
     wiola_localization_lupdate
     COMMAND
         Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_inputs}
-        -no-obsolete -ts ${translated_catalogs}
+        -locations none -no-obsolete -ts ${translated_catalogs}
     COMMAND
         Qt6::lupdate -I "${PROJECT_SOURCE_DIR}/src" ${translation_inputs}
-        -pluralonly -no-obsolete -ts "${source_catalog}"
+        -locations none -pluralonly -no-obsolete -ts "${source_catalog}"
     VERBATIM
 )
 

@@ -382,6 +382,7 @@ TEST_F(LanguagePackTest, MenuMayDisappearDuringAnImportPromptWithoutRetainingIts
 TEST_F(LanguagePackTest, MenuReportsFailedPreferenceWritesAndRemovalWithoutLosingInstalledData)
 {
     auto session = language(data_.path());
+    const auto bundled = session->catalogs().size();
     auto dialogs = std::make_shared<PackDialogs>();
     QMenu view;
     LanguageError failure{};
@@ -390,7 +391,7 @@ TEST_F(LanguagePackTest, MenuReportsFailedPreferenceWritesAndRemovalWithoutLosin
     view.findChild<QAction*>("importLanguagePack")->trigger();
     EXPECT_EQ(failure, LanguageError::settings);
     EXPECT_TRUE(session->requested().isEmpty());
-    EXPECT_EQ(session->catalogs().size(), 3);
+    EXPECT_EQ(session->catalogs().size(), bundled + 1);
 }
 
 TEST_F(LanguagePackTest, ExternalChangesDuringReplacementRetainTheAlreadyInstalledTranslator)
@@ -412,7 +413,8 @@ TEST_F(LanguagePackTest, RemovingForeignAndUnselectedCatalogsPreservesAnExplicit
     const auto pack = installed(session->install_pack(fixture("custom_fr", "French.qm")));
     ASSERT_EQ(session->select(pack.key()), LanguageError::none);
     EXPECT_EQ(session->remove_pack(pack.key()), LanguageError::none);
-    EXPECT_EQ(session->requested(), "en");
+    EXPECT_EQ(session->requested(), resolve_language("fr", language_catalogs(":/wiola/i18n"), {}));
+    ASSERT_EQ(session->select("en"), LanguageError::none);
     const auto other = installed(session->install_pack(fixture("custom_fr", "Other.qm")));
     EXPECT_EQ(session->remove_pack(other.key()), LanguageError::none);
     EXPECT_EQ(session->requested(), "en");
@@ -444,7 +446,10 @@ TEST_F(LanguagePackTest, FailedMenuRemovalExplainsTheErrorAndKeepsAUsableFallbac
 TEST_F(LanguagePackTest, SystemResolvedInstalledPacksReloadAndFallBackWhenRemoved)
 {
     const QSettings settings{data_.filePath("system.ini"), QSettings::IniFormat};
-    Localization session{settings, {"fr-FR"}, ":/wiola/i18n", data_.filePath("packs")};
+    const auto bundle = data_.filePath("source-only");
+    ASSERT_TRUE(QDir{}.mkpath(bundle));
+    ASSERT_TRUE(QFile::copy(":/wiola/i18n/wiola_en.qm", QDir{bundle}.filePath("wiola_en.qm")));
+    Localization session{settings, {"fr-FR"}, bundle, data_.filePath("packs")};
     const auto pack = installed(session.install_pack(fixture("custom_fr", "French.qm")));
 
     ASSERT_EQ(session.select({}), LanguageError::none);
@@ -504,7 +509,7 @@ TEST_F(LanguagePackTest, NativeDialogsImportExportConfirmRemovalAndExplainUnread
             [](auto& message) { message.button(QMessageBox::Yes)->click(); }};
         remove->trigger();
     }
-    EXPECT_EQ(session->requested(), "en");
+    EXPECT_EQ(session->requested(), resolve_language("fr", language_catalogs(":/wiola/i18n"), {}));
     QFile invalid{data_.filePath("Invalid.qm")};
     ASSERT_TRUE(invalid.open(QIODevice::WriteOnly));
     invalid.write("invalid");
@@ -523,6 +528,7 @@ TEST_F(LanguagePackTest, NativeDialogsImportExportConfirmRemovalAndExplainUnread
 TEST_F(LanguagePackTest, StaleRemovalRequestsCannotRemoveBundledLanguagesOrOpenAPrompt)
 {
     auto session = language();
+    const auto bundled = session->catalogs().size();
     auto dialogs = std::make_shared<PackDialogs>();
     QMenu view;
     add_language_menu(view, session, [](LanguageError) { ADD_FAILURE(); }, dialogs);
@@ -539,7 +545,7 @@ TEST_F(LanguagePackTest, StaleRemovalRequestsCannotRemoveBundledLanguagesOrOpenA
 
     EXPECT_TRUE(dialogs->errors.empty());
     EXPECT_EQ(session->requested(), "en");
-    EXPECT_EQ(session->catalogs().size(), 2);
+    EXPECT_EQ(session->catalogs().size(), bundled);
 }
 
 TEST(LanguagePackErrors, ExplainsRecoveryForEveryOperationFailure)
