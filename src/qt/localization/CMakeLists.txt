@@ -1,5 +1,12 @@
 # Translation generators execute on the build host, including in Windows cross-builds.
-find_package(Qt6LinguistTools CONFIG REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+# Qt supplies the host CMake directory, including its native multiarch layout.
+find_package(
+    Qt6LinguistTools
+    CONFIG
+    REQUIRED
+    HINTS "${QT_HOST_PATH_CMAKE_DIR}/Qt6LinguistTools"
+    NO_CMAKE_FIND_ROOT_PATH
+)
 
 wiola_add_library(
     wiola_localization
