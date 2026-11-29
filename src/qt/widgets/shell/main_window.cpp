@@ -273,6 +273,11 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     navigation_->on_workspace_chosen([this](const auto& id) {
         static_cast<void>(document_host_->open_workspace(id));
     });
+    navigation_->on_workspace_close_requested([commands = QPointer<DocumentCommandRouter>{
+                                                   commands_}](const auto& id) {
+        if (commands)
+            commands->close_folder(id);
+    });
 
     transport_->register_views(views_);
     volume_view_->register_views(views_);

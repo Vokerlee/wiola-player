@@ -22,6 +22,7 @@
 #include <qt/widgets/shell/library_navigation.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 
+#include <QAction>
 #include <QApplication>
 #include <QImage>
 #include <QTest>
@@ -213,6 +214,41 @@ TEST(LibraryNavigation, RefreshesContentsWithoutReusingDisplayNamesAsIdentity)
 
     EXPECT_EQ(playlists->childCount(), 2);
     EXPECT_EQ(playlists->child(1)->text(0), "Renamed");
+}
+
+TEST(LibraryNavigation, FolderCloseUsesTypedSelectionAndSurvivesSidebarRefresh)
+{
+    using namespace wiola;
+
+    gui::LibraryNavigation navigation;
+    const std::vector<gui::WorkspaceNavigationEntry> folders{
+        {library::WorkspaceId{"first"},  "Same name"},
+        {library::WorkspaceId{"second"}, "Same name"}
+    };
+    navigation.show_workspaces(folders);
+    std::optional<library::WorkspaceId> requested;
+    navigation.on_workspace_close_requested([&](auto id) { requested = std::move(id); });
+    navigation.setCurrentItem(navigation.topLevelItem(2)->child(1));
+    navigation.show_workspaces(folders);
+
+    EXPECT_EQ(navigation.selected_workspace(), library::WorkspaceId{"second"});
+
+    auto* close = navigation.findChild<QAction*>("closeLibraryFolder");
+
+    ASSERT_NE(close, nullptr);
+    EXPECT_TRUE(close->isVisible());
+    close->trigger();
+    EXPECT_EQ(requested, library::WorkspaceId{"second"});
+
+    requested.reset();
+    navigation.show();
+    navigation.setFocus();
+    QTest::keyClick(&navigation, Qt::Key_Delete);
+    EXPECT_EQ(requested, library::WorkspaceId{"second"});
+
+    navigation.show_workspaces({folders.front()});
+    EXPECT_FALSE(navigation.selected_workspace());
+    EXPECT_FALSE(close->isVisible());
 }
 
 } // namespace

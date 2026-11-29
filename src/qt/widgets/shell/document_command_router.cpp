@@ -153,6 +153,18 @@ void DocumentCommandRouter::choose_folder()
     publish(std::move(outcome));
 }
 
+void DocumentCommandRouter::close_folder(const library::WorkspaceId& id)
+{
+    if (!library_)
+        return;
+
+    const auto result =
+        app::LibraryDocuments{library_->repository(), library_->persistence()}.close_folder(id);
+
+    publish({result == app::LibraryDocumentError::none ? "Folder closed"
+                                                       : "Could not close the folder"});
+}
+
 void DocumentCommandRouter::import_playlist()
 {
     if (!library_)

@@ -23,6 +23,8 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 
+#include <QAction>
+#include <QKeyEvent>
 #include <QSignalBlocker>
 
 #include <utility>
@@ -85,8 +87,24 @@ LibraryNavigation::LibraryNavigation(QWidget* parent)
     playlists_ = group(*this, "Playlists");
     workspaces_ = group(*this, "Folders");
 
+    close_folder_ = new QAction{"Close folder", this};
+    close_folder_->setObjectName("closeLibraryFolder");
+    close_folder_->setToolTip("Remove this folder from the library; files stay on disk");
+    addAction(close_folder_);
+    setContextMenuPolicy(Qt::ActionsContextMenu);
+    update_folder_action();
+    connect(close_folder_, &QAction::triggered, this, [this] {
+        const auto id = selected_workspace();
+        const auto close = workspace_close_observer_;
+
+        if (id && close)
+            close(*id);
+    });
+
     connect(this, &QTreeWidget::currentItemChanged,
         [this](QTreeWidgetItem* current, QTreeWidgetItem*) {
+            update_folder_action();
+
             if (current == nullptr)
                 return;
 
@@ -107,6 +125,57 @@ LibraryNavigation::LibraryNavigation(QWidget* parent)
                 break;
             }
         });
+}
+
+bool LibraryNavigation::event(QEvent* event)
+{
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto* key = static_cast<QKeyEvent*>(event);
+
+        if (key->key() == Qt::Key_Delete && key->modifiers() == Qt::NoModifier &&
+            selected_workspace()) {
+            key->accept();
+            return true;
+        }
+    }
+
+    return QTreeWidget::event(event);
+}
+
+void LibraryNavigation::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Delete && event->modifiers() == Qt::NoModifier &&
+        selected_workspace()) {
+        event->accept();
+        close_folder_->trigger();
+        return;
+    }
+
+    QTreeWidget::keyPressEvent(event);
+}
+
+void LibraryNavigation::update_folder_action()
+{
+    close_folder_->setVisible(selected_workspace().has_value());
+    close_folder_->setEnabled(static_cast<bool>(workspace_close_observer_));
+}
+
+std::optional<library::WorkspaceId> LibraryNavigation::selected_workspace() const
+{
+    const auto* current = currentItem();
+
+    if (!current || current->parent() != workspaces_)
+        return {};
+
+    return library::WorkspaceId{current->data(0, identity_role).toString().toStdString()};
+}
+
+void LibraryNavigation::on_workspace_close_requested(
+    std::function<void(library::WorkspaceId)> observer
+)
+{
+    workspace_close_observer_ = std::move(observer);
+    update_folder_action();
 }
 
 void LibraryNavigation::on_queue_chosen(std::function<void()> observer)
@@ -196,12 +265,24 @@ void LibraryNavigation::show_activity()
 
 void LibraryNavigation::show_workspaces(const std::vector<WorkspaceNavigationEntry>& workspaces)
 {
+    const auto selected = selected_workspace();
+    const QSignalBlocker blocked{this};
+
     while (workspaces_->childCount() != 0)
         delete workspaces_->takeChild(0);
 
-    for (const WorkspaceNavigationEntry& workspace : workspaces)
-        entry(*workspaces_, QString::fromStdString(workspace.name), EntryKind::workspace_entry,
-            QString::fromStdString(workspace.id.value));
+    if (selected)
+        setCurrentItem(nullptr);
+
+    for (const WorkspaceNavigationEntry& workspace : workspaces) {
+        auto* item = entry(*workspaces_, QString::fromStdString(workspace.name),
+            EntryKind::workspace_entry, QString::fromStdString(workspace.id.value));
+
+        if (selected == workspace.id)
+            setCurrentItem(item);
+    }
+
+    update_folder_action();
 }
 
 } // namespace wiola::gui

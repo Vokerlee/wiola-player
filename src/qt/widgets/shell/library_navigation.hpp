@@ -45,21 +45,30 @@ public:
     void show_workspaces(const std::vector<WorkspaceNavigationEntry>& workspaces);
     [[nodiscard]] std::optional<library::PlaylistId> selected_playlist() const;
     bool select_playlist(const library::PlaylistId& id);
+    [[nodiscard]] std::optional<library::WorkspaceId> selected_workspace() const;
+    void on_workspace_close_requested(std::function<void(library::WorkspaceId)> observer);
     void set_active_playlist(std::optional<library::PlaylistId> id);
     void on_queue_chosen(std::function<void()> observer);
     void on_playlist_chosen(std::function<void(library::PlaylistId)> observer);
     void on_workspace_chosen(std::function<void(library::WorkspaceId)> observer);
 
+protected:
+    bool event(QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
 private:
+    void update_folder_action();
     void show_activity();
     std::optional<library::PlaylistId> active_;
     qint64 activity_palette_{};
+    QAction* close_folder_{nullptr};
     QTreeWidgetItem* queue_{nullptr};
     QTreeWidgetItem* playlists_{nullptr};
     QTreeWidgetItem* workspaces_{nullptr};
     std::function<void()> queue_observer_;
     std::function<void(library::PlaylistId)> playlist_observer_;
     std::function<void(library::WorkspaceId)> workspace_observer_;
+    std::function<void(library::WorkspaceId)> workspace_close_observer_;
 };
 
 } // namespace wiola::gui

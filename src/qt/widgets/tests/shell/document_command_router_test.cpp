@@ -26,6 +26,7 @@
 #include <qt/widgets/metadata/track_inspector.hpp>
 #include <qt/widgets/shell/document_command_router.hpp>
 #include <qt/widgets/shell/document_host.hpp>
+#include <qt/widgets/shell/library_navigation.hpp>
 #include <qt/widgets/shell/main_window.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <qt/widgets/tests/support/player_dialogs.hpp>
@@ -1015,6 +1016,51 @@ TEST_F(DocumentCommandRouterTest, AddPickerCanCloseItsRouterOrLibraryDuringTheDi
     remaining.choose_add_tracks(gui::DocumentId::queue());
     EXPECT_TRUE(outcomes.empty());
     EXPECT_TRUE(playback.playlist().tracks().empty());
+}
+
+TEST_F(DocumentCommandRouterTest, SidebarDeleteClosesOnlyTheSelectedFolderAndKeepsFilesAndPlayback)
+{
+    const auto root = platform::qt::QtPathAdapter::from_qt(directory.path());
+    QFile retained{directory.filePath("keep.txt")};
+
+    ASSERT_TRUE(retained.open(QIODevice::WriteOnly));
+    retained.write("keep this file");
+    retained.close();
+
+    const auto folder =
+        app::LibraryDocuments{library->repository(), library->persistence()}.open_folder(root);
+    ASSERT_EQ(folder.error, app::LibraryDocumentError::none);
+
+    const auto saved = library->playlists().create("Saved").id;
+    playback.add({media::local_resource("queued.wav")});
+    const auto queued = playback.playlist().tracks().front().id();
+    gui::MainWindow window{playback, *library, *preferences};
+    auto* navigation = window.findChild<QTreeWidget*>("libraryNavigation");
+    auto* host = window.findChild<gui::DocumentHost*>("documentTabs");
+
+    ASSERT_NE(navigation, nullptr);
+    ASSERT_NE(host, nullptr);
+    ASSERT_EQ(navigation->topLevelItem(2)->childCount(), 1);
+    navigation->setCurrentItem(navigation->topLevelItem(2)->child(0));
+    ASSERT_NE(host->registry().workspace(folder.id), nullptr);
+
+    window.show();
+    navigation->setFocus();
+    QApplication::processEvents();
+    QTest::keyClick(navigation, Qt::Key_Delete);
+
+    EXPECT_EQ(library->repository().workspace(folder.id), nullptr);
+    EXPECT_EQ(host->registry().workspace(folder.id), nullptr);
+    EXPECT_EQ(navigation->topLevelItem(2)->childCount(), 0);
+    EXPECT_TRUE(retained.exists());
+    EXPECT_NE(library->repository().playlist(saved), nullptr);
+    ASSERT_EQ(playback.playlist().tracks().size(), 1);
+    EXPECT_EQ(playback.playlist().tracks().front().id(), queued);
+    EXPECT_NE(library->repository().track(library::MediaId{"one"}), nullptr);
+
+    ASSERT_TRUE(library->flush().succeeded());
+    app::LibrarySession restored{codec::ffmpeg::make_provider()};
+    EXPECT_EQ(restored.repository().workspace(folder.id), nullptr);
 }
 
 } // namespace

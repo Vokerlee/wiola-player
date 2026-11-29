@@ -58,6 +58,16 @@ WorkspaceCreation LibraryDocuments::open_folder(const std::filesystem::path& roo
     return {LibraryDocumentError::none, id};
 }
 
+LibraryDocumentError LibraryDocuments::close_folder(const library::WorkspaceId& id)
+{
+    library::RepositoryTransaction transaction{repository_, persist_};
+
+    if (!repository_.delete_workspace(id))
+        return LibraryDocumentError::missing;
+
+    return transaction.commit() ? LibraryDocumentError::none : LibraryDocumentError::write_failed;
+}
+
 LibraryDocumentError LibraryDocuments::set_recursive(const library::WorkspaceId& id, bool recursive)
 {
     const auto* current = repository_.workspace(id);
