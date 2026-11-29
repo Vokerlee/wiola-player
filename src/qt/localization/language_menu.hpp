@@ -29,7 +29,19 @@
 
 namespace wiola::gui {
 
+/// Presentation boundary for modal file choices, confirmation and actionable pack errors.
+class LanguagePackDialogs {
+public:
+    virtual ~LanguagePackDialogs() = default;
+    [[nodiscard]] virtual QString import_file(QWidget& parent) = 0;
+    [[nodiscard]] virtual QString export_file(QWidget& parent) = 0;
+    [[nodiscard]] virtual bool confirm_remove(QWidget& parent, const QString& name) = 0;
+    virtual void show_error(QWidget& parent, LanguageError error) = 0;
+};
+
+[[nodiscard]] QString language_pack_error_message(LanguageError error);
+
 void add_language_menu(QMenu& view, std::shared_ptr<Localization> localization,
-    std::function<void(LanguageError)> failed);
+    std::function<void(LanguageError)> failed, std::shared_ptr<LanguagePackDialogs> dialogs = {});
 
 } // namespace wiola::gui

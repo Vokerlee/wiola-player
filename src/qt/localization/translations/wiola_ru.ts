@@ -4,9 +4,6 @@
 <context>
     <name>wiola::gui::Text</name>
     <message numerus="yes">
-        <location filename="../tests/language_switch_test.cpp" line="513"/>
-        <location filename="../tests/language_switch_test.cpp" line="517"/>
-        <location filename="../tests/language_switch_test.cpp" line="518"/>
         <location filename="../../widgets/documents/workspace_document.cpp" line="186"/>
         <source>%n tracks</source>
         <translation>
@@ -16,11 +13,99 @@
         </translation>
     </message>
     <message>
-        <location filename="../language_menu.cpp" line="33"/>
-        <location filename="../tests/localization_test.cpp" line="67"/>
-        <location filename="../tests/localization_test.cpp" line="143"/>
+        <location filename="../language_menu.cpp" line="39"/>
+        <source>Import language pack</source>
+        <translation>Импортировать языковой пакет</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="40"/>
+        <source>Qt translation catalogs (*.qm)</source>
+        <translation>Каталоги переводов Qt (*.qm)</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="45"/>
+        <source>Export translation template</source>
+        <translation>Экспортировать шаблон перевода</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="46"/>
+        <source>Qt translation sources (*.ts)</source>
+        <translation>Исходные файлы переводов Qt (*.ts)</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="51"/>
+        <source>Remove language pack</source>
+        <translation>Удалить языковой пакет</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="52"/>
+        <source>Remove %1? If it is selected, Wiola first switches to a bundled language.</source>
+        <translation>Удалить %1? Если этот пакет выбран, Wiola сначала переключится на встроенный язык.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="61"/>
+        <source>Language pack</source>
+        <translation>Языковой пакет</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="72"/>
+        <source>This is not a readable Qt translation catalog with a supported target language. Create a .qm file from Wiola&apos;s translation template using Qt Linguist.</source>
+        <translation>Это не читаемый каталог переводов Qt с поддерживаемым языком. Создайте файл .qm из шаблона перевода Wiola с помощью Qt Linguist.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="77"/>
+        <source>The language pack exceeds the %1 MiB size limit.</source>
+        <translation>Размер языкового пакета превышает ограничение в %1 МиБ.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="80"/>
+        <source>A pack with this file name is already installed. Select it and use Replace selected pack, or give the new pack a different file name.</source>
+        <translation>Пакет с таким именем файла уже установлен. Выберите его и нажмите «Заменить выбранный пакет» или измените имя файла нового пакета.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="85"/>
+        <source>Choose an installed language pack. Bundled languages cannot be replaced or removed.</source>
+        <translation>Выберите установленный языковой пакет. Встроенные языки нельзя заменить или удалить.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="89"/>
+        <source>The replacement has a different target language. Import it as a separate pack.</source>
+        <translation>Новый файл предназначен для другого языка. Импортируйте его как отдельный пакет.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="93"/>
+        <source>Could not save the language choice. The selected pack was not removed.</source>
+        <translation>Не удалось сохранить выбор языка. Выбранный пакет не удалён.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="95"/>
+        <source>Could not read, save or remove the language file. Check that the file exists and that its folder is writable.</source>
+        <translation>Не удалось прочитать, сохранить или удалить языковой файл. Убедитесь, что файл существует и запись в его папку разрешена.</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="110"/>
         <source>Language</source>
         <translation>Язык</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="121"/>
+        <source>Import language...</source>
+        <translation>Импортировать язык...</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="124"/>
+        <source>Replace selected pack...</source>
+        <translation>Заменить выбранный пакет...</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="126"/>
+        <source>Remove selected pack...</source>
+        <translation>Удалить выбранный пакет...</translation>
+    </message>
+    <message>
+        <location filename="../language_menu.cpp" line="129"/>
+        <source>Export translation template...</source>
+        <translation>Экспортировать шаблон перевода...</translation>
     </message>
     <message>
         <location filename="../../widgets/appearance/theme.cpp" line="197"/>
@@ -1212,7 +1297,6 @@
         <translation>В сохранённом плейлисте нет доступных для воспроизведения треков</translation>
     </message>
     <message numerus="yes">
-        <location filename="../tests/language_switch_test.cpp" line="473"/>
         <location filename="../../widgets/shell/document_command_router.cpp" line="247"/>
         <source>%n unavailable track(s) skipped</source>
         <translation>
@@ -2010,31 +2094,27 @@
         <translation>Изменения медиатеки сохранены</translation>
     </message>
     <message>
-        <location filename="../tests/language_switch_test.cpp" line="435"/>
         <location filename="../../application/library/library_session.cpp" line="128"/>
         <source>Folder unavailable; waiting for it to reappear</source>
         <translation>Папка недоступна. Ожидание её появления</translation>
     </message>
     <message>
-        <location filename="../tests/language_switch_test.cpp" line="438"/>
         <location filename="../../application/library/library_session.cpp" line="129"/>
         <source>Automatic folder refresh has partial coverage. Use Rescan to refresh manually.</source>
         <translation>Автоматическое обновление охватывает не все папки. Нажмите «Обновить», чтобы обновить список вручную.</translation>
     </message>
     <message>
-        <location filename="../tests/language_switch_test.cpp" line="429"/>
         <location filename="../../application/library/library_session.cpp" line="315"/>
         <source>Could not save the workspace scan</source>
         <translation>Не удалось сохранить результат сканирования папки</translation>
     </message>
     <message>
-        <location filename="../tests/language_switch_test.cpp" line="418"/>
         <location filename="../../application/library/library_session.cpp" line="425"/>
         <source>Could not save the learned metadata</source>
         <translation>Не удалось сохранить прочитанные метаданные</translation>
     </message>
     <message>
-        <location filename="../language_menu.cpp" line="38"/>
+        <location filename="../language_menu.cpp" line="142"/>
         <source>System language</source>
         <translation>Язык системы</translation>
     </message>

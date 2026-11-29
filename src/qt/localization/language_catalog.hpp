@@ -20,20 +20,54 @@
 
 #pragma once
 
+#include <QByteArray>
+#include <QLatin1StringView>
 #include <QString>
 #include <QStringList>
 
 #include <span>
+#include <variant>
 #include <vector>
 
 namespace wiola::gui {
+
+enum class LanguageError {
+    none,
+    unsupported,
+    catalog,
+    settings,
+    io,
+    too_large,
+    duplicate,
+    not_installed,
+    language_mismatch,
+};
+
+inline constexpr QLatin1StringView installed_catalog_prefix{"user:"};
 
 struct LanguageCatalog {
     QString code;
     QString native_name;
     QString resource;
+    QString id{};
+
+    [[nodiscard]] QString key() const { return id.isEmpty() ? code : id; }
+
+    [[nodiscard]] bool installed() const { return id.startsWith(installed_catalog_prefix); }
+
     bool operator==(const LanguageCatalog&) const = default;
 };
+
+/// Owns the bytes used to inspect a self-contained Qt translation catalog.
+struct LanguageCatalogData {
+    LanguageCatalog catalog;
+    QByteArray bytes;
+};
+
+inline constexpr qsizetype max_language_catalog_bytes = 8 * 1024 * 1024;
+
+[[nodiscard]] std::variant<LanguageCatalogData, LanguageError>
+read_language_catalog(const QString& file);
 
 [[nodiscard]] std::vector<LanguageCatalog> language_catalogs(const QString& root);
 [[nodiscard]] QString resolve_language(const QString& requested,
