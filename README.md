@@ -2,11 +2,18 @@
 
 # Wiola Player
 
-Wiola is a small desktop music player with a playlist, track metadata and artwork, seeking,
-repeat/shuffle modes, volume control, and a ten-band equalizer. On Windows, the player is one
+Wiola is a desktop music player with saved playlists, a temporary play queue, folder browsing,
+track artwork, metadata editing, and a ten-band equalizer. Customize its appearance with
+resizable panels, editable layouts, and built-in or custom themes. On Windows, the player is one
 executable: no installer and no DLLs to place beside it.
 
-<img src="assets/wiola-demo.png" alt="wiola-player playing a track on Windows" width="410">
+[**Download for Windows (64-bit)**](https://github.com/Vokerlee/wiola-player/releases/latest/download/wiola-player.exe)
+· [Latest release](https://github.com/Vokerlee/wiola-player/releases/latest)
+· [Build from source](CONTRIBUTING.md)
+
+<img src="assets/wiola-demo.png" alt="Wiola Player on Windows, showing a saved playlist, artwork, editable track details, and playback controls in the dark theme" width="1000">
+
+_Current development build on Windows, dark theme._
 
 ## Run it on Windows
 
@@ -14,7 +21,7 @@ executable: no installer and no DLLs to place beside it.
    [`wiola-player.exe`](https://github.com/Vokerlee/wiola-player/releases/latest/download/wiola-player.exe)
    from the [latest release](https://github.com/Vokerlee/wiola-player/releases/latest).
 2. Double-click it.
-3. Press **Open** and choose one or more audio files.
+3. Press **Open tracks** and choose one or more audio files.
 
 There is no setup. Delete the executable when you are done with it.
 
@@ -40,17 +47,43 @@ playable.
 
 ## Using the player
 
-- **Open** replaces the current playlist with the selected files; **Add** appends to it.
-- **Remove** takes the selected entry out of the playlist, and **Clear** empties it.
-- **Play/Pause/Resume**, **Stop**, and the previous/next buttons control playback.
-- Click the position bar to seek through the current track.
-- **Repeat** cycles through the repeat modes, and **Shuffle** changes the playback order.
-- The volume slider controls gain; **+** allows amplification up to 140%.
-- **EQ** opens the ten-band equalizer, with up to ±12 dB adjustment per band.
-- Track tags and attached artwork appear in the playlist when available.
+- **Open tracks** replaces the temporary **Play queue**. Open a saved playlist or the play queue
+  and press **Add** to append files to that tab.
+- Use **+ New playlist** in the library sidebar to create a saved playlist. Right-click tracks to
+  add or move them to another playlist, or add them to the play queue.
+- Double-click a track or press **Enter** to play it. Use the previous, play/pause, and next buttons
+  in the playback bar, or click the position bar to seek.
+- In a saved playlist, select one or more tracks and drag them to change their saved order, or use
+  **Alt+Up/Down**. Sorting and filtering are supported, and hidden tracks remain in the playlist.
+  Editing a saved playlist leaves the existing playback queue running.
+- Search by title, use **More filters** for artist and album, or click a column heading to sort.
+- Right-click a track and choose **Edit track details...**, or press **Alt+Enter**, to edit its
+  metadata. Edits can stay in the application; writing them into the audio file is an explicit
+  action where the format supports it.
+- Remove selected entries through the track menu or **Delete**. This does not delete audio files.
+- Open a folder with **File → Open folder...**. Select it in the sidebar and press **Delete** or
+  choose **Close folder** from its context menu to stop browsing it; its files stay on disk.
+- Open a saved playlist and choose **File → Save playlist as...** to export it. Use
+  **File → Import playlist...** to import a playlist file.
+- **Repeat**, **Shuffle**, volume, and **EQ** stay in the playback bar. The ten-band equalizer offers
+  up to ±12 dB per band; **+** allows volume amplification up to 140%.
 
-The playlist, volume, and equalizer settings are restored for the next run. The window remains
-responsive while tracks and their metadata are opened.
+Saved playlists, folder registrations, library edits, appearance, volume, and equalizer settings are
+restored for the next run. Track reading and folder scanning run in the background.
+
+## Make it your own
+
+Choose **Light theme**, **Dark theme**, **Midnight**, or **Studio** under **View → Theme**. Use
+**Customize theme...** to change colors and control styling, and **Import theme...** /
+**Export theme...** to share themes.
+
+<img src="assets/wiola-themes.png" alt="Wiola Player on Windows in the Midnight theme, with the theme menu showing presets, customization, import, and export" width="1000">
+
+_Midnight theme and the theme menu on Windows._
+
+Resize or move the library and track-details panels, or show and hide them through **View**. Use
+**Tools → Edit button layout...** to arrange your controls; layout import/export is also under
+**Tools**.
 
 ## Command-line flags
 
@@ -67,7 +100,7 @@ The short forms are `-h` and `-v`.
 ## Contributing
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for build and test instructions. Developers working on
-audio formats can continue with the [codec guide](src/codec/README.md).
+audio formats can continue with the [codec guide](src/media/codecs/README.md).
 
 ## License
 
