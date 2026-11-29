@@ -82,6 +82,7 @@ private:
     /// Driving it is the control's; these are what it drives.
     [[nodiscard]] bool start() noexcept override;
     void stop() noexcept override;
+    void reset_stream() noexcept override;
 
     struct Backend;
 

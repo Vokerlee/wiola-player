@@ -29,8 +29,7 @@ PlaybackEpoch::PlaybackEpoch(std::size_t num_channels) noexcept
 
 void PlaybackEpoch::begin(pcm::Frames source_start, pcm::Frames output_baseline) noexcept
 {
-    source_start_ = source_start.count();
-    output_baseline_ = output_baseline.count();
+    origin_ = Origin{source_start, output_baseline};
     submitted_ = pcm::Frames{};
     partial_samples_ = 0;
 }
@@ -54,19 +53,12 @@ std::size_t PlaybackEpoch::num_pushed() const noexcept
 
 bool PlaybackEpoch::drained(pcm::Frames output_frames) const noexcept
 {
-    return consumed(output_frames) >= submitted_;
+    return origin_ && origin_->consumed(output_frames) >= submitted_;
 }
 
 pcm::Frames PlaybackEpoch::position(pcm::Frames output_frames) const noexcept
 {
-    return pcm::Frames{source_start_} + consumed(output_frames);
-}
-
-pcm::Frames PlaybackEpoch::consumed(pcm::Frames output_frames) const noexcept
-{
-    const pcm::Frames baseline{output_baseline_};
-
-    return output_frames > baseline ? output_frames - baseline : pcm::Frames{};
+    return origin_ ? origin_->source + origin_->consumed(output_frames) : pcm::Frames{};
 }
 
 } // namespace wiola::engine

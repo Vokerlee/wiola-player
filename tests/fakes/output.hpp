@@ -95,6 +95,8 @@ public:
 
     [[nodiscard]] int num_starts() const noexcept { return num_starts_.load(); }
 
+    [[nodiscard]] int num_resets() const noexcept { return num_resets_.load(); }
+
     [[nodiscard]] int num_stops() const noexcept { return num_stops_.load(); }
 
     [[nodiscard]] bool running() const noexcept override { return running_.load(); }
@@ -142,6 +144,14 @@ private:
             thread_.join();
     }
 
+    void reset_stream() noexcept override
+    {
+        num_resets_.fetch_add(1);
+        presented_.store(frames_.load());
+        if (source_)
+            source_->reset();
+    }
+
     void pull()
     {
         const pcm::StreamSpec spec{source_->spec()};
@@ -179,6 +189,7 @@ private:
     std::atomic<bool> deferred_{false};
     std::atomic<int> num_starts_{0};
     std::atomic<int> num_stops_{0};
+    std::atomic<int> num_resets_{0};
 
     std::atomic<bool> watching_{false};
     mutable std::mutex mutex_;

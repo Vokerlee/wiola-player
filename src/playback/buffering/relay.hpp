@@ -65,6 +65,7 @@ public:
     /// relay with no track is asking for what is not there, and hears the silence it fills a
     /// short answer with.
     std::size_t render(std::span<float> interleaved) noexcept override;
+    void reset() noexcept override;
 
     [[nodiscard]] pcm::StreamSpec spec() const noexcept override;
 

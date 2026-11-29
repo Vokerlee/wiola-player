@@ -49,6 +49,12 @@ std::size_t Relay::render(std::span<float> interleaved) noexcept
     return source != nullptr ? source->render(interleaved) : 0;
 }
 
+void Relay::reset() noexcept
+{
+    if (auto* source = source_.load(std::memory_order_acquire))
+        source->reset();
+}
+
 pcm::StreamSpec Relay::spec() const noexcept
 {
     return spec_;

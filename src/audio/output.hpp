@@ -91,6 +91,8 @@ public:
             return owner() == std::addressof(output.get());
         }
 
+        [[nodiscard]] bool reset_stream() const noexcept;
+
         /// Gives back whatever it holds, and holds nothing afterwards.
         void release() noexcept
         {
@@ -120,6 +122,10 @@ public:
         {
             return control_.controls(output);
         }
+
+        /// Discard device/processing history while restart is excluded. Settings and the
+        /// monotonic rendered coordinate survive. An inert/moved permission does nothing.
+        [[nodiscard]] bool reset_stream() const noexcept { return control_.reset_stream(); }
 
     private:
         friend class Output;
@@ -165,6 +171,9 @@ private:
     [[nodiscard]] virtual bool start() noexcept = 0;
     virtual void stop() noexcept = 0;
 
+    /// Called only through a held stopped permission. Stateless outputs need no work.
+    virtual void reset_stream() noexcept { }
+
     core::Claimable control_taken_;
 };
 
@@ -179,6 +188,16 @@ inline void Output::Control::stop() noexcept
     const auto retained = retain_owner();
     if (retained)
         (*retained)->stop();
+}
+
+inline bool Output::Control::reset_stream() const noexcept
+{
+    const auto retained = retain_owner();
+    if (!retained)
+        return false;
+
+    (*retained)->reset_stream();
+    return true;
 }
 
 inline Output::Control Output::acquire(core::Lease<Output> output) noexcept

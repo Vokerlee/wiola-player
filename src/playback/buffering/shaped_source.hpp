@@ -36,6 +36,7 @@ public:
     ShapedSource(audio::Source& source, audio::Stage& processing) noexcept;
 
     std::size_t render(std::span<float> interleaved) noexcept override;
+    void reset() noexcept override;
 
     [[nodiscard]] pcm::StreamSpec spec() const noexcept override;
 

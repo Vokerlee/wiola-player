@@ -92,8 +92,15 @@ public:
     /// Immediate preparation/commit with output stopped. A rejected candidate changes nothing.
     static void configure(core::Lease<Stage> stage, pcm::StreamSpec spec);
 
+    /// Fixed-rate, frame-preserving processing with no queued lookahead or separately drained
+    /// output. Filter history is allowed, but source EOF ends this stage's timeline without an
+    /// appended tail. Variable-rate/delayed transforms require a different processing contract.
     /// Shapes `samples` in place.
     virtual void process(std::span<float> samples) noexcept = 0;
+
+    /// Discard filter/history state at a seek or stream replacement, preserving user settings.
+    /// Call only after output callbacks have stopped; no allocation, locks or backend I/O.
+    virtual void reset() noexcept { }
 
 private:
     /// Driver hook: allocate candidate storage without changing active processing or reentering

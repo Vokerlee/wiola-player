@@ -94,6 +94,9 @@ private:
     /// Silences the output if it was started.
     void stop_output() noexcept;
 
+    /// Stop once, discard discontinuity history, and retain the same exclusive output claim.
+    void reset_output() noexcept;
+
     /// Whether the device has played everything handed to it, or has died trying. False while
     /// anything is still to be heard, which a pause counts as.
     [[nodiscard]] bool played_out() const noexcept;

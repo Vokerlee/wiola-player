@@ -163,3 +163,33 @@ TEST(Relay, PolymorphicDestructionPreservesTheBorrowedSource)
     EXPECT_EQ(source.render(output), output.size());
     EXPECT_FLOAT_EQ(output[0], 0.5F);
 }
+
+TEST(Relay, DiscontinuityResetPreservesTheBindingAndReachesOnlyTheCurrentSource)
+{
+    class ResetSource final : public Source {
+    public:
+        std::size_t render(std::span<float>) noexcept override { return 0; }
+
+        StreamSpec spec() const noexcept override { return stereo; }
+
+        void reset() noexcept override { ++resets; }
+
+        unsigned resets{};
+    };
+
+    ResetSource first, second;
+    Relay relay{stereo};
+    relay.reset();
+    relay.point_at(first);
+    relay.reset();
+    EXPECT_TRUE(relay.pointed());
+    EXPECT_EQ(first.resets, 1U);
+
+    relay.point_at(second);
+    relay.reset();
+    EXPECT_EQ(first.resets, 1U);
+    EXPECT_EQ(second.resets, 1U);
+    relay.point_at_nothing();
+    relay.reset();
+    EXPECT_EQ(second.resets, 1U);
+}

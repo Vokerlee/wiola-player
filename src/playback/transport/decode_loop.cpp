@@ -20,6 +20,7 @@
 
 #include "decode_loop.hpp"
 
+#include <cassert>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -84,10 +85,27 @@ void DecodeLoop::apply_seek()
 
 SeekOutcome DecodeLoop::run_seek(const SeekPlan& plan)
 {
-    if (plan.needs_quiescence())
-        stop_output();
+    if (plan.needs_quiescence()) {
+        if (plan.target())
+            reset_output();
+        else
+            stop_output();
+    }
 
     return execute_seek(plan, *source_, buffer_, output_, applier_, block_, playback_);
+}
+
+void DecodeLoop::reset_output() noexcept
+{
+    auto stopped = connection_.quiesce();
+    output_started_ = false;
+    if (!stopped)
+        return;
+
+    static_cast<void>(stopped->reset_stream());
+    const bool adopted = connection_.adopt(std::move(*stopped));
+    assert(adopted && "a stopped connection must readopt its own output");
+    static_cast<void>(adopted);
 }
 
 void DecodeLoop::stop_output() noexcept

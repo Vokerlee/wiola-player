@@ -39,6 +39,12 @@ std::size_t ShapedSource::render(std::span<float> interleaved) noexcept
     return num_rendered;
 }
 
+void ShapedSource::reset() noexcept
+{
+    source_.reset();
+    processing_.reset();
+}
+
 pcm::StreamSpec ShapedSource::spec() const noexcept
 {
     return source_.spec();

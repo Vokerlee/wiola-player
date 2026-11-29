@@ -141,6 +141,11 @@ void Equalizer::set_enabled(bool enabled) noexcept
     impl_->processing->parameters.set_enabled(enabled);
 }
 
+void Equalizer::reset() noexcept
+{
+    impl_->processing->processor.reset();
+}
+
 void Equalizer::process(std::span<float> samples) noexcept
 {
     impl_->processing->processor.process(samples);

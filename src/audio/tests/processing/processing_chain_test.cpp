@@ -586,3 +586,29 @@ TEST(ProcessingChain, StaleChildRejectsTheWholeCandidateBeforeAnyOtherChildCommi
     EXPECT_EQ(second->configured, newer);
     EXPECT_EQ(second->num_configures, 2);
 }
+
+TEST(ProcessingChain, DiscontinuityResetReachesEachRetainedStage)
+{
+    class ResetStage final : public wiola::audio::Stage {
+    public:
+        void process(std::span<float>) noexcept override { }
+
+        void reset() noexcept override { ++resets; }
+
+        unsigned resets{};
+
+    private:
+        std::unique_ptr<Preparation> prepare_change(wiola::pcm::StreamSpec) override
+        {
+            return nullptr;
+        }
+    };
+
+    const auto first = wiola::core::Lease<ResetStage>::make();
+    const auto second = wiola::core::Lease<ResetStage>::make();
+    wiola::audio::ProcessingChain chain{first, second};
+
+    chain.reset();
+    EXPECT_EQ(first->resets, 1U);
+    EXPECT_EQ(second->resets, 1U);
+}

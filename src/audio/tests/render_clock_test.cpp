@@ -161,3 +161,18 @@ TEST(RenderClock, CallbackPublicationIsMonotonicAcrossThreads)
     EXPECT_EQ(clock.progress(RenderClock::TimePoint::max()).rendered, Frames{1000});
     EXPECT_EQ(clock.progress(RenderClock::TimePoint::max()).drain, DrainStatus::estimated);
 }
+
+TEST(RenderClock, DriverBufferingConversionCannotOverflowOrNarrowInvalidValues)
+{
+    using Seconds = std::chrono::duration<double>;
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{-1}), RenderClock::Duration::zero());
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{0}), RenderClock::Duration::zero());
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{0.25}),
+        std::chrono::duration_cast<RenderClock::Duration>(250ms));
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{std::numeric_limits<double>::max()}),
+        RenderClock::Duration::max());
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{std::numeric_limits<double>::infinity()}),
+        RenderClock::Duration::max());
+    EXPECT_EQ(RenderClock::buffering_duration(Seconds{std::numeric_limits<double>::quiet_NaN()}),
+        RenderClock::Duration::max());
+}

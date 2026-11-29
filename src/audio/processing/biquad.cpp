@@ -20,6 +20,7 @@
 
 #include "biquad.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -64,6 +65,11 @@ void Biquad::configure(BiquadCoefficients coefficients, std::size_t num_channels
 void Biquad::retune(BiquadCoefficients coefficients) noexcept
 {
     coefficients_ = coefficients;
+}
+
+void Biquad::reset() noexcept
+{
+    std::ranges::fill(carried_, 0.0F);
 }
 
 void Biquad::process(std::span<float> samples) noexcept

@@ -531,3 +531,29 @@ TEST(Equalizer, ReconfigurationKeepsConfigurationReferencesAndDisabledSettings)
                     equalizer->band_center(0)),
         -6.0, 0.3);
 }
+
+TEST(Equalizer, DiscontinuityResetClearsHistoryWithoutChangingSettingsOrAllocating)
+{
+    const auto equalizer = wiola::core::Lease<wiola::audio::Equalizer>::make(stereo);
+    equalizer->set_band_gain(2, 6.0F);
+    std::array<float, 8> impulse{1.0F, 1.0F};
+    equalizer->process(impulse);
+    std::array<float, 8> tail{};
+    equalizer->process(tail);
+    EXPECT_TRUE(std::ranges::any_of(tail, [](float value) { return value != 0.0F; }));
+
+    {
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+        const wiola::testing::AllocationFailure fail{0};
+#endif
+        equalizer->reset();
+    }
+    tail.fill(0.0F);
+    equalizer->process(tail);
+
+    for (const auto value : tail)
+        EXPECT_FLOAT_EQ(value, 0.0F);
+
+    EXPECT_FLOAT_EQ(equalizer->band_gain(2), 6.0F);
+    EXPECT_TRUE(equalizer->enabled());
+}

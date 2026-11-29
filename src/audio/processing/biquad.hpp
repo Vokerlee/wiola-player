@@ -62,6 +62,9 @@ public:
     /// heard as the sound changing rather than as a click.
     void retune(BiquadCoefficients coefficients) noexcept;
 
+    /// Clear carried samples without changing coefficients or allocating history.
+    void reset() noexcept;
+
     /// Shapes whole frames of `samples` in place.
     void process(std::span<float> samples) noexcept;
 
