@@ -67,6 +67,7 @@ class LibraryRepository;
 
 namespace wiola::gui {
 
+class Localization;
 class PlayerDialogs;
 class WindowPanels;
 class ThemeManager;
@@ -96,7 +97,7 @@ class MainWindow final : public QMainWindow {
 
 public:
     MainWindow(app::PlaybackService& playback, app::LibrarySession& library,
-        app::PlaybackPreferences& preferences);
+        app::PlaybackPreferences& preferences, std::shared_ptr<Localization> localization = {});
 
     ~MainWindow() override;
 

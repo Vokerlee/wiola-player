@@ -20,6 +20,8 @@
 
 #include "layout_tree_views.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QHeaderView>
@@ -72,7 +74,7 @@ QString node_label(const LayoutNode& node)
 
     if (node.action)
         if (const auto* action = action_descriptor(*node.action))
-            return QString::fromLatin1(action->label);
+            return Text::tr(action->label);
 
     QString label = node.id;
     label.replace(QRegularExpression{"([a-z0-9])([A-Z])"}, "\\1 \\2");
@@ -93,13 +95,26 @@ ComponentPalette::ComponentPalette(QWidget* parent)
     setObjectName("layoutComponentPalette");
     setDragEnabled(true);
     setDragDropMode(QAbstractItemView::DragOnly);
-    setAccessibleName("Button action palette");
+    Text::bind(*this, &QWidget::setAccessibleName,
+        [] { return Text::tr("Button action palette"); });
 
     for (const auto& entry : action_descriptors()) {
-        auto* item = new QListWidgetItem{entry.label, this};
+        auto* item = new QListWidgetItem{this};
         item->setData(action_role, entry.key);
-        item->setToolTip("Drag onto a container, or select it and press Add button");
     }
+
+    Text::on_change(*this, [this] {
+        for (int row = 0; row < count(); ++row) {
+            auto* entry = item(row);
+            const auto action = parse_action(entry->data(action_role).toString());
+            const auto* descriptor = action ? action_descriptor(*action) : nullptr;
+
+            if (descriptor)
+                entry->setText(Text::tr(descriptor->label));
+
+            entry->setToolTip(Text::tr("Drag onto a container, or select it and press Add button"));
+        }
+    });
 }
 
 QMimeData* ComponentPalette::mimeData(const QList<QListWidgetItem*>& items) const
@@ -112,7 +127,23 @@ LayoutHierarchy::LayoutHierarchy(QWidget* parent)
     : QTreeWidget{parent}
 {
     setObjectName("layoutHierarchy");
-    setHeaderLabels({"Item", "Arrangement / type"});
+    Text::on_change(*this, [this] {
+        setHeaderLabels({Text::tr("Item"), Text::tr("Arrangement / type")});
+
+        for (QTreeWidgetItemIterator item{this}; *item; ++item) {
+            const auto* descriptor = component_descriptor(
+                static_cast<LayoutComponentKind>((*item)->data(1, identity_role).toInt())
+            );
+
+            if (descriptor)
+                (*item)->setText(1, Text::tr(descriptor->label));
+
+            const auto action = parse_action((*item)->data(0, action_role).toString());
+
+            if (action)
+                (*item)->setText(0, Text::tr(action_descriptor(*action)->label));
+        }
+    });
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -121,7 +152,8 @@ LayoutHierarchy::LayoutHierarchy(QWidget* parent)
     setAcceptDrops(true);
     setDropIndicatorShown(true);
     setDragDropMode(QAbstractItemView::DragDrop);
-    setAccessibleName("Layout component hierarchy");
+    Text::bind(*this, &QWidget::setAccessibleName,
+        [] { return Text::tr("Layout component hierarchy"); });
 }
 
 QStringList LayoutHierarchy::mimeTypes() const
@@ -177,9 +209,13 @@ void LayoutHierarchy::show_document(const LayoutDocument& document, const QStrin
                               QTreeWidgetItem* parent) -> void {
         const auto* descriptor = component_descriptor(node.kind);
         auto* item = new QTreeWidgetItem{
-            {node_label(node), descriptor ? QString::fromLatin1(descriptor->label) : QString{}}
+            {node_label(node), descriptor ? Text::tr(descriptor->label) : QString{}}
         };
         item->setData(0, identity_role, node.id);
+        item->setData(1, identity_role, static_cast<int>(node.kind));
+
+        if (node.title.isEmpty() && node.action)
+            item->setData(0, action_role, action_name(*node.action));
         item->setToolTip(0, node.id);
 
         if (parent)

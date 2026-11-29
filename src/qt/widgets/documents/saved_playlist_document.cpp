@@ -20,6 +20,7 @@
 
 #include "saved_playlist_document.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
@@ -51,8 +52,9 @@ SavedPlaylistDocument::SavedPlaylistDocument(QWidget* parent)
 
     activity_ = new QLabel{this};
     activity_->setObjectName("playlistActivityIndicator");
-    activity_->setAccessibleName("Active playlist");
-    activity_->setToolTip("Active playlist: contains the current track");
+    Text::bind(*activity_, &QWidget::setAccessibleName, [] { return Text::tr("Active playlist"); });
+    Text::bind(*activity_, &QWidget::setToolTip,
+        [] { return Text::tr("Active playlist: contains the current track"); });
     activity_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     activity_->hide();
 
@@ -61,12 +63,15 @@ SavedPlaylistDocument::SavedPlaylistDocument(QWidget* parent)
     heading->addWidget(heading_, 1);
 
     browser_ = new TrackBrowser{TrackCapabilities::playlist(), this};
-    browser_->table().setAccessibleName("Saved playlist tracks");
+    Text::bind(browser_->table(), &QWidget::setAccessibleName,
+        [] { return Text::tr("Saved playlist tracks"); });
 
     QVBoxLayout* layout = new QVBoxLayout{this};
     layout->setContentsMargins(PresentationTokens{}.player.control_spacing, 0, 0, 0);
     layout->addLayout(heading);
     layout->addWidget(browser_);
+
+    Text::on_change(*this, [this] { update_heading(); });
 
     connect(browser_, &TrackBrowser::row_activated, this, [this](TrackRowId occurrence) {
         if (const auto* id = std::get_if<library::PlaylistEntryId>(&occurrence);
@@ -106,7 +111,8 @@ bool SavedPlaylistDocument::show_playlist(const library::LibraryRepository& repo
     if (playlist == nullptr)
         return false;
 
-    name_ = playlist_name(*playlist);
+    name_ = QString::fromStdString(playlist->name);
+    name_source_ = playlist_name_source(*playlist);
     update_heading();
 
     if (!source_.reconcile(repository, id))
@@ -150,9 +156,11 @@ void SavedPlaylistDocument::set_active(bool active)
 
 void SavedPlaylistDocument::update_heading()
 {
-    heading_->setText(name_);
-    heading_->setAccessibleDescription(active_ ? "Active playlist" : "");
-    heading_->setToolTip(active_ ? name_ + "\nActive playlist" : name_);
+    const auto name = name_source_ ? Text::tr(name_source_) : name_;
+
+    heading_->setText(name);
+    heading_->setAccessibleDescription(active_ ? Text::tr("Active playlist") : "");
+    heading_->setToolTip(active_ ? name + "\n" + Text::tr("Active playlist") : name);
 
     const int size = style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, this);
     activity_->setPixmap(playlist_activity_icon(*this).pixmap(QSize{size, size},

@@ -20,6 +20,8 @@
 
 #include "track_search_panel.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
+
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
@@ -34,55 +36,62 @@ TrackSearchPanel::TrackSearchPanel(QWidget* parent)
 
     title_ = new QLineEdit{this};
     title_->setObjectName("searchTitle");
-    title_->setAccessibleName("Search title");
-    title_->setPlaceholderText("Title");
+    Text::bind(*title_, &QWidget::setAccessibleName, [] { return Text::tr("Search title"); });
 
     artist_ = new QLineEdit{this};
     artist_->setObjectName("searchArtist");
-    artist_->setAccessibleName("Search artist");
-    artist_->setPlaceholderText("Artist");
+    Text::bind(*artist_, &QWidget::setAccessibleName, [] { return Text::tr("Search artist"); });
+    Text::bind(*artist_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Artist"); });
 
     album_ = new QLineEdit{this};
     album_->setObjectName("searchAlbum");
-    album_->setAccessibleName("Search album");
-    album_->setPlaceholderText("Album");
+    Text::bind(*album_, &QWidget::setAccessibleName, [] { return Text::tr("Search album"); });
+    Text::bind(*album_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Album"); });
 
-    clear_title_ = new QPushButton{"Clear", this};
+    clear_title_ = Text::make<QPushButton>(this, [] { return Text::tr("Clear"); });
     clear_title_->setObjectName("clearSearchTitle");
-    clear_title_->setAccessibleName("Clear title search");
+    Text::bind(*clear_title_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Clear title search"); });
 
-    clear_artist_ = new QPushButton{"Clear", this};
+    clear_artist_ = Text::make<QPushButton>(this, [] { return Text::tr("Clear"); });
     clear_artist_->setObjectName("clearSearchArtist");
-    clear_artist_->setAccessibleName("Clear artist search");
+    Text::bind(*clear_artist_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Clear artist search"); });
 
-    clear_album_ = new QPushButton{"Clear", this};
+    clear_album_ = Text::make<QPushButton>(this, [] { return Text::tr("Clear"); });
     clear_album_->setObjectName("clearSearchAlbum");
-    clear_album_->setAccessibleName("Clear album search");
+    Text::bind(*clear_album_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Clear album search"); });
 
     tags_ = new QLineEdit{this};
     tags_->setObjectName("searchTags");
-    tags_->setAccessibleName("Search custom tag keys and values");
-    tags_->setPlaceholderText("Tag key or value");
+    Text::bind(*tags_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Search custom tag keys and values"); });
+    Text::bind(*tags_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Tag key or value"); });
 
-    clear_tags_ = new QPushButton{"Clear", this};
+    clear_tags_ = Text::make<QPushButton>(this, [] { return Text::tr("Clear"); });
     clear_tags_->setObjectName("clearSearchTags");
-    clear_tags_->setAccessibleName("Clear tag search");
+    Text::bind(*clear_tags_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Clear tag search"); });
 
-    reset_ = new QPushButton{"Reset search", this};
+    reset_ = Text::make<QPushButton>(this, [] { return Text::tr("Reset search"); });
     reset_->setObjectName("resetTrackSearch");
-    reset_->setAccessibleName("Reset all search fields");
+    Text::bind(*reset_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Reset all search fields"); });
 
     results_ = new QLabel{this};
     results_->setObjectName("trackSearchResults");
-    results_->setAccessibleName("Search result count");
+    Text::bind(*results_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Search result count"); });
 
-    title_->setPlaceholderText("Search track titles…");
+    Text::bind(*title_, &QLineEdit::setPlaceholderText,
+        [] { return Text::tr("Search track titles…"); });
     title_->setClearButtonEnabled(true);
     clear_title_->hide();
 
     more_ = new QToolButton{this};
     more_->setObjectName("advancedTrackSearch");
-    more_->setText("More filters");
+    Text::bind(*more_, &QToolButton::setText, [] { return Text::tr("More filters"); });
     more_->setCheckable(true);
     more_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     more_->setArrowType(Qt::RightArrow);
@@ -92,14 +101,14 @@ TrackSearchPanel::TrackSearchPanel(QWidget* parent)
     auto* fields = new QFormLayout{advanced_};
     fields->setContentsMargins(0, 0, 0, 0);
 
-    const auto add_field = [fields](const QString& label, QLineEdit* input, QPushButton* clear) {
+    const auto add_field = [fields](const char* source, QLineEdit* input, QPushButton* clear) {
         input->setClearButtonEnabled(true);
         clear->hide();
-        fields->addRow(label, input);
+        add_translated_row(*fields, *input, [source] { return Text::tr(source); });
     };
-    add_field("Artist", artist_, clear_artist_);
-    add_field("Album", album_, clear_album_);
-    add_field("Tags", tags_, clear_tags_);
+    add_field(QT_TRANSLATE_NOOP("wiola::gui::Text", "Artist"), artist_, clear_artist_);
+    add_field(QT_TRANSLATE_NOOP("wiola::gui::Text", "Album"), album_, clear_album_);
+    add_field(QT_TRANSLATE_NOOP("wiola::gui::Text", "Tags"), tags_, clear_tags_);
     advanced_->hide();
     connect(more_, &QToolButton::toggled, this, [this](bool expanded) {
         advanced_->setVisible(expanded);
@@ -132,7 +141,7 @@ TrackSearchPanel::TrackSearchPanel(QWidget* parent)
     connect(clear_album_, &QPushButton::clicked, album_, &QLineEdit::clear);
     connect(reset_, &QPushButton::clicked, this, &TrackSearchPanel::reset);
 
-    show_results(0, 0);
+    Text::on_change(*this, [this] { show_results(visible_, total_, pending_); });
 }
 
 void TrackSearchPanel::set_custom_tags_visible(bool visible)
@@ -165,8 +174,12 @@ void TrackSearchPanel::show_query(const library::SearchQuery& query)
 
 void TrackSearchPanel::show_results(std::size_t visible, std::size_t total, bool pending)
 {
-    results_->setText(pending ? QString{"Updating results…"}
-                              : QString{"%1 of %2 tracks"}.arg(visible).arg(total));
+    visible_ = visible;
+    total_ = total;
+    pending_ = pending;
+    results_->setText(pending
+            ? QString{Text::tr("Updating results…")}
+            : Text::tr("%1 of %n tracks", nullptr, static_cast<int>(total)).arg(visible));
     results_->setAccessibleDescription(results_->text());
 }
 

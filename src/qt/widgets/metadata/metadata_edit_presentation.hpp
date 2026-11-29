@@ -25,7 +25,20 @@
 
 #include <QString>
 
+#include <string>
+
 namespace wiola::gui {
+
+/// Owned display facts only: retaining feedback must never retain a staged file or write job.
+struct MetadataFileFeedback {
+    app::MetadataWriteStage stage{app::MetadataWriteStage::failed};
+    media::MetadataWriteError error{media::MetadataWriteError::none};
+    bool source_modified{};
+    std::string detail;
+};
+
+[[nodiscard]] MetadataFileFeedback metadata_file_feedback(const app::MetadataWriteResult& result);
+[[nodiscard]] QString metadata_file_message(const MetadataFileFeedback& feedback);
 
 [[nodiscard]] QString metadata_file_message(const app::MetadataWriteResult& result);
 [[nodiscard]] QString metadata_edit_message(const app::MetadataEditOutcome& outcome);

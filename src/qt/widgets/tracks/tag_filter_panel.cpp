@@ -20,6 +20,7 @@
 
 #include "tag_filter_panel.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
 #include <wiola/library/tags.hpp>
 
 #include <QComboBox>
@@ -55,28 +56,32 @@ TagFilterPanel::TagFilterPanel(QWidget* parent)
     keys_ = new QComboBox{this};
     keys_->setEditable(true);
     keys_->setInsertPolicy(QComboBox::NoInsert);
-    keys_->setToolTip("Choose a tag used by your tracks, or enter a tag name");
+    Text::bind(*keys_, &QWidget::setToolTip,
+        [] { return Text::tr("Choose a tag used by your tracks, or enter a tag name"); });
     key_ = keys_->lineEdit();
     key_->setObjectName("tagFilterKey");
-    key_->setAccessibleName("Tag filter key");
-    key_->setPlaceholderText("For example: mood");
+    Text::bind(*key_, &QWidget::setAccessibleName, [] { return Text::tr("Tag filter key"); });
+    Text::bind(*key_, &QLineEdit::setPlaceholderText, [] { return Text::tr("For example: mood"); });
 
     value_ = new QLineEdit{this};
     value_->setObjectName("tagFilterValue");
-    value_->setAccessibleName("Tag filter value");
-    value_->setPlaceholderText("Any value, or enter a value such as calm");
+    Text::bind(*value_, &QWidget::setAccessibleName, [] { return Text::tr("Tag filter value"); });
+    Text::bind(*value_, &QLineEdit::setPlaceholderText,
+        [] { return Text::tr("Any value, or enter a value such as calm"); });
 
-    include_ = new QPushButton{"Has this tag", this};
+    include_ = Text::make<QPushButton>(this, [] { return Text::tr("Has this tag"); });
     include_->setObjectName("includeTagFilter");
-    include_->setAccessibleName("Add include tag filter");
+    Text::bind(*include_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Add include tag filter"); });
 
-    exclude_ = new QPushButton{"Without this tag", this};
+    exclude_ = Text::make<QPushButton>(this, [] { return Text::tr("Without this tag"); });
     exclude_->setObjectName("excludeTagFilter");
-    exclude_->setAccessibleName("Add exclude tag filter");
+    Text::bind(*exclude_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Add exclude tag filter"); });
 
     disclosure_ = new QToolButton{this};
     disclosure_->setObjectName("tagFilterDisclosure");
-    disclosure_->setText("Filter by tags");
+    Text::bind(*disclosure_, &QToolButton::setText, [] { return Text::tr("Filter by tags"); });
     disclosure_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     disclosure_->setCheckable(true);
     disclosure_->setArrowType(Qt::RightArrow);
@@ -85,8 +90,8 @@ TagFilterPanel::TagFilterPanel(QWidget* parent)
 
     auto* fields = new QFormLayout{editor_};
     fields->setContentsMargins(0, 0, 0, 0);
-    fields->addRow("Tag name", keys_);
-    fields->addRow("Value", value_);
+    add_translated_row(*fields, *keys_, [] { return Text::tr("Tag name"); });
+    add_translated_row(*fields, *value_, [] { return Text::tr("Value"); });
 
     auto* commands = new QHBoxLayout;
     commands->addWidget(include_);
@@ -204,13 +209,18 @@ void TagFilterPanel::rebuild_chips()
 
     for (std::size_t index = 0; index < shown_.size(); ++index) {
         const library::TagFilter& filter = shown_[index];
-        const QString label =
-            (filter.mode == library::TagFilterMode::include ? "Has " : "Without ") +
-            qt(filter.key) + (filter.value.empty() ? QString{} : ": " + qt(filter.value));
-        QPushButton* chip = new QPushButton{label + " ×", this};
+        auto* chip = new QPushButton{this};
         chip->setObjectName("tagFilterChip");
-        chip->setToolTip("Remove this filter");
-        chip->setAccessibleName("Remove filter " + label);
+        Text::on_change(*chip, [chip, filter] {
+            const bool include = filter.mode == library::TagFilterMode::include;
+            const auto label = filter.value.empty()
+                ? (include ? Text::tr("Has %1") : Text::tr("Without %1")).arg(qt(filter.key))
+                : (include ? Text::tr("Has %1: %2") : Text::tr("Without %1: %2"))
+                      .arg(qt(filter.key), qt(filter.value));
+            chip->setText(label + " ×");
+            chip->setToolTip(Text::tr("Remove this filter"));
+            chip->setAccessibleName(Text::tr("Remove filter %1").arg(label));
+        });
         chips_->insertWidget(static_cast<int>(chip_buttons_.size()), chip);
         chip_buttons_.push_back(chip);
 

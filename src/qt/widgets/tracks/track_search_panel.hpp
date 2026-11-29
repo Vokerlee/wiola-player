@@ -45,6 +45,9 @@ public:
     void reset();
 
 private:
+    std::size_t visible_{}, total_{};
+    bool pending_{};
+
     [[nodiscard]] library::SearchQuery query() const;
 
     QWidget* advanced_{nullptr};

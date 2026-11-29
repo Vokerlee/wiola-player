@@ -22,6 +22,7 @@
 #include "metadata_edit_presentation.hpp"
 #include "metadata_inspector_binding.hpp"
 
+#include <qt/localization/text.hpp>
 #include <wiola/media/local/resource.hpp>
 #include <wiola/presentation/documents/queue_rows.hpp>
 
@@ -43,19 +44,19 @@ MetadataInspectorBinding::MetadataInspectorBinding(TrackInspector& inspector, Do
         if (!library_)
             return;
         finish_custom_tag(library_->tags().add(media, std::move(key), std::move(value)),
-            "Custom tag added");
+            Text::tr("Custom tag added"));
     });
     inspector_->custom_tags()->on_edit([this](library::MediaId media, library::TagId tag,
                                            std::string key, std::string value) {
         if (!library_)
             return;
         finish_custom_tag(library_->tags().edit(media, tag, std::move(key), std::move(value)),
-            "Custom tag updated");
+            Text::tr("Custom tag updated"));
     });
     inspector_->custom_tags()->on_remove([this](library::MediaId media, library::TagId tag) {
         if (!library_)
             return;
-        finish_custom_tag(library_->tags().remove(media, tag), "Custom tag removed");
+        finish_custom_tag(library_->tags().remove(media, tag), Text::tr("Custom tag removed"));
     });
     inspector_->standard_metadata()->on_apply([this](const app::MetadataEditSession& session) {
         if (library_)
@@ -69,7 +70,9 @@ MetadataInspectorBinding::MetadataInspectorBinding(TrackInspector& inspector, Do
         const auto outcome = library_->metadata_edits().apply(captured);
 
         if (!outcome.succeeded()) {
-            inspector_->standard_metadata()->show_status(metadata_edit_message(outcome));
+            inspector_->standard_metadata()->show_status([outcome] {
+                return metadata_edit_message(outcome);
+            });
             return;
         }
 
@@ -79,9 +82,11 @@ MetadataInspectorBinding::MetadataInspectorBinding(TrackInspector& inspector, Do
     });
     connect(library_.data(), &app::LibrarySession::file_write_outcome, this,
         [this](const app::MetadataWriteResult& result) {
-            const auto message = metadata_file_message(result);
-            inspector_->standard_metadata()->show_file_status(message);
-            show_status(message);
+            const auto feedback = metadata_file_feedback(result);
+            inspector_->standard_metadata()->show_file_status([feedback] {
+                return metadata_file_message(feedback);
+            });
+            show_status(metadata_file_message(feedback));
         });
 
     const QPointer<app::LibrarySession> artwork_library{library_.data()};
@@ -110,22 +115,22 @@ void MetadataInspectorBinding::finish_custom_tag(app::CustomTagResult result,
     if (!result.succeeded()) {
         switch (result.error) {
         case app::CustomTagError::missing_media:
-            show_status("The track is no longer in the library");
+            show_status(Text::tr("The track is no longer in the library"));
             break;
         case app::CustomTagError::missing_tag:
-            show_status("The custom tag is no longer available");
+            show_status(Text::tr("The custom tag is no longer available"));
             break;
         case app::CustomTagError::invalid_value:
-            show_status("Enter a valid, non-empty custom tag");
+            show_status(Text::tr("Enter a valid, non-empty custom tag"));
             break;
         case app::CustomTagError::duplicate_value:
-            show_status("That custom tag already exists");
+            show_status(Text::tr("That custom tag already exists"));
             break;
         case app::CustomTagError::limit_exceeded:
-            show_status("The track already has the maximum number of custom tags");
+            show_status(Text::tr("The track already has the maximum number of custom tags"));
             break;
         case app::CustomTagError::persistence_failed:
-            show_status("Could not save the custom tag change");
+            show_status(Text::tr("Could not save the custom tag change"));
             break;
         case app::CustomTagError::none:
             break;
@@ -135,7 +140,7 @@ void MetadataInspectorBinding::finish_custom_tag(app::CustomTagResult result,
     }
 
     if (!result.changed) {
-        show_status("No custom tag changes to save");
+        show_status(Text::tr("No custom tag changes to save"));
         return;
     }
 
@@ -186,7 +191,9 @@ void MetadataInspectorBinding::finish_standard_metadata(const app::MetadataEditS
     }
 
     if (!outcome.succeeded())
-        inspector_->standard_metadata()->show_status(metadata_edit_message(outcome));
+        inspector_->standard_metadata()->show_status([outcome] {
+            return metadata_edit_message(outcome);
+        });
 }
 
 void MetadataInspectorBinding::resolve_metadata_conflict(MetadataConflictAction action)
@@ -203,7 +210,7 @@ void MetadataInspectorBinding::resolve_metadata_conflict(MetadataConflictAction 
     if (action == MetadataConflictAction::keep) {
         editor->discard();
         inspector_->conflicts()->hide_conflict();
-        show_status("Kept current application metadata");
+        show_status(Text::tr("Kept current application metadata"));
         refresh();
 
         return;
@@ -222,7 +229,9 @@ void MetadataInspectorBinding::resolve_metadata_conflict(MetadataConflictAction 
 void MetadataInspectorBinding::publish_metadata_outcome(const app::MetadataEditOutcome& outcome)
 {
     if (outcome.state == app::MetadataEditState::conflicted)
-        inspector_->conflicts()->show_conflict(metadata_edit_message(outcome));
+        inspector_->conflicts()->show_conflict([outcome] {
+            return metadata_edit_message(outcome);
+        });
     else
         inspector_->conflicts()->hide_conflict();
     show_status(metadata_edit_message(outcome));

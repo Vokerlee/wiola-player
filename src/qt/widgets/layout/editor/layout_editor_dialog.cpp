@@ -20,6 +20,7 @@
 
 #include "layout_editor_dialog.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
 #include <qt/widgets/layout/layout_builder.hpp>
 #include <qt/widgets/layout/layout_tree.hpp>
 
@@ -64,7 +65,7 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
     , editor_{std::move(document)}
 {
     setObjectName("buttonLayoutEditor");
-    setWindowTitle("Edit button layout");
+    Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Edit button layout"); });
 
     const QSize preferred{fontMetrics().averageCharWidth() * 152, fontMetrics().height() * 46};
     const auto* screen = parent ? parent->screen() : QGuiApplication::primaryScreen();
@@ -74,21 +75,25 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
 
     hierarchy_ = new LayoutHierarchy{this};
 
-    add_action_ = new QPushButton{"Add button", this};
+    add_action_ = Text::make<QPushButton>(this, [] { return Text::tr("Add button"); });
     add_action_->setObjectName("addLayoutAction");
-    add_action_->setToolTip("Add the chosen button at the selected position in Your layout");
+    Text::bind(*add_action_, &QWidget::setToolTip,
+        [] { return Text::tr("Add the chosen button at the selected position in Your layout"); });
 
-    remove_ = new QPushButton{"Remove from layout", this};
+    remove_ = Text::make<QPushButton>(this, [] { return Text::tr("Remove from layout"); });
     remove_->setObjectName("removeLayoutComponent");
-    remove_->setToolTip("Remove the selected item and its children from Your layout");
+    Text::bind(*remove_, &QWidget::setToolTip,
+        [] { return Text::tr("Remove the selected item and its children from Your layout"); });
 
-    move_up_ = new QPushButton{"Move up", this};
+    move_up_ = Text::make<QPushButton>(this, [] { return Text::tr("Move up"); });
     move_up_->setObjectName("moveLayoutItemUp");
-    move_up_->setToolTip("Move the selected item before its previous neighbor (Alt+Up)");
+    Text::bind(*move_up_, &QWidget::setToolTip,
+        [] { return Text::tr("Move the selected item before its previous neighbor (Alt+Up)"); });
 
-    move_down_ = new QPushButton{"Move down", this};
+    move_down_ = Text::make<QPushButton>(this, [] { return Text::tr("Move down"); });
     move_down_->setObjectName("moveLayoutItemDown");
-    move_down_->setToolTip("Move the selected item after its next neighbor (Alt+Down)");
+    Text::bind(*move_down_, &QWidget::setToolTip,
+        [] { return Text::tr("Move the selected item after its next neighbor (Alt+Down)"); });
 
     insertion_hint_ = new QLabel{this};
     insertion_hint_->setObjectName("layoutInsertionHint");
@@ -99,24 +104,24 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
 
     for (const auto& descriptor : component_descriptors())
         if (descriptor.container)
-            container_kind_->addItem(QString::fromLatin1(descriptor.label),
-                static_cast<int>(descriptor.kind));
+            container_kind_->addItem(Text::tr(descriptor.label), static_cast<int>(descriptor.kind));
 
-    add_container_ = new QPushButton{"Add section", this};
+    add_container_ = Text::make<QPushButton>(this, [] { return Text::tr("Add section"); });
     add_container_->setObjectName("addLayoutContainer");
-    add_container_->setToolTip("Add an empty section at the selected position in Your layout");
+    Text::bind(*add_container_, &QWidget::setToolTip,
+        [] { return Text::tr("Add an empty section at the selected position in Your layout"); });
 
     auto* section_form = new QFormLayout;
     section_form->setRowWrapPolicy(QFormLayout::WrapAllRows);
-    section_form->addRow("Arrange as", container_kind_);
+    add_translated_row(*section_form, *container_kind_, [] { return Text::tr("Arrange as"); });
 
     inspector_ = new LayoutPropertyInspector{this};
     inspector_->on_changed([this] { configure_selected(); });
 
-    undo_ = new QPushButton{"Undo", this};
+    undo_ = Text::make<QPushButton>(this, [] { return Text::tr("Undo"); });
     undo_->setObjectName("undoLayoutEdit");
 
-    redo_ = new QPushButton{"Redo", this};
+    redo_ = Text::make<QPushButton>(this, [] { return Text::tr("Redo"); });
     redo_->setObjectName("redoLayoutEdit");
 
     status_ = new QLabel{this};
@@ -133,17 +138,17 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
     buttons->button(QDialogButtonBox::Cancel)->setObjectName("cancelLayoutEdit");
 
     auto* left = new QVBoxLayout;
-    left->addWidget(new QLabel{"Available buttons", this});
+    left->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Available buttons"); }));
     left->addWidget(palette_, 1);
     left->addWidget(insertion_hint_);
     left->addWidget(add_action_);
     left->addSpacing(left->spacing());
-    left->addWidget(new QLabel{"Add a section", this});
+    left->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Add a section"); }));
     left->addLayout(section_form);
     left->addWidget(add_container_);
 
     auto* center = new QVBoxLayout;
-    center->addWidget(new QLabel{"Your layout", this});
+    center->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Your layout"); }));
     center->addWidget(hierarchy_, 1);
 
     auto* position_commands = new QHBoxLayout;
@@ -156,13 +161,14 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
     preview_ = new LayoutPreviewHost{this};
 
     auto* right = new QVBoxLayout;
-    right->addWidget(new QLabel{"Selected item", this});
+    right->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Selected item"); }));
     right->addWidget(inspector_);
     right->addStretch();
 
     auto* columns = new QSplitter{Qt::Horizontal, this};
     columns->setObjectName("layoutEditorColumns");
-    columns->setAccessibleName("Resizable layout editing panels");
+    Text::bind(*columns, &QWidget::setAccessibleName,
+        [] { return Text::tr("Resizable layout editing panels"); });
     columns->setChildrenCollapsible(false);
 
     const int character = fontMetrics().averageCharWidth();
@@ -183,7 +189,8 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
 
     auto* preview_scroll = new QScrollArea{this};
     preview_scroll->setObjectName("layoutPreviewScroll");
-    preview_scroll->setAccessibleName("Scrollable isolated layout preview");
+    Text::bind(*preview_scroll, &QWidget::setAccessibleName,
+        [] { return Text::tr("Scrollable isolated layout preview"); });
     preview_scroll->setWidgetResizable(true);
     preview_scroll->setWidget(preview_);
 
@@ -201,16 +208,19 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
     auto* root = new QVBoxLayout{this};
     auto* scroll = new QScrollArea{this};
     scroll->setObjectName("layoutEditorScroll");
-    scroll->setAccessibleName("Scrollable layout editing panels");
+    Text::bind(*scroll, &QWidget::setAccessibleName,
+        [] { return Text::tr("Scrollable layout editing panels"); });
     scroll->setWidgetResizable(true);
 
     auto* panels = new QWidget;
     panels->setLayout(contents);
     scroll->setWidget(panels);
-    auto* guidance =
-        new QLabel{"Choose a button, select its position in Your layout, then click Add button. "
-                   "Drag items or use Move up / Move down to rearrange. Apply saves your changes.",
-            this};
+    auto* guidance = Text::make<QLabel>(this, [] {
+        return Text::tr(
+            "Choose a button, select its position in Your layout, then click Add button. Drag "
+            "items or use Move up / Move down to rearrange. Apply saves your changes."
+        );
+    });
     guidance->setWordWrap(true);
     root->addWidget(guidance);
     root->addWidget(scroll, 1);
@@ -243,7 +253,7 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
         if (!apply_observer_ || apply_observer_(editor_.document()))
             accept();
         else
-            status_->setText("Could not apply this layout");
+            status_->setText(Text::tr("Could not apply this layout"));
 
         status_->setAccessibleDescription(status_->text());
     });
@@ -274,6 +284,16 @@ LayoutEditorDialog::LayoutEditorDialog(LayoutDocument document, QWidget* parent)
     }
 
     rebuild();
+    Text::on_change(*this, [this] {
+        const QSignalBlocker blocked{container_kind_};
+        int index = 0;
+
+        for (const auto& descriptor : component_descriptors())
+            if (descriptor.container)
+                container_kind_->setItemText(index++, Text::tr(descriptor.label));
+
+        update_commands();
+    });
 }
 
 void LayoutEditorDialog::on_apply(ApplyObserver observer)
@@ -459,11 +479,11 @@ void LayoutEditorDialog::update_commands()
     const auto* selected = hierarchy_->currentItem();
     const QString label = selected ? selected->text(0) : QString{};
     if (!can_insert)
-        insertion_hint_->setText("Select a position in Your layout");
+        insertion_hint_->setText(Text::tr("Select a position in Your layout"));
     else if (container(location.node->kind))
-        insertion_hint_->setText("Add to: " + label);
+        insertion_hint_->setText(Text::tr("Add to: %1").arg(label));
     else
-        insertion_hint_->setText("Insert after: " + label);
+        insertion_hint_->setText(Text::tr("Insert after: %1").arg(label));
 
     insertion_hint_->setAccessibleDescription(insertion_hint_->text());
 }
@@ -471,7 +491,7 @@ void LayoutEditorDialog::update_commands()
 void LayoutEditorDialog::update_preview()
 {
     if (!preview_->show_document(editor_.document()))
-        status_->setText("Could not construct the isolated preview");
+        status_->setText(Text::tr("Could not construct the isolated preview"));
 }
 
 void LayoutEditorDialog::update_history()
@@ -483,7 +503,7 @@ void LayoutEditorDialog::update_history()
 void LayoutEditorDialog::finish_edit(bool succeeded, const QString& selected)
 {
     if (!succeeded) {
-        status_->setText("That layout change is not valid here");
+        status_->setText(Text::tr("That layout change is not valid here"));
         return;
     }
 

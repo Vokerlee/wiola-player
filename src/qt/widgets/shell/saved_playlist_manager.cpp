@@ -20,6 +20,7 @@
 
 #include "saved_playlist_manager.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 #include <wiola/app/library/playlist_name.hpp>
 #include <wiola/app/library/saved_playlist_commands.hpp>
@@ -30,6 +31,8 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPointer>
+
+#include <array>
 
 namespace wiola::gui {
 
@@ -42,30 +45,38 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
 {
     setObjectName("savedPlaylistManager");
 
-    create_button_ = new QPushButton{"+ New playlist", this};
+    create_button_ = Text::make<QPushButton>(this, [] { return Text::tr("+ New playlist"); });
 
-    rename_button_ = new QPushButton{"Rename", this};
+    rename_button_ = Text::make<QPushButton>(this, [] { return Text::tr("Rename"); });
 
-    duplicate_button_ = new QPushButton{"Duplicate", this};
+    duplicate_button_ = Text::make<QPushButton>(this, [] { return Text::tr("Duplicate"); });
 
-    remove_button_ = new QPushButton{"Delete", this};
+    remove_button_ = Text::make<QPushButton>(this, [] { return Text::tr("Delete"); });
     create_button_->setObjectName("createPlaylist");
     rename_button_->setObjectName("renamePlaylist");
     duplicate_button_->setObjectName("duplicatePlaylist");
     remove_button_->setObjectName("deletePlaylist");
 
-    save_state_ = new QLabel{"All changes saved", this};
+    save_state_ = new QLabel{this};
+    Text::on_change(*this, [this] { save_state_->setText(Text::tr(save_message_)); });
     save_state_->setObjectName("playlistSaveState");
     save_state_->setWordWrap(true);
-    save_state_->setAccessibleName("Playlist save state");
+    Text::bind(*save_state_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Playlist save state"); });
 
     QGridLayout* buttons = new QGridLayout;
     buttons->addWidget(create_button_, 0, 0);
 
-    for (auto* button : {rename_button_, duplicate_button_, remove_button_}) {
+    const std::array operations{
+        std::pair{rename_button_,    QT_TRANSLATE_NOOP("wiola::gui::Text", "Rename playlist")   },
+        std::pair{duplicate_button_, QT_TRANSLATE_NOOP("wiola::gui::Text", "Duplicate playlist")},
+        std::pair{remove_button_,    QT_TRANSLATE_NOOP("wiola::gui::Text", "Delete playlist")   }
+    };
+
+    for (const auto& [button, source] : operations) {
         button->hide();
 
-        auto* action = new QAction{button->text() + " playlist", this};
+        auto* action = Text::make<QAction>(this, [source] { return Text::tr(source); });
         navigation_.addAction(action);
         connect(action, &QAction::triggered, button, &QPushButton::click);
 
@@ -79,7 +90,7 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
 
     navigation_.setContextMenuPolicy(Qt::ActionsContextMenu);
 
-    auto* create_action = new QAction{"New playlist…", this};
+    auto* create_action = Text::make<QAction>(this, [] { return Text::tr("New playlist…"); });
     create_action->setShortcut(QKeySequence{"Ctrl+Shift+N"});
     create_action->setShortcutContext(Qt::WindowShortcut);
     addAction(create_action);
@@ -94,8 +105,8 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
 
     connect(create_button_, &QPushButton::clicked, this, [this] {
         bool accepted = false;
-        const QString name = QInputDialog::getText(this, "Create playlist", "Playlist name",
-            QLineEdit::Normal, {}, &accepted);
+        const QString name = QInputDialog::getText(this, Text::tr("Create playlist"),
+            Text::tr("Playlist name"), QLineEdit::Normal, {}, &accepted);
 
         if (accepted)
             create(name.toStdString());
@@ -105,14 +116,14 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
         const auto id = selected();
 
         if (!id) {
-            save_state_->setText("Select a playlist first");
+            save_state_->setText(Text::tr("Select a playlist first"));
             return;
         }
 
         bool accepted = false;
         const QString current = playlist_name(*repository_.playlist(*id));
-        const QString name = QInputDialog::getText(this, "Rename playlist", "Playlist name",
-            QLineEdit::Normal, current, &accepted);
+        const QString name = QInputDialog::getText(this, Text::tr("Rename playlist"),
+            Text::tr("Playlist name"), QLineEdit::Normal, current, &accepted);
 
         if (accepted)
             rename_selected(name.toStdString());
@@ -121,8 +132,8 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
     connect(duplicate_button_, &QPushButton::clicked, this, [this] { duplicate_selected(); });
 
     connect(remove_button_, &QPushButton::clicked, this, [this] {
-        if (QMessageBox::question(this, "Delete playlist", "Delete the selected saved playlist?") ==
-            QMessageBox::Yes)
+        if (QMessageBox::question(this, Text::tr("Delete playlist"),
+                Text::tr("Delete the selected saved playlist?")) == QMessageBox::Yes)
             remove_selected();
     });
 }
@@ -130,7 +141,7 @@ SavedPlaylistManager::SavedPlaylistManager(const library::LibraryRepository& rep
 bool SavedPlaylistManager::create(const std::string& name)
 {
     if (!app::PlaylistName::parse(name)) {
-        save_state_->setText("Enter a playlist name");
+        save_state_->setText(Text::tr("Enter a playlist name"));
         return false;
     }
 
@@ -147,12 +158,12 @@ bool SavedPlaylistManager::rename_selected(const std::string& name)
     const auto id = selected();
 
     if (!id) {
-        save_state_->setText("Select a playlist first");
+        save_state_->setText(Text::tr("Select a playlist first"));
         return false;
     }
 
     if (!app::PlaylistName::parse(name)) {
-        save_state_->setText("Enter a playlist name");
+        save_state_->setText(Text::tr("Enter a playlist name"));
         return false;
     }
 
@@ -167,7 +178,7 @@ bool SavedPlaylistManager::duplicate_selected()
     const auto id = selected();
 
     if (!id) {
-        save_state_->setText("Select a playlist first");
+        save_state_->setText(Text::tr("Select a playlist first"));
         return false;
     }
 
@@ -182,7 +193,7 @@ bool SavedPlaylistManager::remove_selected()
     const auto id = selected();
 
     if (!id) {
-        save_state_->setText("Select a playlist first");
+        save_state_->setText(Text::tr("Select a playlist first"));
         return false;
     }
 
@@ -219,8 +230,10 @@ bool SavedPlaylistManager::finish(library::CommitResult committed, const library
 
     if (committed.revision != 0) {
         displayed_revision_ = committed.revision;
-        save_state_->setText(committed.durable() ? "All changes saved"
-                                                 : "Changes accepted; saving library");
+        save_message_ = committed.durable()
+            ? QT_TRANSLATE_NOOP("wiola::gui::Text", "All changes saved")
+            : QT_TRANSLATE_NOOP("wiola::gui::Text", "Changes accepted; saving library");
+        save_state_->setText(Text::tr(save_message_));
 
         if (owner)
             save_state_->setVisible(!committed.durable());
@@ -231,9 +244,11 @@ bool SavedPlaylistManager::finish(library::CommitResult committed, const library
         if (committed.receipt)
             committed.receipt->observe([owner = QPointer<SavedPlaylistManager>{this}](auto event) {
                 if (owner && owner->displayed_revision_ == event.revision) {
-                    owner->save_state_->setText(event.durable
-                            ? "All changes saved"
-                            : "Changes remain in memory; retry saving library");
+                    owner->save_message_ = event.durable
+                        ? QT_TRANSLATE_NOOP("wiola::gui::Text", "All changes saved")
+                        : QT_TRANSLATE_NOOP("wiola::gui::Text",
+                              "Changes remain in memory; retry saving library");
+                    owner->save_state_->setText(Text::tr(owner->save_message_));
                     if (owner)
                         owner->save_state_->setVisible(!event.durable);
                 }
@@ -262,7 +277,8 @@ void SavedPlaylistManager::on_changed(std::function<void()> observer)
 
 void SavedPlaylistManager::show_save_failed()
 {
-    save_state_->setText("Save failed; changes restored");
+    save_message_ = QT_TRANSLATE_NOOP("wiola::gui::Text", "Save failed; changes restored");
+    save_state_->setText(Text::tr(save_message_));
     save_state_->show();
 }
 

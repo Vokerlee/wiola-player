@@ -21,6 +21,7 @@
 #include "track_table_model.hpp"
 
 #include <app/library/search_index.hpp>
+#include <qt/localization/text.hpp>
 #include <qt/projection/track_projection.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/clock.hpp>
@@ -54,6 +55,14 @@ TrackTableModel::TrackTableModel(const QWidget& styled, ArtworkRequest policy)
     : styled_{styled}
     , artwork_request_value_{policy}
 {
+    Text::on_change(*this, [this] {
+        emit headerDataChanged(Qt::Horizontal, 0, columnCount() - 1);
+
+        if (rowCount())
+            emit dataChanged(index(0, 0), index(rowCount() - 1, columnCount() - 1),
+                {Qt::DisplayRole, Qt::ToolTipRole, Qt::AccessibleTextRole});
+    });
+
     projection_timer_.setSingleShot(true);
     projection_timer_.setInterval(25);
     connect(&projection_timer_, &QTimer::timeout, this, &TrackTableModel::request_projection);
@@ -211,13 +220,14 @@ QVariant TrackTableModel::data(const QModelIndex& index, int role) const
 
     const bool active = playback_ && playback_->matches(track);
     const QString activity = active
-        ? (playback_->activity == TrackPlayback::Activity::playing ? "Playing" : "Paused")
+        ? (playback_->activity == TrackPlayback::Activity::playing ? Text::tr("Playing")
+                                                                   : Text::tr("Paused"))
         : QString{};
 
     if (role == Qt::ToolTipRole)
         return (active ? activity + " — " : QString{}) +
             platform::qt::QtPathAdapter::display(track.location) +
-            (track.missing ? " — unavailable" : "");
+            (track.missing ? " — " + Text::tr("unavailable") : QString{});
 
     if (role == Qt::AccessibleTextRole && active && index.column() == Column::title)
         return QString::fromStdString(track.metadata.title) + ", " + activity;
@@ -299,8 +309,12 @@ QVariant TrackTableModel::headerData(int section, Qt::Orientation orientation, i
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
         return {};
 
-    return section >= 0 && section < columnCount() ? QString::fromStdString(column(section).label)
-                                                   : QVariant{};
+    if (section < 0 || section >= columnCount())
+        return {};
+
+    const auto label = column(section).label;
+
+    return section < standard_columns ? Text::tr(label.c_str()) : QString::fromStdString(label);
 }
 
 std::vector<library::MediaId> TrackTableModel::media_ids() const

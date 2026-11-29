@@ -70,6 +70,7 @@ private:
     TrackBrowser* browser_{nullptr};
     SavedPlaylistRows source_;
     QString name_;
+    const char* name_source_{};
     bool active_{false};
     std::function<void(library::PlaylistEntryId)> entry_observer_;
     std::function<void()> transfer_active_observer_;

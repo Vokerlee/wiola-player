@@ -20,6 +20,7 @@
 
 #include "custom_tag_editor.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
 #include <wiola/library/tags.hpp>
 
 #include <QFormLayout>
@@ -52,39 +53,41 @@ CustomTagEditor::CustomTagEditor(QWidget* parent)
 
     values_ = new QListWidget{this};
     values_->setObjectName("customTagValues");
-    values_->setAccessibleName("Shared custom tag values");
+    Text::bind(*values_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Shared custom tag values"); });
     values_->setSelectionMode(QAbstractItemView::SingleSelection);
     values_->setMaximumHeight(140);
 
     key_ = new QLineEdit{this};
     key_->setObjectName("customTagKey");
-    key_->setAccessibleName("Custom tag key");
-    key_->setPlaceholderText("Key, for example genre");
+    Text::bind(*key_, &QWidget::setAccessibleName, [] { return Text::tr("Custom tag key"); });
+    Text::bind(*key_, &QLineEdit::setPlaceholderText,
+        [] { return Text::tr("Key, for example genre"); });
     key_->setMaxLength(static_cast<int>(library::max_tag_key_bytes));
 
     value_ = new QLineEdit{this};
     value_->setObjectName("customTagValue");
-    value_->setAccessibleName("Custom tag value");
-    value_->setPlaceholderText("Value");
+    Text::bind(*value_, &QWidget::setAccessibleName, [] { return Text::tr("Custom tag value"); });
+    Text::bind(*value_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Value"); });
     value_->setMaxLength(static_cast<int>(library::max_tag_value_bytes));
 
-    add_ = new QPushButton{"Add", this};
+    add_ = Text::make<QPushButton>(this, [] { return Text::tr("Add"); });
     add_->setObjectName("addCustomTag");
-    add_->setAccessibleName("Add custom tag");
+    Text::bind(*add_, &QWidget::setAccessibleName, [] { return Text::tr("Add custom tag"); });
 
-    edit_ = new QPushButton{"Edit", this};
+    edit_ = Text::make<QPushButton>(this, [] { return Text::tr("Edit"); });
     edit_->setObjectName("editCustomTag");
-    edit_->setAccessibleName("Edit custom tag");
+    Text::bind(*edit_, &QWidget::setAccessibleName, [] { return Text::tr("Edit custom tag"); });
 
-    remove_ = new QPushButton{"Remove", this};
+    remove_ = Text::make<QPushButton>(this, [] { return Text::tr("Remove"); });
     remove_->setObjectName("removeCustomTag");
-    remove_->setAccessibleName("Remove custom tag");
+    Text::bind(*remove_, &QWidget::setAccessibleName, [] { return Text::tr("Remove custom tag"); });
 
     auto* fields = new QFormLayout;
     fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
     fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    fields->addRow("Tag", key_);
-    fields->addRow("Value", value_);
+    add_translated_row(*fields, *key_, [] { return Text::tr("Tag"); });
+    add_translated_row(*fields, *value_, [] { return Text::tr("Value"); });
 
     auto* commands = new QFormLayout;
     commands->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -159,8 +162,8 @@ void CustomTagEditor::show_track(const library::TrackRecord* track)
         values_->setCurrentRow(selected_row);
 
     explanation_->setText(track != nullptr
-            ? QString{"Shared across every playlist. Embedded metadata is not changed."}
-            : QString{"Select a track to edit shared custom tags."});
+            ? QString{Text::tr("Shared across every playlist. Embedded metadata is not changed.")}
+            : QString{Text::tr("Select a track to edit shared custom tags.")});
 
     update_actions();
     show_selection();

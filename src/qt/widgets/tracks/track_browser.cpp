@@ -20,6 +20,8 @@
 
 #include "track_browser.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -76,7 +78,7 @@ TrackBrowser::TrackBrowser(TrackCapabilities capabilities, QWidget* parent)
     auto* tools = new QHBoxLayout;
     tools->addWidget(filters_, 1);
 
-    auto* edit = new QPushButton{"Edit track…", this};
+    auto* edit = Text::make<QPushButton>(this, [] { return Text::tr("Edit track…"); });
     edit->setObjectName("editSelectedTrack");
     edit->setEnabled(false);
     tools->addWidget(edit, 0, Qt::AlignRight);

@@ -20,16 +20,18 @@
 
 #include "layout_preview_host.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/layout/layout_builder.hpp>
 
 namespace wiola::gui {
 
 LayoutPreviewHost::LayoutPreviewHost(QWidget* parent)
-    : QGroupBox{"Preview", parent}
+    : QGroupBox{Text::tr("Preview"), parent}
     , layout_{new QVBoxLayout{this}}
 {
     setObjectName("isolatedLayoutPreview");
-    setToolTip("Preview only; the player layout changes when you click Apply");
+    Text::bind(*this, &QWidget::setToolTip,
+        [] { return Text::tr("Preview only; the player layout changes when you click Apply"); });
     layout_->setSizeConstraint(QLayout::SetMinAndMaxSize);
 }
 

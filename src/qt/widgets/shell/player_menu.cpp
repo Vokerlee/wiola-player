@@ -20,6 +20,8 @@
 
 #include "player_menu.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
+
 #include <QMenu>
 
 namespace wiola::gui {
@@ -27,27 +29,27 @@ namespace wiola::gui {
 PlayerMenus build_player_menus(QMenuBar& bar, PlayerActions& actions, QObject& receiver,
     PlayerFileCommands commands)
 {
-    auto* file = bar.addMenu("&File");
+    auto* file = add_translated_menu(bar, [] { return Text::tr("&File"); });
 
     for (const auto id : {PlayerAction::open, PlayerAction::add})
         file->addAction(actions.action(id));
 
     file->addSeparator();
-    QObject::connect(file->addAction("Open folder..."), &QAction::triggered, &receiver,
-        std::move(commands.open_folder));
+    QObject::connect(add_translated_action(*file, [] { return Text::tr("Open folder..."); }),
+        &QAction::triggered, &receiver, std::move(commands.open_folder));
 
     file->addSeparator();
-    QObject::connect(file->addAction("Import playlist..."), &QAction::triggered, &receiver,
-        std::move(commands.import_playlist));
+    QObject::connect(add_translated_action(*file, [] { return Text::tr("Import playlist..."); }),
+        &QAction::triggered, &receiver, std::move(commands.import_playlist));
 
-    QObject::connect(file->addAction("Save playlist as..."), &QAction::triggered, &receiver,
-        std::move(commands.export_playlist));
+    QObject::connect(add_translated_action(*file, [] { return Text::tr("Save playlist as..."); }),
+        &QAction::triggered, &receiver, std::move(commands.export_playlist));
 
     file->addSeparator();
-    QObject::connect(file->addAction("Retry saving library"), &QAction::triggered, &receiver,
-        std::move(commands.retry_save));
+    QObject::connect(add_translated_action(*file, [] { return Text::tr("Retry saving library"); }),
+        &QAction::triggered, &receiver, std::move(commands.retry_save));
 
-    auto* playback = bar.addMenu("&Playback");
+    auto* playback = add_translated_menu(bar, [] { return Text::tr("&Playback"); });
 
     for (const auto id :
         {PlayerAction::previous, PlayerAction::play, PlayerAction::next, PlayerAction::stop})
@@ -59,8 +61,8 @@ PlayerMenus build_player_menus(QMenuBar& bar, PlayerActions& actions, QObject& r
     for (const auto id : {PlayerAction::repeat, PlayerAction::shuffle})
         playback->addAction(actions.action(id));
 
-    auto* view = bar.addMenu("&View");
-    auto* tools = bar.addMenu("&Tools");
+    auto* view = add_translated_menu(bar, [] { return Text::tr("&View"); });
+    auto* tools = add_translated_menu(bar, [] { return Text::tr("&Tools"); });
     tools->addAction(actions.action(PlayerAction::equalizer));
 
     return {view, tools};

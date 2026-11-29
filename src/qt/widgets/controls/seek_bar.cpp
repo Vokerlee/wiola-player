@@ -20,6 +20,7 @@
 
 #include "seek_bar.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 
 #include <QAccessibleValueInterface>
@@ -95,9 +96,11 @@ SeekBar::SeekBar(QWidget* parent)
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
-    setAccessibleName("Playback position");
-    setAccessibleDescription("Arrow keys seek one percent; Page keys seek ten percent; Home and "
-                             "End seek to the endpoints.");
+    Text::bind(*this, &QWidget::setAccessibleName, [] { return Text::tr("Playback position"); });
+    Text::bind(*this, &QWidget::setAccessibleDescription, [] {
+        return Text::tr("Arrow keys seek one percent; Page keys seek ten percent; Home and End "
+                        "seek to the endpoints.");
+    });
 }
 
 void SeekBar::set_fraction(double fraction)

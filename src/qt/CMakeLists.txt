@@ -24,6 +24,8 @@ add_library(wiola::qt_delivery ALIAS wiola_qt_delivery)
 
 target_link_libraries(wiola_qt_delivery PUBLIC Qt6::Core)
 
+add_subdirectory(localization)
+
 add_subdirectory(storage)
 
 add_subdirectory(application)

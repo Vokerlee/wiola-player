@@ -20,6 +20,8 @@
 
 #include "theme.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QApplication>
 #include <QPainter>
 #include <QPainterPath>
@@ -94,10 +96,14 @@ ThemeColors theme_colors(Theme theme)
 std::span<const ThemePreset> theme_presets()
 {
     static constexpr std::array presets{
-        ThemePreset{ThemeChoice::light,    Theme::light,    "light",    "Light theme", {}          },
-        ThemePreset{ThemeChoice::dark,     Theme::dark,     "dark",     "Dark theme",  {}          },
-        ThemePreset{ThemeChoice::midnight, Theme::midnight, "midnight", "Midnight",    {12, 8, 105}},
-        ThemePreset{ThemeChoice::studio,   Theme::studio,   "studio",   "Studio",      {3, 4, 100} },
+        ThemePreset{ThemeChoice::light,    Theme::light,    "light",
+                    QT_TRANSLATE_NOOP("wiola::gui::Text", "Light theme"), {}          },
+        ThemePreset{ThemeChoice::dark,     Theme::dark,     "dark",
+                    QT_TRANSLATE_NOOP("wiola::gui::Text", "Dark theme"),  {}          },
+        ThemePreset{ThemeChoice::midnight, Theme::midnight, "midnight",
+                    QT_TRANSLATE_NOOP("wiola::gui::Text", "Midnight"),    {12, 8, 105}},
+        ThemePreset{ThemeChoice::studio,   Theme::studio,   "studio",
+                    QT_TRANSLATE_NOOP("wiola::gui::Text", "Studio"),      {3, 4, 100} },
     };
     return presets;
 }
@@ -136,15 +142,24 @@ const QColor& theme_color(const ThemeColors& colors, ThemeColorRole role)
 std::span<const ThemeColorDescriptor> theme_color_descriptors()
 {
     static constexpr std::array descriptors{
-        ThemeColorDescriptor{ThemeColorRole::window,        "window",        "Window"        },
-        ThemeColorDescriptor{ThemeColorRole::surface,       "surface",       "Surface"       },
-        ThemeColorDescriptor{ThemeColorRole::text,          "text",          "Text"          },
-        ThemeColorDescriptor{ThemeColorRole::muted_text,    "muted-text",    "Secondary text"},
-        ThemeColorDescriptor{ThemeColorRole::disabled_text, "disabled-text", "Disabled text" },
-        ThemeColorDescriptor{ThemeColorRole::accent,        "accent",        "Selection"     },
-        ThemeColorDescriptor{ThemeColorRole::accent_text,   "accent-text",   "Selected text" },
-        ThemeColorDescriptor{ThemeColorRole::focus,         "focus",         "Keyboard focus"},
-        ThemeColorDescriptor{ThemeColorRole::error,         "error",         "Error"         }
+        ThemeColorDescriptor{ThemeColorRole::window,        "window",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Window")        },
+        ThemeColorDescriptor{ThemeColorRole::surface,       "surface",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Surface")       },
+        ThemeColorDescriptor{ThemeColorRole::text,          "text",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Text")          },
+        ThemeColorDescriptor{ThemeColorRole::muted_text,    "muted-text",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Secondary text")},
+        ThemeColorDescriptor{ThemeColorRole::disabled_text, "disabled-text",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Disabled text") },
+        ThemeColorDescriptor{ThemeColorRole::accent,        "accent",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Selection")     },
+        ThemeColorDescriptor{ThemeColorRole::accent_text,   "accent-text",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Selected text") },
+        ThemeColorDescriptor{ThemeColorRole::focus,         "focus",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Keyboard focus")},
+        ThemeColorDescriptor{ThemeColorRole::error,         "error",
+                             QT_TRANSLATE_NOOP("wiola::gui::Text", "Error")         }
     };
     return descriptors;
 }
@@ -179,7 +194,7 @@ QString theme_contrast_error(const ThemeColors& colors)
     for (const auto& descriptor : theme_color_descriptors())
         if (!theme_color(colors, descriptor.role).isValid() ||
             theme_color(colors, descriptor.role).alpha() != 255)
-            return "Every theme color must be valid and opaque";
+            return Text::tr("Every theme color must be valid and opaque");
 
     struct Requirement {
         QColor foreground;
@@ -190,25 +205,31 @@ QString theme_contrast_error(const ThemeColors& colors)
 
     const std::array requirements{
         Requirement{colors.text,          colors.surface, 4.5,
-                    "Text needs at least 4.5:1 contrast on the surface"                 },
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Text needs at least 4.5:1 contrast on the surface")                 },
         Requirement{colors.muted_text,    colors.surface, 4.5,
-                    "Secondary text needs at least 4.5:1 contrast on the surface"       },
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Secondary text needs at least 4.5:1 contrast on the surface")       },
         Requirement{colors.disabled_text, colors.window,  3.0,
-                    "Disabled text needs at least 3:1 contrast on the window"           },
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Disabled text needs at least 3:1 contrast on the window")           },
         Requirement{colors.accent_text,   colors.accent,  4.5,
-                    "Selected text needs at least 4.5:1 contrast on the selection color"},
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Selected text needs at least 4.5:1 contrast on the selection color")},
         Requirement{colors.focus,         colors.window,  3.0,
-                    "Keyboard focus needs at least 3:1 contrast on the window"          },
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Keyboard focus needs at least 3:1 contrast on the window")          },
         Requirement{colors.error,         colors.surface, 4.5,
-                    "Errors need at least 4.5:1 contrast on the surface"                },
+                    QT_TRANSLATE_NOOP("wiola::gui::Text",
+                    "Errors need at least 4.5:1 contrast on the surface")                },
     };
 
     for (const Requirement& requirement : requirements) {
         if (!requirement.foreground.isValid() || !requirement.background.isValid())
-            return "Every theme color must be valid";
+            return Text::tr("Every theme color must be valid");
 
         if (contrast_ratio(requirement.foreground, requirement.background) < requirement.minimum)
-            return QString::fromLatin1(requirement.message);
+            return Text::tr(requirement.message);
     }
 
     return {};

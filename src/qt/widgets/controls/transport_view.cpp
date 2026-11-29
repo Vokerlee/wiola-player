@@ -22,6 +22,7 @@
 #include "seek_bar.hpp"
 #include "transport_view.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <qt/widgets/layout/view_registry.hpp>
 #include <qt/widgets/shell/action_button_binding.hpp>
@@ -37,9 +38,10 @@
 namespace wiola::gui {
 
 TransportView::TransportView(PlayerActions& actions, QWidget* parent)
-    : QGroupBox{"Now playing", parent}
+    : QGroupBox{parent}
     , actions_{actions}
 {
+    Text::bind(*this, &QGroupBox::setTitle, [] { return Text::tr("Now playing"); });
     setProperty("appearanceRole", "transport");
 
     const auto tokens = PresentationTokens{}.player;
@@ -48,10 +50,10 @@ TransportView::TransportView(PlayerActions& actions, QWidget* parent)
 
     auto* body = new QVBoxLayout{this};
 
-    title_ = new QLabel{"no track", this};
+    title_ = Text::make<QLabel>(this, [] { return Text::tr("no track"); });
     title_->setTextFormat(Qt::PlainText);
     title_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    title_->setAccessibleName("Current track");
+    Text::bind(*title_, &QWidget::setAccessibleName, [] { return Text::tr("Current track"); });
 
     auto font = title_->font();
     font.setPointSize(font.pointSize() + tokens.track_name_point_size_step);
@@ -63,8 +65,8 @@ TransportView::TransportView(PlayerActions& actions, QWidget* parent)
     elapsed_ = new QLabel{this};
 
     duration_ = new QLabel{this};
-    elapsed_->setAccessibleName("Elapsed time");
-    duration_->setAccessibleName("Total duration");
+    Text::bind(*elapsed_, &QWidget::setAccessibleName, [] { return Text::tr("Elapsed time"); });
+    Text::bind(*duration_, &QWidget::setAccessibleName, [] { return Text::tr("Total duration"); });
     duration_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     body->addWidget(title_);
     body->addWidget(seek_);
@@ -88,8 +90,8 @@ TransportView::TransportView(PlayerActions& actions, QWidget* parent)
                                                                         : tokens.icon_button_width);
 
         if (descriptor.id == PlayerAction::equalizer) {
-            button->setAccessibleName("Equalizer");
-            button->setToolTip("Open equalizer");
+            Text::bind(*button, &QWidget::setAccessibleName, [] { return Text::tr("Equalizer"); });
+            Text::bind(*button, &QWidget::setToolTip, [] { return Text::tr("Open equalizer"); });
         }
 
         button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
@@ -101,6 +103,8 @@ TransportView::TransportView(PlayerActions& actions, QWidget* parent)
         else
             button->hide();
     }
+
+    Text::on_change(*this, [this] { present(state_); });
 
     connect(seek_, &SeekBar::seek_requested, this, &TransportView::seek_requested);
     connect(seek_, &SeekBar::dragged, this, &TransportView::show_time);
@@ -150,7 +154,7 @@ void TransportView::present(const app::PlayerPresentation& state)
     seek_->setEnabled(playback.loaded && playback.seekable && playback.total_time &&
         *playback.total_time > units::Time{});
 
-    QString title{"no track"};
+    QString title{Text::tr("no track")};
 
     if (playback.loaded) {
         const auto path = media::local_path(playback.track);

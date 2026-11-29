@@ -36,6 +36,9 @@
 #include <qt/application/metadata/media_revision_publisher.hpp>
 #include <qt/application/playback/playback_preferences.hpp>
 #include <qt/application/workspace/workspace_watcher.hpp>
+#include <qt/localization/language_menu.hpp>
+#include <qt/localization/text.hpp>
+#include <qt/localization/translated_widgets.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
@@ -112,19 +115,19 @@ QString as_status(engine::OpenResult result)
 {
     switch (result) {
     case engine::OpenResult::unsupported:
-        return QString{"unsupported format"};
+        return QString{Text::tr("unsupported format")};
 
     case engine::OpenResult::damaged:
-        return QString{"that file is damaged"};
+        return QString{Text::tr("that file is damaged")};
 
     case engine::OpenResult::unreadable:
-        return QString{"cannot read that file"};
+        return QString{Text::tr("cannot read that file")};
 
     case engine::OpenResult::output_unavailable:
-        return QString{"audio output is unavailable"};
+        return QString{Text::tr("audio output is unavailable")};
 
     default:
-        return QString{"cannot read that file"};
+        return QString{Text::tr("cannot read that file")};
     }
 }
 
@@ -136,7 +139,7 @@ bool MainWindow::loaded() const noexcept
 }
 
 MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySession& library_session,
-    app::PlaybackPreferences& preferences)
+    app::PlaybackPreferences& preferences, std::shared_ptr<Localization> localization)
     // A file of its own on both platforms, rather than the registry on one of them.
     : playback_{playback_service}
     , actions_{*this}
@@ -246,7 +249,7 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     connect(&library_session_, &app::LibrarySession::workspace_changed, this,
         [this](const library::WorkspaceId& id) {
             if (library_.workspace(id))
-                show_status("Folder changed; refreshing workspace");
+                show_status(Text::tr("Folder changed; refreshing workspace"));
         });
 
     library_pane_ = new QWidget{this};
@@ -359,16 +362,19 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
             splitter->setSizes(sizes);
         }
 
-    connect(&ui_preferences_, &app::SessionPreferences::save_failed, this,
-        [this](auto) { show_status("Could not save view preferences; changes remain pending"); });
+    connect(&ui_preferences_, &app::SessionPreferences::save_failed, this, [this](auto) {
+        show_status(Text::tr("Could not save view preferences; changes remain pending"));
+    });
 
     if (ui_preferences_.restore_error() != app::SessionStateError::none)
-        show_status(ui_preferences_.restore_error() == app::SessionStateError::unsupported_version
-                ? "View preferences use a newer version; the saved file was retained"
-                : "Could not restore all view preferences; a usable session was retained");
+        show_status(
+            ui_preferences_.restore_error() == app::SessionStateError::unsupported_version
+                ? Text::tr("View preferences use a newer version; the saved file was retained")
+                : Text::tr("Could not restore all view preferences; a usable session was retained")
+        );
 
     if (layout_session_->restore_error() != LayoutSessionError::none)
-        show_status("Could not restore the saved layout; a usable layout was retained");
+        show_status(Text::tr("Could not restore the saved layout; a usable layout was retained"));
 
     connect(actions_.action(PlayerAction::open), &QAction::triggered, commands_,
         [commands = commands_] { commands->choose_tracks(); });
@@ -423,8 +429,9 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
                 if (library)
                     library->retry_save();
             }});
+    Text::on_change(*this, [this] { refresh(); });
     auto* view = menus.view;
-    auto* queue_view = view->addAction("Play queue");
+    auto* queue_view = add_translated_action(*view, [] { return Text::tr("Play queue"); });
     queue_view->setObjectName("showPlayQueue");
     connect(queue_view, &QAction::triggered, document_host_,
         [host = document_host_] { static_cast<void>(host->activate(DocumentId::queue())); });
@@ -433,17 +440,26 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     panels_->add_menu_actions(*view);
     view->addSeparator();
 
-    auto* theme_menu = view->addMenu("Theme");
+    if (localization)
+        add_language_menu(*view, std::move(localization), [this](LanguageError) {
+            show_status(Text::tr(
+                "Could not change the interface language; the previous language was retained"
+            ));
+        });
+
+    auto* theme_menu = add_translated_menu(*view, [] { return Text::tr("Theme"); });
     auto* themes = new QActionGroup{this};
     themes->setExclusive(true);
 
     for (const auto& preset : theme_presets()) {
-        auto* item = themes->addAction(theme_menu->addAction(QString::fromLatin1(preset.label)));
+        auto* item = themes->addAction(theme_menu->addAction(QString{}));
+        Text::bind(*item, &QAction::setText, [source = preset.label] { return Text::tr(source); });
         item->setCheckable(true);
         item->setData(static_cast<int>(preset.choice));
     }
 
-    auto* custom = themes->addAction(theme_menu->addAction("Use saved custom theme"));
+    auto* custom = themes->addAction(add_translated_action(*theme_menu,
+        [] { return Text::tr("Use saved custom theme"); }));
     custom->setCheckable(true);
     custom->setData(static_cast<int>(ThemeChoice::custom));
 
@@ -460,13 +476,14 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         const auto error = theme_->select(static_cast<ThemeChoice>(item->data().toInt()));
 
         if (error != ThemeError::none)
-            show_status("Could not save the theme; the current theme was retained");
+            show_status(Text::tr("Could not save the theme; the current theme was retained"));
 
         reflect_theme();
     });
 
     auto* tools = menus.tools;
-    QAction* edit_layout = tools->addAction("Edit button layout...");
+    QAction* edit_layout =
+        add_translated_action(*tools, [] { return Text::tr("Edit button layout..."); });
     connect(edit_layout, &QAction::triggered, this, [this] {
         auto* editor = new LayoutEditorDialog{layout_session_->document(), this};
         editor->setAttribute(Qt::WA_DeleteOnClose);
@@ -476,7 +493,8 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         editor->show();
     });
 
-    auto* import_layout_action = tools->addAction("Import layout...");
+    auto* import_layout_action =
+        add_translated_action(*tools, [] { return Text::tr("Import layout..."); });
     connect(import_layout_action, &QAction::triggered, this, [this] {
         const QPointer<MainWindow> alive{this};
         const auto path = dialogs_->file(PlayerFileChoice::import_layout);
@@ -488,12 +506,13 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         const auto read = input.read(persistence::qt::FileSlot::primary);
 
         if (read.error != persistence::qt::FileStoreError::none || !read.exists)
-            show_status("Could not read the layout file");
+            show_status(Text::tr("Could not read the layout file"));
         else
             static_cast<void>(import_layout(read.bytes));
     });
 
-    auto* export_layout_action = tools->addAction("Export layout...");
+    auto* export_layout_action =
+        add_translated_action(*tools, [] { return Text::tr("Export layout..."); });
     connect(export_layout_action, &QAction::triggered, this, [this] {
         const QPointer<MainWindow> alive{this};
         const auto definition = layout_json();
@@ -505,13 +524,14 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         persistence::qt::AtomicFileStore output{*path, 256 * 1024};
         show_status(output.write(persistence::qt::FileSlot::primary, definition) ==
                     persistence::qt::FileStoreError::none
-                ? "Layout exported"
-                : "Could not export the layout");
+                ? Text::tr("Layout exported")
+                : Text::tr("Could not export the layout"));
     });
 
     theme_menu->addSeparator();
 
-    QAction* edit_theme = theme_menu->addAction("Customize theme...");
+    QAction* edit_theme =
+        add_translated_action(*theme_menu, [] { return Text::tr("Customize theme..."); });
     connect(edit_theme, &QAction::triggered, this, [this] {
         auto* editor = new ThemeEditor{theme_->colors(), this};
         editor->setAttribute(Qt::WA_DeleteOnClose);
@@ -523,7 +543,8 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         editor->show();
     });
 
-    auto* import_theme = theme_menu->addAction("Import theme...");
+    auto* import_theme =
+        add_translated_action(*theme_menu, [] { return Text::tr("Import theme..."); });
     connect(import_theme, &QAction::triggered, this, [this] {
         const QPointer<MainWindow> alive{this};
         const auto path = dialogs_->file(PlayerFileChoice::import_theme);
@@ -536,10 +557,11 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
 
         if (read.error != persistence::qt::FileStoreError::none || !read.exists ||
             theme_->import_json(read.bytes) != ThemeError::none)
-            show_status("Could not import the theme; the current theme was retained");
+            show_status(Text::tr("Could not import the theme; the current theme was retained"));
     });
 
-    auto* export_theme = theme_menu->addAction("Export theme...");
+    auto* export_theme =
+        add_translated_action(*theme_menu, [] { return Text::tr("Export theme..."); });
     connect(export_theme, &QAction::triggered, this, [this] {
         const QPointer<MainWindow> alive{this};
         const auto definition = theme_->export_json();
@@ -551,12 +573,12 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         persistence::qt::AtomicFileStore output{*path, 16 * 1024};
         show_status(output.write(persistence::qt::FileSlot::primary, definition) ==
                     persistence::qt::FileStoreError::none
-                ? "Theme exported"
-                : "Could not export the theme");
+                ? Text::tr("Theme exported")
+                : Text::tr("Could not export the theme"));
     });
 
     if (theme_->restore_error() != ThemeError::none)
-        show_status("Could not restore the saved theme; a usable theme was retained");
+        show_status(Text::tr("Could not restore the saved theme; a usable theme was retained"));
 
     connect(volume_view_, &VolumeView::volume_requested, this, &MainWindow::set_volume);
     connect(volume_view_, &VolumeView::boost_requested, this, &MainWindow::set_boosted);
@@ -566,7 +588,8 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     show_document_context();
 
     if (const std::size_t gone{preferences.missing_tracks()}; gone != 0)
-        show_status(QString{"%1 queued track(s) are no longer where they were"}.arg(gone));
+        show_status(Text::tr("%n queued track(s) are no longer where they were", nullptr,
+            static_cast<int>(gone)));
 
     // What was put back settles both of these, without either button having been pressed.
     show_list_buttons();
@@ -626,7 +649,7 @@ bool MainWindow::import_layout(QByteArrayView bytes)
     LayoutDocument document;
 
     if (read_layout_json(bytes, document) != LayoutJsonError::none) {
-        show_status("That layout file is invalid or uses an unsupported version");
+        show_status(Text::tr("That layout file is invalid or uses an unsupported version"));
         return false;
     }
 
@@ -641,7 +664,7 @@ QByteArray MainWindow::layout_json() const
 bool MainWindow::install_layout(const LayoutDocument& document, LayoutChoice choice, bool persist)
 {
     if (document.node_count == 0) {
-        show_status("Could not construct the layout");
+        show_status(Text::tr("Could not construct the layout"));
         return false;
     }
 
@@ -659,12 +682,7 @@ bool MainWindow::install_layout(const LayoutDocument& document, LayoutChoice cho
         root = result.root;
 
         if (result.error != LayoutSessionError::none) {
-            show_status(result.error == LayoutSessionError::unsupported_version
-                    ? "Saved layout uses a newer version"
-                    : result.error == LayoutSessionError::rollback_failed
-                    ? "Could not restore the previous saved layout; the current view layout was "
-                      "retained"
-                    : "Could not save or attach this layout");
+            show_status(layout_session_error_message(result.error));
             return false;
         }
 
@@ -674,7 +692,7 @@ bool MainWindow::install_layout(const LayoutDocument& document, LayoutChoice cho
         root = prepared->attach(this);
 
     if (root == nullptr) {
-        show_status("Could not construct the layout");
+        show_status(Text::tr("Could not construct the layout"));
         return false;
     }
 
@@ -783,7 +801,7 @@ void MainWindow::update_after_pump(const app::PlayerPresentation& presentation)
         named_ = playback.track;
         named_place_ = playback_.playlist().position();
 
-        QString name{"no track"};
+        QString name{Text::tr("no track")};
 
         if (!named_.empty()) {
             const auto path = media::local_path(named_);
@@ -805,7 +823,7 @@ void MainWindow::update_after_pump(const app::PlayerPresentation& presentation)
     if (faulted && !said_fault_) {
         said_fault_ = true;
 
-        show_status(QString{"lost the playback device"});
+        show_status(QString{Text::tr("lost the playback device")});
     }
 }
 
@@ -820,7 +838,7 @@ void MainWindow::toggle_playback()
 
     show_status(result == engine::CommandResult::accepted || pausing
             ? QString{}
-            : QString{"no playback device"});
+            : QString{Text::tr("no playback device")});
 }
 
 void MainWindow::stop_playback()
@@ -866,7 +884,7 @@ void MainWindow::seek_to(double fraction)
 
 void MainWindow::show_document_context()
 {
-    QString destination = "None selected";
+    QString destination = Text::tr("None selected");
 
     document_host_->refresh_playback();
 
@@ -874,9 +892,10 @@ void MainWindow::show_document_context()
     const bool can_add = opened && (opened->is_queue() || opened->playlist());
     actions_.set_available(PlayerAction::add, can_add);
     actions_.action(PlayerAction::add)
-        ->setToolTip(can_add
-                ? QString{"Add tracks to %1"}.arg(documents_->tabText(documents_->currentIndex()))
-                : "Open a playlist or the play queue to add tracks");
+        ->setToolTip(can_add ? QString{Text::tr("Add tracks to %1")}.arg(
+                                   documents_->tabText(documents_->currentIndex())
+                               )
+                             : Text::tr("Open a playlist or the play queue to add tracks"));
 
     const auto active = document_host_->active_playlist();
     navigation_->set_active_playlist(active);

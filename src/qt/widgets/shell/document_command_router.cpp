@@ -21,6 +21,7 @@
 #include "document_command_router.hpp"
 
 #include <app/playback/playback_queue.hpp>
+#include <qt/localization/text.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 #include <wiola/app/library/playlist_transfer.hpp>
 #include <wiola/library/records.hpp>
@@ -67,8 +68,9 @@ void DocumentCommandRouter::open(std::vector<std::filesystem::path> paths, bool 
         playback_.set_repeat(engine::RepeatMode::none);
 
     queue_.save();
-    publish({append ? QString{"%1 track(s) added to play queue"}.arg(result.queued)
-                    : "opening " + first + "...",
+    publish({append
+            ? Text::tr("%n track(s) added to play queue", nullptr, static_cast<int>(result.queued))
+            : Text::tr("Opening %1…").arg(first),
         true, append ? std::nullopt : std::optional{result.open_result}});
 }
 
@@ -125,8 +127,9 @@ void DocumentCommandRouter::choose_add_tracks(DocumentId document)
                 return;
         }
 
-    publish({result.succeeded() ? QString{"%1 track(s) added to playlist"}.arg(result.added)
-                                : "Could not save tracks to the playlist"});
+    publish({result.succeeded()
+            ? Text::tr("%n track(s) added to playlist", nullptr, static_cast<int>(result.added))
+            : Text::tr("Could not save tracks to the playlist")});
 }
 
 void DocumentCommandRouter::choose_folder()
@@ -144,7 +147,7 @@ void DocumentCommandRouter::choose_folder()
         app::LibraryDocuments{library_->repository(), library_->persistence()}.open_folder(*path);
 
     if (result.error != app::LibraryDocumentError::none) {
-        publish({"Could not save the folder workspace"});
+        publish({Text::tr("Could not save the folder workspace")});
         return;
     }
 
@@ -161,8 +164,8 @@ void DocumentCommandRouter::close_folder(const library::WorkspaceId& id)
     const auto result =
         app::LibraryDocuments{library_->repository(), library_->persistence()}.close_folder(id);
 
-    publish({result == app::LibraryDocumentError::none ? "Folder closed"
-                                                       : "Could not close the folder"});
+    publish({result == app::LibraryDocumentError::none ? Text::tr("Folder closed")
+                                                       : Text::tr("Could not close the folder")});
 }
 
 bool DocumentCommandRouter::reorder_playlist(const library::PlaylistId& id,
@@ -172,7 +175,8 @@ bool DocumentCommandRouter::reorder_playlist(const library::PlaylistId& id,
         return false;
 
     const auto result = library_->playlists().reorder_entries(id, request);
-    publish({result ? "Playlist order updated" : "Could not save the playlist order"});
+    publish({result ? Text::tr("Playlist order updated")
+                    : Text::tr("Could not save the playlist order")});
     return static_cast<bool>(result);
 }
 
@@ -191,12 +195,12 @@ void DocumentCommandRouter::import_playlist()
         app::LibraryDocuments{library_->repository(), library_->persistence()}.import_m3u(*path);
 
     if (result.error != app::LibraryDocumentError::none) {
-        publish({"Could not import or save the M3U8 playlist"});
+        publish({Text::tr("Could not import or save the M3U8 playlist")});
         return;
     }
 
     DocumentCommandOutcome outcome;
-    outcome.message = "M3U8 playlist imported";
+    outcome.message = Text::tr("M3U8 playlist imported");
     outcome.open_playlist = result.id;
     publish(std::move(outcome));
 }
@@ -207,7 +211,7 @@ void DocumentCommandRouter::export_playlist(std::optional<library::PlaylistId> i
         return;
 
     if (!id) {
-        publish({"Open a saved playlist to export"});
+        publish({Text::tr("Open a saved playlist to export")});
         return;
     }
 
@@ -220,8 +224,9 @@ void DocumentCommandRouter::export_playlist(std::optional<library::PlaylistId> i
     const auto error =
         app::LibraryDocuments{library_->repository(), library_->persistence()}.export_m3u(*id,
             *path);
-    publish({error == app::LibraryDocumentError::none ? "M3U8 playlist exported"
-                                                      : "Could not export the M3U8 playlist"});
+    publish({error == app::LibraryDocumentError::none
+            ? Text::tr("M3U8 playlist exported")
+            : Text::tr("Could not export the M3U8 playlist")});
 }
 
 void DocumentCommandRouter::play_saved(const library::PlaylistId& id,
@@ -234,13 +239,14 @@ void DocumentCommandRouter::play_saved(const library::PlaylistId& id,
         library_->repository(), id, entry);
 
     if (!result.requested) {
-        publish({"The saved playlist has no playable tracks for this command"});
+        publish({Text::tr("The saved playlist has no playable tracks for this command")});
         return;
     }
 
     queue_.save();
-    publish({result.unavailable ? QString{"%1 unavailable track(s) skipped"}.arg(result.unavailable)
-                                : QString{"opening saved playlist..."},
+    publish({result.unavailable ? Text::tr("%n unavailable track(s) skipped", nullptr,
+                                      static_cast<int>(result.unavailable))
+                                : QString{Text::tr("opening saved playlist...")},
         true, result.open_result});
 }
 
@@ -270,7 +276,7 @@ void DocumentCommandRouter::rescan(const library::WorkspaceId& id, bool recursiv
             recursive);
 
     if (error != app::LibraryDocumentError::none) {
-        publish({"Could not save the workspace settings"});
+        publish({Text::tr("Could not save the workspace settings")});
         return;
     }
 
@@ -298,8 +304,9 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
                 return;
 
             const auto result = library_->playlists().remove_entries(*playlist, entries);
-            publish({result ? QString{"%1 track(s) removed from playlist"}.arg(entries.size())
-                            : "Could not save the playlist removal"});
+            publish({result ? Text::tr("%n track(s) removed from playlist", nullptr,
+                                  static_cast<int>(entries.size()))
+                            : Text::tr("Could not save the playlist removal")});
 
             return;
         }
@@ -345,7 +352,7 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
                     paths.push_back(selected.location);
 
         if (paths.empty()) {
-            publish({"Select playable tracks for this command"});
+            publish({Text::tr("Select playable tracks for this command")});
             return;
         }
 
@@ -381,12 +388,12 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
     }
 
     if (context.selection.empty()) {
-        publish({moving ? "Select tracks to move" : "Select tracks to add"});
+        publish({moving ? Text::tr("Select tracks to move") : Text::tr("Select tracks to add")});
         return;
     }
 
     if (!destination) {
-        publish({"No active playlist. Use Add to playlist to choose a destination."});
+        publish({Text::tr("No active playlist. Use Add to playlist to choose a destination.")});
         return;
     }
 
@@ -412,8 +419,9 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
     }
 
     publish({result.succeeded()
-            ? QString{moving ? "%1 track(s) moved" : "%1 track(s) added"}.arg(result.added)
-            : QString{"Could not save the playlist transfer"}});
+            ? (moving ? Text::tr("%n track(s) moved", nullptr, static_cast<int>(result.added))
+                      : Text::tr("%n track(s) added", nullptr, static_cast<int>(result.added)))
+            : QString{Text::tr("Could not save the playlist transfer")}});
 }
 
 } // namespace wiola::gui

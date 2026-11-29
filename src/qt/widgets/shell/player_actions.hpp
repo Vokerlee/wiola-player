@@ -60,6 +60,8 @@ private:
     std::array<QAction*, static_cast<std::size_t>(PlayerAction::count)> actions_{};
     QIcon play_icon_;
     QIcon pause_icon_;
+    bool playing_{}, shuffled_{};
+    engine::RepeatMode repeat_{engine::RepeatMode::none};
 };
 
 } // namespace wiola::gui

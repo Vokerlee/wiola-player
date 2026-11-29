@@ -37,6 +37,7 @@ namespace wiola::gui {
 
 class StandardMetadataEditor final : public QWidget {
 public:
+    using StatusRenderer = std::function<QString()>;
     using Observer = std::function<void(const app::MetadataEditSession&)>;
 
     explicit StandardMetadataEditor(QWidget* parent = nullptr);
@@ -51,11 +52,13 @@ public:
     [[nodiscard]] const app::MetadataEditSession& edit_session() const { return session_; }
 
     void show_status(const QString& status);
+    void show_status(StatusRenderer status);
     void on_apply(Observer observer);
 
     void on_file_write(Observer observer) { file_observer_ = std::move(observer); }
 
-    void show_file_status(const QString& status) { file_status_->setText(status); }
+    void show_file_status(const QString& status);
+    void show_file_status(StatusRenderer status);
 
 private:
     [[nodiscard]] library::ResolvedMetadata current() const;
@@ -71,7 +74,7 @@ private:
     bool populating_{false};
     std::set<QLineEdit*> touched_;
     std::set<QLineEdit*> mixed_;
-    QString feedback_;
+    StatusRenderer feedback_, file_feedback_;
     QLabel* status_{nullptr};
     QLineEdit* title_{nullptr};
     QLineEdit* artist_{nullptr};

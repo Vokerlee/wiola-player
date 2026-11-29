@@ -20,6 +20,7 @@
 
 #include "library_navigation.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 
@@ -36,6 +37,7 @@ namespace {
 constexpr int kind_role = Qt::UserRole;
 constexpr int identity_role = Qt::UserRole + 1;
 constexpr int name_role = Qt::UserRole + 2;
+constexpr int translation_role = Qt::UserRole + 3;
 
 enum EntryKind {
     playlist_entry,
@@ -68,14 +70,13 @@ LibraryNavigation::LibraryNavigation(QWidget* parent)
     : QTreeWidget{parent}
 {
     setObjectName("libraryNavigation");
-    setAccessibleName("Library navigation");
+    Text::bind(*this, &QWidget::setAccessibleName, [] { return Text::tr("Library navigation"); });
     setHeaderHidden(true);
     setMinimumWidth(160);
     setSelectionMode(QAbstractItemView::SingleSelection);
 
-    queue_ = new QTreeWidgetItem{this, {"Play queue"}};
+    queue_ = new QTreeWidgetItem{this};
     queue_->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
-    queue_->setToolTip(0, "Tracks queued for playback");
 
     const auto open_queue = [this](QTreeWidgetItem* item, int) {
         if (item == queue_ && queue_observer_)
@@ -84,12 +85,22 @@ LibraryNavigation::LibraryNavigation(QWidget* parent)
     connect(this, &QTreeWidget::itemClicked, this, open_queue);
     connect(this, &QTreeWidget::itemActivated, this, open_queue);
 
-    playlists_ = group(*this, "Playlists");
-    workspaces_ = group(*this, "Folders");
+    playlists_ = group(*this, {});
+    workspaces_ = group(*this, {});
 
-    close_folder_ = new QAction{"Close folder", this};
+    Text::on_change(*this, [this] {
+        const QSignalBlocker blocked{this};
+        queue_->setText(0, Text::tr("Play queue"));
+        queue_->setToolTip(0, Text::tr("Tracks queued for playback"));
+        playlists_->setText(0, Text::tr("Playlists"));
+        workspaces_->setText(0, Text::tr("Folders"));
+        show_activity();
+    });
+
+    close_folder_ = Text::make<QAction>(this, [] { return Text::tr("Close folder"); });
     close_folder_->setObjectName("closeLibraryFolder");
-    close_folder_->setToolTip("Remove this folder from the library; files stay on disk");
+    Text::bind(*close_folder_, &QAction::setToolTip,
+        [] { return Text::tr("Remove this folder from the library; files stay on disk"); });
     addAction(close_folder_);
     setContextMenuPolicy(Qt::ActionsContextMenu);
     update_folder_action();
@@ -227,9 +238,13 @@ void LibraryNavigation::show_repository(const library::LibraryRepository& reposi
     while (playlists_->childCount() != 0)
         delete playlists_->takeChild(0);
 
-    for (const library::PlaylistRecord& playlist : repository.playlists())
-        entry(*playlists_, playlist_name(playlist), EntryKind::playlist_entry,
+    for (const library::PlaylistRecord& playlist : repository.playlists()) {
+        auto* item = entry(*playlists_, playlist_name(playlist), EntryKind::playlist_entry,
             QString::fromStdString(playlist.id.value));
+
+        if (const auto* source = playlist_name_source(playlist))
+            item->setData(0, translation_role, QString::fromLatin1(source));
+    }
 
     show_activity();
 
@@ -257,9 +272,11 @@ void LibraryNavigation::show_activity()
         auto font = this->font();
         font.setBold(active);
         item->setFont(0, font);
-        item->setText(0, item->data(0, name_role).toString());
+        const auto source = item->data(0, translation_role).toByteArray();
+        item->setText(0,
+            source.isEmpty() ? item->data(0, name_role).toString() : Text::tr(source.constData()));
         item->setIcon(0, active ? icon : QIcon{});
-        item->setToolTip(0, active ? "Active playlist: contains the current track" : "");
+        item->setToolTip(0, active ? Text::tr("Active playlist: contains the current track") : "");
     }
 }
 

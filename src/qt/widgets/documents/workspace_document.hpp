@@ -62,6 +62,10 @@ public:
 
 private:
     void set_busy(bool busy);
+    void render_status();
+    app::WorkspaceScanStatus scan_status_{app::WorkspaceScanStatus::complete};
+    app::WorkspaceScanError scan_error_{};
+    bool waiting_for_batch_{};
     void show_projection();
     void queue_projection(const library::LibraryRepository* repository, bool immediate);
     QTimer projection_timer_;

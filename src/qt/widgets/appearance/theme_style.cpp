@@ -21,6 +21,8 @@
 #include "theme.hpp"
 #include "theme_style.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QFontDatabase>
 #include <QPainter>
 #include <QProxyStyle>
@@ -75,9 +77,12 @@ QStyle* make_theme_widget_style()
 std::span<const ThemeStyleMetric> theme_style_metrics()
 {
     static constexpr std::array metrics{
-        ThemeStyleMetric{"radius",     "Corner radius",   " px", &ThemeStyle::corner_radius,   0,  20 },
-        ThemeStyleMetric{"padding",    "Control spacing", " px", &ThemeStyle::control_padding, 2,  12 },
-        ThemeStyleMetric{"text-scale", "Text size",       " %",  &ThemeStyle::text_scale,      85, 125},
+        ThemeStyleMetric{"radius",     QT_TRANSLATE_NOOP("wiola::gui::Text", "Corner radius"),   " px",
+                         &ThemeStyle::corner_radius,   0,  20 },
+        ThemeStyleMetric{"padding",    QT_TRANSLATE_NOOP("wiola::gui::Text", "Control spacing"), " px",
+                         &ThemeStyle::control_padding, 2,  12 },
+        ThemeStyleMetric{"text-scale", QT_TRANSLATE_NOOP("wiola::gui::Text", "Text size"),       " %",
+                         &ThemeStyle::text_scale,      85, 125},
     };
     return metrics;
 }

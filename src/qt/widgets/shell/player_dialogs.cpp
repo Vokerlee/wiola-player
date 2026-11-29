@@ -20,6 +20,7 @@
 
 #include "player_dialogs.hpp"
 
+#include <qt/localization/text.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QCursor>
@@ -50,8 +51,8 @@ NativePlayerDialogs::tracks(std::span<const std::string> extensions)
     for (const auto& extension : extensions)
         patterns.append(QString::fromStdString("*" + extension));
 
-    const auto chosen = QFileDialog::getOpenFileNames(parent_, "Choose tracks", {},
-        QString{"Audio (%1);;All files (*)"}.arg(patterns.join(' ')));
+    const auto chosen = QFileDialog::getOpenFileNames(parent_, Text::tr("Choose tracks"), {},
+        QString{Text::tr("Audio (%1);;All files (*)")}.arg(patterns.join(' ')));
     std::vector<std::filesystem::path> paths;
 
     for (const auto& value : chosen)
@@ -63,7 +64,7 @@ NativePlayerDialogs::tracks(std::span<const std::string> extensions)
 std::optional<std::filesystem::path> NativePlayerDialogs::folder()
 {
     return parent_
-        ? path_choice(QFileDialog::getExistingDirectory(parent_, "Open folder workspace"))
+        ? path_choice(QFileDialog::getExistingDirectory(parent_, Text::tr("Open folder workspace")))
         : std::nullopt;
 }
 
@@ -71,17 +72,18 @@ FileDialogSpecification file_dialog_specification(PlayerFileChoice purpose)
 {
     switch (purpose) {
     case PlayerFileChoice::import_playlist:
-        return {"Import playlist", "M3U8 playlists (*.m3u8 *.m3u);;All files (*)", false};
+        return {Text::tr("Import playlist"),
+            Text::tr("M3U8 playlists (*.m3u8 *.m3u);;All files (*)"), false};
     case PlayerFileChoice::export_playlist:
-        return {"Save playlist as", "M3U8 playlists (*.m3u8)", true};
+        return {Text::tr("Save playlist as"), Text::tr("M3U8 playlists (*.m3u8)"), true};
     case PlayerFileChoice::import_layout:
-        return {"Import layout", "Layout (*.json)", false};
+        return {Text::tr("Import layout"), Text::tr("Layout (*.json)"), false};
     case PlayerFileChoice::export_layout:
-        return {"Export layout", "Layout (*.json)", true};
+        return {Text::tr("Export layout"), Text::tr("Layout (*.json)"), true};
     case PlayerFileChoice::import_theme:
-        return {"Import theme", "Theme (*.json)", false};
+        return {Text::tr("Import theme"), Text::tr("Theme (*.json)"), false};
     case PlayerFileChoice::export_theme:
-        return {"Export theme", "Theme (*.json)", true};
+        return {Text::tr("Export theme"), Text::tr("Theme (*.json)"), true};
     }
     return {};
 }
@@ -114,7 +116,7 @@ NativePlayerDialogs::destination(std::span<const PlaylistChoice> choices)
         targets.emplace(menu.addAction(QString::fromStdString(choice.name)), choice.id);
 
     if (choices.empty())
-        menu.addAction("No saved playlists")->setEnabled(false);
+        menu.addAction(Text::tr("No saved playlists"))->setEnabled(false);
 
     const auto* selected = menu.exec(QCursor::pos());
 

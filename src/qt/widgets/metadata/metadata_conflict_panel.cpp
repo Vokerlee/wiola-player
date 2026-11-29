@@ -20,6 +20,8 @@
 
 #include "metadata_conflict_panel.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QFormLayout>
 #include <QVBoxLayout>
 
@@ -34,25 +36,30 @@ MetadataConflictPanel::MetadataConflictPanel(QWidget* parent)
     description_->setObjectName("metadataConflictDescription");
     description_->setWordWrap(true);
 
-    reload_ = new QPushButton{"Reload embedded", this};
+    reload_ = Text::make<QPushButton>(this, [] { return Text::tr("Reload embedded"); });
     reload_->setObjectName("reloadEmbeddedMetadata");
-    reload_->setAccessibleName("Reload embedded metadata and discard application overrides");
+    Text::bind(*reload_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Reload embedded metadata and discard application overrides"); });
 
-    keep_ = new QPushButton{"Keep application values", this};
+    keep_ = Text::make<QPushButton>(this, [] { return Text::tr("Keep application values"); });
     keep_->setObjectName("keepApplicationMetadata");
-    keep_->setAccessibleName("Keep current application values");
+    Text::bind(*keep_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Keep current application values"); });
 
-    merge_ = new QPushButton{"Merge edited fields", this};
+    merge_ = Text::make<QPushButton>(this, [] { return Text::tr("Merge edited fields"); });
     merge_->setObjectName("mergeMetadataFields");
-    merge_->setAccessibleName("Merge edited fields into current records");
+    Text::bind(*merge_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Merge edited fields into current records"); });
 
-    review_ = new QPushButton{"Review current values", this};
+    review_ = Text::make<QPushButton>(this, [] { return Text::tr("Review current values"); });
     review_->setObjectName("reviewMetadataConflict");
-    review_->setAccessibleName("Review current values before overwrite");
+    Text::bind(*review_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Review current values before overwrite"); });
 
-    overwrite_ = new QPushButton{"Overwrite", this};
+    overwrite_ = Text::make<QPushButton>(this, [] { return Text::tr("Overwrite"); });
     overwrite_->setObjectName("overwriteMetadataConflict");
-    overwrite_->setAccessibleName("Overwrite current values after review");
+    Text::bind(*overwrite_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Overwrite current values after review"); });
 
     auto* commands = new QFormLayout;
     commands->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -82,9 +89,9 @@ MetadataConflictPanel::MetadataConflictPanel(QWidget* parent)
     });
 
     connect(review_, &QPushButton::clicked, this, [this] {
+        reviewed_ = true;
         overwrite_->setEnabled(true);
-        description_->setText(description_->text() +
-            "\nCurrent values reviewed. Overwrite is enabled.");
+        render_description();
 
         if (observer_)
             observer_(MetadataConflictAction::review);
@@ -95,14 +102,32 @@ MetadataConflictPanel::MetadataConflictPanel(QWidget* parent)
             observer_(MetadataConflictAction::overwrite);
     });
 
+    Text::on_change(*this, [this] { render_description(); });
     hide_conflict();
 }
 
 void MetadataConflictPanel::show_conflict(const QString& description)
 {
-    description_->setText(description);
+    show_conflict([description] { return description; });
+}
+
+void MetadataConflictPanel::show_conflict(std::function<QString()> description)
+{
+    description_renderer_ = std::move(description);
+    reviewed_ = false;
     overwrite_->setEnabled(false);
+    render_description();
     setVisible(true);
+}
+
+void MetadataConflictPanel::render_description()
+{
+    auto description = description_renderer_ ? description_renderer_() : QString{};
+
+    if (reviewed_)
+        description += "\n" + Text::tr("Current values reviewed. Overwrite is enabled.");
+
+    description_->setText(description);
 }
 
 void MetadataConflictPanel::hide_conflict()
