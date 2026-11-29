@@ -59,18 +59,6 @@ Resize or move the library and track-details panels, or show and hide them throu
 **Tools → Edit button layout...** to arrange your controls; layout import/export is also under
 **Tools**.
 
-## Command-line flags
-
-Normal invocation opens the GUI. Wiola does not provide a separate headless playback mode, but these
-flags work without creating the application window:
-
-```sh
-wiola-player --help
-wiola-player --version
-```
-
-The short forms are `-h` and `-v`.
-
 ## Contributing
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for build and test instructions. Developers working on
