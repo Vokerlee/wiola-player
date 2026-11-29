@@ -21,7 +21,7 @@
 #include "m3u_playlist.hpp"
 
 #include <app/library/local_identity.hpp>
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QLocale>
@@ -128,9 +128,9 @@ M3uError M3uPlaylist::export_playlist(const library::LibraryRepository& reposito
     return M3uError::none;
 }
 
-M3uError M3uPlaylist::import_playlist(library::InMemoryRepository& repository,
-    const std::filesystem::path& directory, const std::string& name, QByteArrayView input,
-    library::PlaylistId& output)
+M3uError M3uPlaylist::import_playlist(library::TransactionalRepository& repository,
+    library::RepositoryTransaction::Persist persist, const std::filesystem::path& directory,
+    const std::string& name, QByteArrayView input, library::PlaylistId& output)
 {
     if (static_cast<std::size_t>(input.size()) > max_m3u_bytes)
         return M3uError::too_large;
@@ -149,9 +149,9 @@ M3uError M3uPlaylist::import_playlist(library::InMemoryRepository& repository,
     if (static_cast<std::size_t>(lines.size()) > 2 * max_m3u_entries + 1)
         return M3uError::limit_exceeded;
 
-    library::InMemoryRepository updated = repository;
-    const library::PlaylistId playlist =
-        updated.create_playlist(QString::fromStdString(name).trimmed().toStdString());
+    library::RepositoryTransaction transaction{repository, std::move(persist)};
+    library::PlaylistId playlist =
+        repository.create_playlist(QString::fromStdString(name).trimmed().toStdString());
     media::TrackMetadata pending;
     bool has_pending = false;
     std::size_t entries = 0;
@@ -188,7 +188,7 @@ M3uError M3uPlaylist::import_playlist(library::InMemoryRepository& repository,
 
         library::TrackRecord record;
 
-        if (const library::TrackRecord* existing = updated.track(media))
+        if (const library::TrackRecord* existing = repository.track(media))
             record = *existing;
 
         record.id = media;
@@ -202,17 +202,17 @@ M3uError M3uPlaylist::import_playlist(library::InMemoryRepository& repository,
         if (has_pending && metadata_empty(record.embedded))
             record.embedded = pending;
 
-        if (!updated.put_track(std::move(record)) || !updated.append_track(playlist, media))
+        if (!repository.put_track(std::move(record)) || !repository.append_track(playlist, media))
             return M3uError::invalid_record;
 
         pending = {};
         has_pending = false;
     }
 
-    if (!repository.replace_all(updated.tracks(), updated.playlists(), updated.workspaces()))
-        return M3uError::invalid_record;
+    if (!transaction.commit())
+        return M3uError::write_failed;
 
-    output = playlist;
+    output = std::move(playlist);
 
     return M3uError::none;
 }

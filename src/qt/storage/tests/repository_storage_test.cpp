@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fakes/repository.hpp>
 #include <qt/storage/library_store.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 
@@ -162,4 +163,20 @@ int main(int argc, char** argv)
     QCoreApplication application{argc, argv};
 
     return RUN_ALL_TESTS();
+}
+
+TEST(RepositoryStorage, RestoresThroughTheTransactionalCatalogPort)
+{
+    QTemporaryDir directory;
+    wiola::persistence::qt::LibraryStore store{
+        std::filesystem::path{directory.filePath("portable.json").toStdString()}};
+    wiola::library::LibrarySnapshot snapshot;
+    wiola::library::TrackRecord track;
+    track.id = {"portable"};
+    snapshot.tracks.push_back(track);
+    ASSERT_TRUE(store.save(snapshot).succeeded());
+
+    wiola::testing::ForwardingRepository repository;
+    EXPECT_TRUE(wiola::persistence::qt::restore_repository(store, repository).succeeded());
+    EXPECT_NE(repository.track(track.id), nullptr);
 }

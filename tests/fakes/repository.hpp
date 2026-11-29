@@ -31,6 +31,13 @@ namespace wiola::testing {
 /// Exercises portable clients and edit dispatch without a second production storage engine.
 class ForwardingRepository final : public library::TransactionalRepository {
 public:
+    bool replace_all(const std::vector<library::TrackRecord>& tracks,
+        const std::vector<library::PlaylistRecord>& playlists,
+        const std::vector<library::WorkspaceRecord>& workspaces) override
+    {
+        return records_.replace_all(tracks, playlists, workspaces);
+    }
+
     bool put_track(library::TrackRecord value) override
     {
         return records_.put_track(std::move(value));

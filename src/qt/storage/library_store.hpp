@@ -23,7 +23,7 @@
 #include "atomic_file_store.hpp"
 #include "library_json.hpp"
 
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 namespace wiola::persistence::qt {
 
@@ -50,6 +50,6 @@ private:
 };
 
 [[nodiscard]] LibraryStoreResult restore_repository(const LibraryStore& storage,
-    library::InMemoryRepository& repository);
+    library::TransactionalRepository& repository);
 
 } // namespace wiola::persistence::qt

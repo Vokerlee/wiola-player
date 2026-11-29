@@ -191,13 +191,13 @@ void LibrarySession::check_owner() const
     Q_ASSERT(QThread::currentThread() == thread());
 }
 
-library::InMemoryRepository& LibrarySession::repository()
+library::TransactionalRepository& LibrarySession::repository()
 {
     check_owner();
     return repository_;
 }
 
-const library::InMemoryRepository& LibrarySession::repository() const
+const library::TransactionalRepository& LibrarySession::repository() const
 {
     check_owner();
     return repository_;

@@ -63,8 +63,8 @@ public:
     void retry_save();
     [[nodiscard]] SnapshotWriteResult flush();
 
-    [[nodiscard]] library::InMemoryRepository& repository();
-    [[nodiscard]] const library::InMemoryRepository& repository() const;
+    [[nodiscard]] library::TransactionalRepository& repository();
+    [[nodiscard]] const library::TransactionalRepository& repository() const;
     [[nodiscard]] SavedPlaylistCommands& playlists();
     [[nodiscard]] CustomTagCommands& tags();
     [[nodiscard]] MetadataEditService& metadata_edits();
