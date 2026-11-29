@@ -28,7 +28,7 @@
 
 namespace wiola::app {
 
-PlaylistTransfer::PlaylistTransfer(library::InMemoryRepository& repository,
+PlaylistTransfer::PlaylistTransfer(library::TransactionalRepository& repository,
     const PlaylistDestination& destination, Persist persist)
     : repository_{repository}
     , destination_{destination}

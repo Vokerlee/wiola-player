@@ -22,7 +22,7 @@
 
 #include "workspace_discovery.hpp"
 
-#include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <memory>
 #include <span>
@@ -51,8 +51,9 @@ public:
             throw std::invalid_argument{"workspace reconciliation requires a persistence policy"};
     }
 
-    [[nodiscard]] WorkspaceReconciliationResult reconcile(library::InMemoryRepository& repository,
-        const library::WorkspaceId& workspace, std::span<const WorkspaceScanEntry> entries) const;
+    [[nodiscard]] WorkspaceReconciliationResult
+    reconcile(library::TransactionalRepository& repository, const library::WorkspaceId& workspace,
+        std::span<const WorkspaceScanEntry> entries) const;
 
 private:
     std::shared_ptr<library::RepositoryTransaction::Persist> persist_;

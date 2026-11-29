@@ -22,8 +22,8 @@
 
 #include "playlist_destination.hpp"
 
-#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <filesystem>
 #include <functional>
@@ -49,7 +49,7 @@ class PlaylistTransfer final {
 public:
     using Persist = library::RepositoryTransaction::Persist;
 
-    PlaylistTransfer(library::InMemoryRepository& repository,
+    PlaylistTransfer(library::TransactionalRepository& repository,
         const PlaylistDestination& destination, Persist persist);
 
     [[nodiscard]] PlaylistTransferResult
@@ -62,7 +62,7 @@ public:
 private:
     [[nodiscard]] Persist persistence() const;
 
-    library::InMemoryRepository& repository_;
+    library::TransactionalRepository& repository_;
     const PlaylistDestination& destination_;
     std::shared_ptr<Persist> persist_;
 };

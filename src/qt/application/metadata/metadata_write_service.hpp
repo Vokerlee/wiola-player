@@ -26,7 +26,7 @@
 #include <wiola/app/metadata/metadata_edit_session.hpp>
 #include <wiola/foundation/owner_thread_lifetime.hpp>
 #include <wiola/foundation/shared_callback.hpp>
-#include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <functional>
 #include <map>
@@ -44,7 +44,7 @@ public:
     using Handoff = std::function<Restore(const std::filesystem::path&)>;
     using DurabilityGate = std::function<void(std::uint64_t, std::function<void(bool)>)>;
     MetadataWriteService(QObject& owner, std::shared_ptr<media::MediaProvider> provider,
-        library::InMemoryRepository& repository, media::FileReplacement& replacement,
+        library::TransactionalRepository& repository, media::FileReplacement& replacement,
         library::RepositoryTransaction::Persist persist, Observer observer);
     ~MetadataWriteService();
 
@@ -76,7 +76,7 @@ private:
     QueuedDelivery delivery_;
     core::OwnerThreadLifetime<MetadataWriteService> lifetime_;
     std::shared_ptr<media::MediaProvider> provider_;
-    library::InMemoryRepository& repository_;
+    library::TransactionalRepository& repository_;
     media::FileReplacement& replacement_;
     std::shared_ptr<library::RepositoryTransaction::Persist> persist_;
     core::SharedCallback<void(const MetadataWriteResult&)> observer_;

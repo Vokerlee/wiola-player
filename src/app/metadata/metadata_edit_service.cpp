@@ -28,7 +28,7 @@
 namespace wiola::app {
 
 struct MetadataEditService::State : std::enable_shared_from_this<State> {
-    State(library::InMemoryRepository& records, Persist writer, Observer observe,
+    State(library::TransactionalRepository& records, Persist writer, Observer observe,
         MetadataConflictDetector::ReadFingerprint fingerprint)
         : repository{records}
         , persist{std::move(writer)}
@@ -142,7 +142,7 @@ struct MetadataEditService::State : std::enable_shared_from_this<State> {
         return outcome;
     }
 
-    library::InMemoryRepository& repository;
+    library::TransactionalRepository& repository;
     Persist persist;
     Observer observer;
     MetadataConflictDetector conflicts;
@@ -150,8 +150,8 @@ struct MetadataEditService::State : std::enable_shared_from_this<State> {
     bool active{true};
 };
 
-MetadataEditService::MetadataEditService(library::InMemoryRepository& repository, Persist persist,
-    Observer observer, MetadataConflictDetector::ReadFingerprint fingerprint)
+MetadataEditService::MetadataEditService(library::TransactionalRepository& repository,
+    Persist persist, Observer observer, MetadataConflictDetector::ReadFingerprint fingerprint)
     : state_{std::make_shared<State>(repository, std::move(persist), std::move(observer),
           std::move(fingerprint))}
 {

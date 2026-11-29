@@ -19,6 +19,7 @@
  */
 
 #include <app/metadata/custom_tag_commands.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/tags.hpp>
 
 #include <gtest/gtest.h>

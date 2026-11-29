@@ -20,6 +20,7 @@
 
 #include <app/metadata/background_metadata.hpp>
 #include <wiola/app/metadata/metadata_merge.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <gtest/gtest.h>
 

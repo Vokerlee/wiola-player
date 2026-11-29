@@ -23,16 +23,16 @@
 #include "revision_delta.hpp"
 
 #include <wiola/library/library_changes.hpp>
-#include <wiola/library/repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <map>
 #include <utility>
 
 namespace wiola::library {
 
-class RepositoryTransaction;
+class InMemoryTransaction;
 
-class InMemoryRepository final : public LibraryRepository {
+class InMemoryRepository final : public TransactionalRepository {
 public:
     InMemoryRepository() = default;
 
@@ -44,17 +44,20 @@ public:
 
     InMemoryRepository& operator=(const InMemoryRepository&) = delete;
 
-    [[nodiscard]] LibraryChanges::Subscription observe(LibraryChanges::Observer observer)
+    [[nodiscard]] LibraryChanges::Subscription observe(LibraryChanges::Observer observer) override
     {
         return changes_.observe(std::move(observer));
     }
 
-    [[nodiscard]] std::shared_ptr<const RevisionDelta> staged_delta() const
+    [[nodiscard]] std::shared_ptr<const RevisionDelta> staged_delta() const override
     {
         return staged_delta_;
     }
 
-    [[nodiscard]] std::uint64_t change_revision() const noexcept { return change_revision_; }
+    [[nodiscard]] std::uint64_t change_revision() const noexcept override
+    {
+        return change_revision_;
+    }
 
     bool put_track(TrackRecord track) override;
     [[nodiscard]] const TrackRecord* track(const MediaId& id) const override;
@@ -85,7 +88,10 @@ public:
     bool remove_tag(const MediaId& media, const TagId& tag) override;
 
 private:
-    friend class RepositoryTransaction;
+    friend class InMemoryTransaction;
+    std::unique_ptr<RepositoryTransaction::Backend>
+    begin_edit(RepositoryTransaction::Persist persist, CommitPriority priority) override;
+
     void check_mutation() const;
     PlaylistId next_playlist_id();
     PlaylistEntryId next_entry_id();
@@ -108,7 +114,7 @@ private:
     State data_;
     LibraryChanges changes_;
     std::uint64_t change_revision_{0};
-    RepositoryTransaction* transaction_{nullptr};
+    InMemoryTransaction* transaction_{nullptr};
     std::shared_ptr<const RevisionDelta> staged_delta_;
 };
 

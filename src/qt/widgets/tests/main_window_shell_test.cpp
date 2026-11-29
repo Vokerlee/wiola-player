@@ -47,6 +47,7 @@
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <qt/widgets/tracks/track_table_view.hpp>
 #include <wiola/app/playback/volume_control.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/media/local/resource.hpp>
 #include <wiola/qt/paths.hpp>

@@ -36,7 +36,7 @@ CustomTagResult failure(CustomTagError error, library::TagId tag = {})
 
 } // namespace
 
-CustomTagCommands::CustomTagCommands(library::InMemoryRepository& repository, Persist persist)
+CustomTagCommands::CustomTagCommands(library::TransactionalRepository& repository, Persist persist)
     : repository_{repository}
     , persist_{std::move(persist)}
 {

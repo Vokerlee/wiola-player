@@ -7,6 +7,7 @@ add_library(
     STATIC
     commit_receipt.cpp
     in_memory_repository.cpp
+    in_memory_transaction.cpp
     library_changes.cpp
     metadata.cpp
     metadata_patch.cpp
@@ -36,6 +37,7 @@ wiola_target_headers(
         relocation.hpp
         repository.hpp
         repository_transaction.hpp
+        transactional_repository.hpp
         revision_delta.hpp
         search.hpp
         snapshot.hpp

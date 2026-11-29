@@ -19,6 +19,8 @@
  */
 
 #include <allocation_failure.hpp>
+#include <fakes/repository.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/repository_transaction.hpp>
 #include <wiola/library/snapshot.hpp>
 
@@ -491,3 +493,51 @@ TEST(RepositoryTransaction, AllocationFailuresRespectThePersistenceAcceptanceBou
 #endif
 
 } // namespace
+
+TEST(RepositoryTransaction, DispatchesThroughAnIndependentCatalogViewAndPreservesPriority)
+{
+    wiola::testing::ForwardingRepository repository;
+    wiola::library::TransactionalRepository& catalog = repository;
+    std::uint64_t observed = 0;
+    const auto subscription =
+        catalog.observe([&](const auto& batch) { observed = batch.revision; });
+    wiola::library::PlaylistId accepted;
+
+    {
+        wiola::library::RepositoryTransaction edit{catalog,
+            [&](const auto& candidate) {
+                EXPECT_EQ(&candidate, &catalog);
+                const auto delta = catalog.staged_delta();
+                EXPECT_TRUE(delta);
+                EXPECT_EQ(delta->priority, wiola::library::CommitPriority::file_result);
+                return true;
+            },
+            wiola::library::CommitPriority::file_result};
+        accepted = catalog.create_playlist("Portable");
+        EXPECT_TRUE(edit.commit());
+    }
+
+    EXPECT_EQ(observed, 1U);
+    EXPECT_EQ(catalog.change_revision(), 1U);
+    EXPECT_FALSE(catalog.staged_delta());
+
+    {
+        wiola::library::RepositoryTransaction discarded{catalog, [](const auto&) { return false; }};
+        catalog.rename_playlist(accepted, "Discarded");
+        EXPECT_FALSE(discarded.commit());
+    }
+
+    EXPECT_EQ(catalog.playlist(accepted)->name, "Portable");
+    EXPECT_EQ(catalog.change_revision(), 1U);
+    EXPECT_EQ(repository.edits, 2U);
+}
+
+TEST(RepositoryTransaction, RejectsABackendThatDoesNotSupplyAnEdit)
+{
+    wiola::testing::ForwardingRepository repository;
+    repository.omit_edit = true;
+
+    EXPECT_THROW((wiola::library::RepositoryTransaction{repository,
+                     [](const auto&) { return true; }}),
+        std::logic_error);
+}

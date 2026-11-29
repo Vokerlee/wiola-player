@@ -19,6 +19,7 @@
  */
 
 #include <wiola/app/library/playlist_transfer.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <gtest/gtest.h>
 

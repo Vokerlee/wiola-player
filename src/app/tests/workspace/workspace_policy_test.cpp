@@ -20,6 +20,7 @@
 
 #include <wiola/app/library/local_identity.hpp>
 #include <wiola/app/workspace/workspace_reconciliation.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <gtest/gtest.h>
 

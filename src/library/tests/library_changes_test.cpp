@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/repository_transaction.hpp>
 
 #include <gtest/gtest.h>

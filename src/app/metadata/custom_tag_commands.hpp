@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <functional>
 
@@ -48,7 +48,7 @@ class CustomTagCommands final {
 public:
     using Persist = library::RepositoryTransaction::Persist;
 
-    CustomTagCommands(library::InMemoryRepository& repository, Persist persist);
+    CustomTagCommands(library::TransactionalRepository& repository, Persist persist);
 
     [[nodiscard]] CustomTagResult add(const library::MediaId& media, std::string key,
         std::string value);
@@ -60,7 +60,7 @@ private:
     [[nodiscard]] CustomTagResult commit(library::RepositoryTransaction& transaction,
         const library::TagId& tag);
 
-    library::InMemoryRepository& repository_;
+    library::TransactionalRepository& repository_;
     Persist persist_;
 };
 
