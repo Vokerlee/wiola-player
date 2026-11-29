@@ -20,12 +20,15 @@
 
 #include "standard_metadata_editor.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
+
 #include <QFormLayout>
 #include <QVBoxLayout>
 
 #include <algorithm>
 #include <charconv>
 #include <type_traits>
+#include <utility>
 
 namespace wiola::gui {
 
@@ -58,12 +61,11 @@ bool valid_number(const QString& text)
     return text.isEmpty() || number(text).has_value();
 }
 
-QLineEdit* field(QWidget* parent, const char* name, const QString& placeholder)
+QLineEdit* field(QWidget* parent, const char* name, const char* source)
 {
     QLineEdit* input = new QLineEdit{parent};
     input->setObjectName(name);
-    input->setAccessibleName(placeholder);
-    input->setPlaceholderText(placeholder);
+    Text::bind(*input, &QWidget::setAccessibleName, [source] { return Text::tr(source); });
     // A UTF-16 input capacity is only an upper bound; catalog admission checks encoded bytes.
     input->setMaxLength(static_cast<int>(library::max_metadata_text_bytes));
 
@@ -80,56 +82,64 @@ StandardMetadataEditor::StandardMetadataEditor(QWidget* parent)
     status_ = new QLabel{this};
     status_->setObjectName("standardMetadataStatus");
     status_->setWordWrap(true);
-    status_->setAccessibleName("Metadata edit status");
+    Text::bind(*status_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Metadata edit status"); });
 
-    title_ = field(this, "standardTitle", "Title");
-    artist_ = field(this, "standardArtist", "Artist");
-    album_ = field(this, "standardAlbum", "Album");
-    genre_ = field(this, "standardGenre", "Genre");
-    year_ = field(this, "standardYear", "Year");
-    comment_ = field(this, "standardComment", "Comment");
-    composer_ = field(this, "standardComposer", "Composer");
-    track_number_ = field(this, "standardTrackNumber", "Track number");
-    disc_number_ = field(this, "standardDiscNumber", "Disc number");
+    title_ = field(this, "standardTitle", QT_TRANSLATE_NOOP("wiola::gui::Text", "Title"));
+    artist_ = field(this, "standardArtist", QT_TRANSLATE_NOOP("wiola::gui::Text", "Artist"));
+    album_ = field(this, "standardAlbum", QT_TRANSLATE_NOOP("wiola::gui::Text", "Album"));
+    genre_ = field(this, "standardGenre", QT_TRANSLATE_NOOP("wiola::gui::Text", "Genre"));
+    year_ = field(this, "standardYear", QT_TRANSLATE_NOOP("wiola::gui::Text", "Year"));
+    comment_ = field(this, "standardComment", QT_TRANSLATE_NOOP("wiola::gui::Text", "Comment"));
+    composer_ = field(this, "standardComposer", QT_TRANSLATE_NOOP("wiola::gui::Text", "Composer"));
+    track_number_ =
+        field(this, "standardTrackNumber", QT_TRANSLATE_NOOP("wiola::gui::Text", "Track number"));
+    disc_number_ =
+        field(this, "standardDiscNumber", QT_TRANSLATE_NOOP("wiola::gui::Text", "Disc number"));
 
-    apply_ = new QPushButton{"Apply", this};
+    apply_ = Text::make<QPushButton>(this, [] { return Text::tr("Apply"); });
     apply_->setObjectName("applyStandardMetadata");
-    apply_->setAccessibleName("Apply standard metadata changes");
+    Text::bind(*apply_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Apply standard metadata changes"); });
 
-    cancel_ = new QPushButton{"Cancel", this};
+    cancel_ = Text::make<QPushButton>(this, [] { return Text::tr("Cancel"); });
     cancel_->setObjectName("cancelStandardMetadata");
-    cancel_->setAccessibleName("Cancel standard metadata changes");
+    Text::bind(*cancel_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Cancel standard metadata changes"); });
 
     QFormLayout* fields = new QFormLayout;
     fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
     fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    fields->addRow("Title", title_);
-    fields->addRow("Artist", artist_);
-    fields->addRow("Album", album_);
-    fields->addRow("Genre", genre_);
-    fields->addRow("Year", year_);
-    fields->addRow("Comment", comment_);
-    fields->addRow("Composer", composer_);
-    fields->addRow("Track", track_number_);
-    fields->addRow("Disc", disc_number_);
+    add_translated_row(*fields, *title_, [] { return Text::tr("Title"); });
+    add_translated_row(*fields, *artist_, [] { return Text::tr("Artist"); });
+    add_translated_row(*fields, *album_, [] { return Text::tr("Album"); });
+    add_translated_row(*fields, *genre_, [] { return Text::tr("Genre"); });
+    add_translated_row(*fields, *year_, [] { return Text::tr("Year"); });
+    add_translated_row(*fields, *comment_, [] { return Text::tr("Comment"); });
+    add_translated_row(*fields, *composer_, [] { return Text::tr("Composer"); });
+    add_translated_row(*fields, *track_number_, [] { return Text::tr("Track"); });
+    add_translated_row(*fields, *disc_number_, [] { return Text::tr("Disc"); });
 
     auto* commands = new QFormLayout;
     commands->setRowWrapPolicy(QFormLayout::WrapLongRows);
     commands->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     commands->addRow(apply_, cancel_);
 
-    save_file_ = new QPushButton{"Apply and save to file", this};
+    save_file_ = Text::make<QPushButton>(this, [] { return Text::tr("Apply and save to file"); });
     save_file_->setObjectName("saveMetadataToFile");
-    save_file_->setAccessibleName("Apply changes and save embedded metadata to file");
-    save_file_->setToolTip("Writes changed fields when the format supports them. Application "
-                           "overrides remain if file writing fails.");
+    Text::bind(*save_file_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Apply changes and save embedded metadata to file"); });
+    Text::bind(*save_file_, &QWidget::setToolTip, [] {
+        return Text::tr("Writes changed fields when the format supports them. Application "
+                        "overrides remain if file writing fails.");
+    });
     commands->addRow(save_file_);
 
     file_status_ = new QLabel{this};
     file_status_->setObjectName("metadataFileStatus");
     file_status_->setWordWrap(true);
-    file_status_->setAccessibleName("Embedded file write status");
-    file_status_->setText("File writing is explicit. Format support is checked before writing.");
+    Text::bind(*file_status_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Embedded file write status"); });
     connect(save_file_, &QPushButton::clicked, this, [this] {
         if (file_observer_ && dirty() && valid_numbers()) {
             session_.set_draft(patch());
@@ -151,7 +161,7 @@ StandardMetadataEditor::StandardMetadataEditor(QWidget* parent)
                 return;
 
             touched_.insert(input);
-            feedback_.clear();
+            feedback_ = {};
 
             if (valid_numbers())
                 session_.set_draft(patch());
@@ -170,6 +180,15 @@ StandardMetadataEditor::StandardMetadataEditor(QWidget* parent)
     connect(cancel_, &QPushButton::clicked, this, [this] { discard(); });
 
     show_track(nullptr);
+    Text::on_change(*this, [this] {
+        for (auto* field : mixed_)
+            field->setPlaceholderText(Text::tr("Mixed values"));
+
+        update_actions();
+        file_status_->setText(file_feedback_
+                ? file_feedback_()
+                : Text::tr("File writing is explicit. Format support is checked before writing."));
+    });
 }
 
 void StandardMetadataEditor::show_track(const library::TrackRecord* track)
@@ -189,10 +208,10 @@ void StandardMetadataEditor::show_session(app::MetadataEditSession next)
 
     if (retains_draft()) {
         if (!session_.same_targets(offered_))
-            show_status(
+            show_status(Text::tr(
                 "Draft retained for the original selection. Apply to that selection, or Cancel to "
                 "inspect the current selection. External changes are checked on Apply."
-            );
+            ));
         return;
     }
 
@@ -221,7 +240,7 @@ void StandardMetadataEditor::discard()
     mix(composer_, app::StandardMetadataField::composer);
     mix(track_number_, app::StandardMetadataField::track_number);
     mix(disc_number_, app::StandardMetadataField::disc_number);
-    feedback_.clear();
+    feedback_ = {};
     populate();
 }
 
@@ -290,7 +309,7 @@ void StandardMetadataEditor::populate()
 
     for (QLineEdit* input :
         {title_, artist_, album_, genre_, year_, comment_, composer_, track_number_, disc_number_})
-        input->setPlaceholderText(mixed_.contains(input) ? "Mixed values" : QString{});
+        input->setPlaceholderText(mixed_.contains(input) ? Text::tr("Mixed values") : QString{});
 
     title_->setText(qt(session_.common().title));
     artist_->setText(qt(session_.common().artist));
@@ -317,17 +336,19 @@ void StandardMetadataEditor::update_actions()
     cancel_->setEnabled(!touched_.empty());
 
     if (!session_.valid())
-        status_->setText("Select a track to edit standard metadata.");
-    else if (!feedback_.isEmpty())
-        status_->setText(feedback_);
+        status_->setText(Text::tr("Select a track to edit standard metadata."));
+    else if (feedback_)
+        status_->setText(feedback_());
     else if (!valid_numbers())
-        status_->setText("Year and track/disc numbers must be non-negative integers.");
+        status_->setText(Text::tr("Year and track/disc numbers must be non-negative integers."));
     else if (changed)
-        status_->setText("Unsaved application changes. Embedded file data is unchanged.");
+        status_->setText(Text::tr("Unsaved application changes. Embedded file data is unchanged."));
     else if (session_.overrides_present())
-        status_->setText("Application overrides are active. Embedded file data is unchanged.");
+        status_->setText(
+            Text::tr("Application overrides are active. Embedded file data is unchanged.")
+        );
     else
-        status_->setText("Embedded values. Edits are stored in the application.");
+        status_->setText(Text::tr("Embedded values. Edits are stored in the application."));
 
     status_->setAccessibleDescription(status_->text());
 
@@ -337,8 +358,24 @@ void StandardMetadataEditor::update_actions()
 
 void StandardMetadataEditor::show_status(const QString& status)
 {
-    feedback_ = status;
+    show_status(status.isEmpty() ? StatusRenderer{} : StatusRenderer{[status] { return status; }});
+}
+
+void StandardMetadataEditor::show_status(StatusRenderer status)
+{
+    feedback_ = std::move(status);
     update_actions();
+}
+
+void StandardMetadataEditor::show_file_status(const QString& status)
+{
+    show_file_status([status] { return status; });
+}
+
+void StandardMetadataEditor::show_file_status(StatusRenderer status)
+{
+    file_feedback_ = std::move(status);
+    file_status_->setText(file_feedback_ ? file_feedback_() : QString{});
 }
 
 void StandardMetadataEditor::on_apply(Observer observer)

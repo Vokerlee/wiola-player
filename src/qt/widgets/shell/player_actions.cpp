@@ -21,6 +21,7 @@
 #include "player_actions.hpp"
 #include "player_shortcuts.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 
 #include <QKeySequence>
@@ -36,9 +37,11 @@ PlayerActions::PlayerActions(QWidget& styled)
     : QObject{}
 {
     for (const ActionDescriptor& description : action_descriptors()) {
-        auto* command = new QAction{description.label, this};
-
-        command->setToolTip(description.label);
+        auto* command =
+            Text::make<QAction>(this, [source = description.label] { return Text::tr(source); });
+        Text::bind(*command, &QAction::setToolTip,
+            [source = description.label] { return Text::tr(source); });
+        command->setObjectName(QString::fromLatin1(description.key));
         command->setShortcut(QKeySequence{QString::fromLatin1(description.shortcut)});
         command->setCheckable(description.checkable);
 
@@ -48,7 +51,11 @@ PlayerActions::PlayerActions(QWidget& styled)
     action(PlayerAction::play)->setProperty("appearanceRole", "primary");
     new PlayerShortcuts{styled, this};
     reload_icons(styled);
-    set_shuffled(false);
+    Text::on_change(*this, [this] {
+        set_playing(playing_);
+        set_repeat(repeat_);
+        set_shuffled(shuffled_);
+    });
 }
 
 void PlayerActions::reload_icons(const QWidget& styled)
@@ -59,7 +66,7 @@ void PlayerActions::reload_icons(const QWidget& styled)
 
     play_icon_ = action(PlayerAction::play)->icon();
     pause_icon_ = themed_standard_icon(styled, QStyle::SP_MediaPause);
-    set_playing(action(PlayerAction::play)->text() == "Pause");
+    set_playing(playing_);
 }
 
 QAction* PlayerActions::action(PlayerAction id) const noexcept
@@ -74,8 +81,9 @@ void PlayerActions::set_available(PlayerAction id, bool available)
 
 void PlayerActions::set_playing(bool playing)
 {
+    playing_ = playing;
     QAction* play = action(PlayerAction::play);
-    const QString says{playing ? "Pause" : "Play"};
+    const QString says{playing ? Text::tr("Pause") : Text::tr("Play")};
 
     play->setText(says);
     play->setToolTip(says);
@@ -84,21 +92,22 @@ void PlayerActions::set_playing(bool playing)
 
 void PlayerActions::set_repeat(engine::RepeatMode repeat)
 {
+    repeat_ = repeat;
     using Repeat = engine::RepeatMode;
 
     QString text;
 
     switch (repeat) {
     case Repeat::none:
-        text = "Repeat: off";
+        text = Text::tr("Repeat: off");
         break;
 
     case Repeat::all:
-        text = "Repeat: all";
+        text = Text::tr("Repeat: all");
         break;
 
     case Repeat::track:
-        text = "Repeat: one";
+        text = Text::tr("Repeat: one");
         break;
     }
 
@@ -109,9 +118,10 @@ void PlayerActions::set_repeat(engine::RepeatMode repeat)
 
 void PlayerActions::set_shuffled(bool shuffled)
 {
+    shuffled_ = shuffled;
     QAction* command = action(PlayerAction::shuffle);
-    const QString tip =
-        shuffled ? "Shuffle on — random playback order" : "Shuffle off — playlist order";
+    const QString tip = shuffled ? Text::tr("Shuffle on — random playback order")
+                                 : Text::tr("Shuffle off — playlist order");
 
     if (command->isChecked() == shuffled && command->toolTip() == tip)
         return;

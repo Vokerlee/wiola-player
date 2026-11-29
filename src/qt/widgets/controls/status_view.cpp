@@ -20,6 +20,7 @@
 
 #include "status_view.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/layout/view_registry.hpp>
 
 #include <QLabel>
@@ -49,9 +50,11 @@ StatusView::StatusView(QWidget* parent)
 
     body->addWidget(message_);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
-    message_->setAccessibleName("Player status");
-    document_->setAccessibleName("Visible document");
-    destination_->setAccessibleName("Transfer destination");
+    Text::bind(*message_, &QWidget::setAccessibleName, [] { return Text::tr("Player status"); });
+    Text::bind(*document_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Visible document"); });
+    Text::bind(*destination_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Transfer destination"); });
 }
 
 void StatusView::show_message(const QString& text)
@@ -63,8 +66,8 @@ void StatusView::show_message(const QString& text)
 
 void StatusView::show_context(const QString& document, const QString& destination)
 {
-    document_->setText("Viewing: " + document);
-    destination_->setText("Transfer destination: " + destination);
+    document_->setText(Text::tr("Viewing: %1").arg(document));
+    destination_->setText(Text::tr("Transfer destination: %1").arg(destination));
 }
 
 void StatusView::register_views(ViewRegistry& registry)

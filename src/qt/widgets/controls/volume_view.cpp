@@ -20,6 +20,7 @@
 
 #include "volume_view.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <qt/widgets/layout/view_registry.hpp>
 
@@ -41,8 +42,8 @@ VolumeView::VolumeView(QWidget* parent)
     body->setContentsMargins(0, 0, 0, 0);
 
     slider_ = new QSlider{Qt::Horizontal, this};
-    slider_->setToolTip("Volume");
-    slider_->setAccessibleName("Volume");
+    Text::bind(*slider_, &QWidget::setToolTip, [] { return Text::tr("Volume"); });
+    Text::bind(*slider_, &QWidget::setAccessibleName, [] { return Text::tr("Volume"); });
     slider_->setFixedWidth(tokens.volume_slider_width);
     slider_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
@@ -53,8 +54,9 @@ VolumeView::VolumeView(QWidget* parent)
     boost_->setCheckable(true);
     boost_->setFixedWidth(tokens.boost_button_width);
     boost_->setFocusPolicy(Qt::StrongFocus);
-    boost_->setAccessibleName("Boost volume above 100%");
-    boost_->setToolTip("Allow volume above 100%");
+    Text::bind(*boost_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Boost volume above 100%"); });
+    Text::bind(*boost_, &QWidget::setToolTip, [] { return Text::tr("Allow volume above 100%"); });
     body->addWidget(slider_);
     body->addWidget(value_);
     body->addWidget(boost_);

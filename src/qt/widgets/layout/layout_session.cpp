@@ -20,12 +20,26 @@
 
 #include "layout_session.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <QJsonDocument>
 #include <QJsonObject>
 
 #include <stdexcept>
 
 namespace wiola::gui {
+
+QString layout_session_error_message(LayoutSessionError error)
+{
+    if (error == LayoutSessionError::unsupported_version)
+        return Text::tr("Saved layout uses a newer version");
+
+    if (error == LayoutSessionError::rollback_failed)
+        return Text::tr("Could not restore the previous saved layout; the current view "
+                        "layout was retained");
+
+    return Text::tr("Could not save or attach this layout");
+}
 
 QString layout_choice_name(LayoutChoice choice)
 {

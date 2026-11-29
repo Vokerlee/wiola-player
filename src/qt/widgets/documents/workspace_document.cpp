@@ -20,6 +20,7 @@
 
 #include "workspace_document.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <wiola/library/records.hpp>
 #include <wiola/qt/paths.hpp>
@@ -49,27 +50,28 @@ WorkspaceDocument::WorkspaceDocument(QWidget* parent)
     status_ = new QLabel{this};
     status_->setObjectName("workspaceStatus");
 
-    recursive_ = new QCheckBox{"Include subfolders", this};
+    recursive_ = Text::make<QCheckBox>(this, [] { return Text::tr("Include subfolders"); });
     recursive_->setObjectName("workspaceRecursive");
 
-    rescan_ = new QPushButton{"Rescan", this};
+    rescan_ = Text::make<QPushButton>(this, [] { return Text::tr("Rescan"); });
     rescan_->setObjectName("rescanWorkspace");
 
-    cancel_ = new QPushButton{"Cancel", this};
+    cancel_ = Text::make<QPushButton>(this, [] { return Text::tr("Cancel"); });
     cancel_->setObjectName("cancelWorkspaceScan");
 
     progress_ = new QProgressBar{this};
     progress_->setObjectName("workspaceProgress");
     progress_->setTextVisible(false);
 
-    play_ = new QPushButton{"Play selection", this};
+    play_ = Text::make<QPushButton>(this, [] { return Text::tr("Play selection"); });
     play_->setObjectName("playWorkspaceSelection");
 
-    append_ = new QPushButton{"Add to play queue", this};
+    append_ = Text::make<QPushButton>(this, [] { return Text::tr("Add to play queue"); });
     append_->setObjectName("appendWorkspaceSelection");
 
     browser_ = new TrackBrowser{TrackCapabilities::workspace(), this};
-    browser_->table().setAccessibleName("Workspace tracks");
+    Text::bind(browser_->table(), &QWidget::setAccessibleName,
+        [] { return Text::tr("Workspace tracks"); });
 
     QHBoxLayout* controls = new QHBoxLayout;
     controls->addWidget(recursive_);
@@ -136,6 +138,7 @@ WorkspaceDocument::WorkspaceDocument(QWidget* parent)
     });
 
     set_busy(false);
+    Text::on_change(*this, [this] { render_status(); });
 }
 
 void WorkspaceDocument::begin(const library::WorkspaceRecord& workspace, std::uint64_t generation)
@@ -147,7 +150,10 @@ void WorkspaceDocument::begin(const library::WorkspaceRecord& workspace, std::ui
     workspace_id_ = workspace.id;
     heading_->setText(platform::qt::QtPathAdapter::to_qt(workspace.root));
     recursive_->setChecked(workspace.recursive);
-    status_->setText("Scanning...");
+    scan_status_ = app::WorkspaceScanStatus::running;
+    waiting_for_batch_ = true;
+    scan_error_ = {};
+    render_status();
     browser_->table().defer_browser_restore();
     show_projection();
     set_busy(true);
@@ -164,44 +170,56 @@ bool WorkspaceDocument::show_batch(const app::WorkspaceScanBatch& batch,
     if (batch.status == app::WorkspaceScanStatus::complete)
         browser_->table().finish_browser_restore();
 
-    status_->setText(QString{"%1 tracks"}.arg(source_.size()));
-    set_busy(batch.status == app::WorkspaceScanStatus::running);
+    waiting_for_batch_ = false;
+    scan_status_ = batch.status;
+    scan_error_ = batch.error;
+    set_busy(scan_status_ == app::WorkspaceScanStatus::running);
+    render_status();
 
-    if (batch.status == app::WorkspaceScanStatus::failed) {
+    return true;
+}
+
+void WorkspaceDocument::render_status()
+{
+    status_->setText(waiting_for_batch_
+            ? Text::tr("Scanning...")
+            : Text::tr("%n tracks", nullptr, static_cast<int>(source_.size())));
+
+    if (scan_status_ == app::WorkspaceScanStatus::failed) {
         QString reason;
 
-        switch (batch.error) {
+        switch (scan_error_) {
         case app::WorkspaceScanError::limit_exceeded:
-            reason = "Scan limit reached; narrow the folder or use a non-recursive scan";
+            reason = Text::tr("Scan limit reached; narrow the folder or use a non-recursive scan");
             break;
         case app::WorkspaceScanError::permission_denied:
-            reason = "Folder access denied; useful rows were retained";
+            reason = Text::tr("Folder access denied; useful rows were retained");
             break;
         case app::WorkspaceScanError::unsupported_formats:
-            reason = "No supported audio formats are configured; useful rows were retained";
+            reason =
+                Text::tr("No supported audio formats are configured; useful rows were retained");
             break;
         case app::WorkspaceScanError::rejected:
-            reason = "Scan queue is full; try again after another scan finishes";
+            reason = Text::tr("Scan queue is full; try again after another scan finishes");
             break;
         case app::WorkspaceScanError::unreadable_root:
-            reason = "Folder is unavailable";
+            reason = Text::tr("Folder is unavailable");
             break;
         default:
-            reason = "Scan failed; useful rows were retained";
+            reason = Text::tr("Scan failed; useful rows were retained");
             break;
         }
 
         status_->setText(status_->text() + " — " + reason);
         status_->setProperty("status", "error");
-    } else if (batch.status == app::WorkspaceScanStatus::cancelled) {
-        status_->setText(status_->text() + " — cancelled");
+    } else if (scan_status_ == app::WorkspaceScanStatus::cancelled) {
+        status_->setText(Text::tr("%n tracks — cancelled", nullptr,
+            static_cast<int>(source_.size())));
         status_->setProperty("status", "ready");
     }
 
     status_->style()->unpolish(status_);
     status_->style()->polish(status_);
-
-    return true;
 }
 
 bool WorkspaceDocument::show_media_revision(const library::LibraryRepository& repository,
@@ -235,7 +253,9 @@ void WorkspaceDocument::show_cancelled()
     projection_timer_.stop();
     show_projection();
     source_.cancel();
-    status_->setText(QString{"%1 tracks — cancelled"}.arg(source_.size()));
+    waiting_for_batch_ = false;
+    scan_status_ = app::WorkspaceScanStatus::cancelled;
+    render_status();
     set_busy(false);
 }
 

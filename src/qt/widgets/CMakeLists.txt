@@ -81,6 +81,7 @@ target_link_libraries(
     wiola_qt_widgets
     PUBLIC
         Qt6::Widgets
+        wiola_localization_widgets
         wiola_app
         wiola::library
         wiola_library_session

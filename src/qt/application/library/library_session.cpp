@@ -22,6 +22,7 @@
 #include "library_session.hpp"
 
 #include <app/library/local_identity.hpp>
+#include <qt/localization/text.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/records.hpp>
 #include <wiola/media/local/fingerprint.hpp>
@@ -33,6 +34,8 @@
 #include <algorithm>
 
 namespace wiola::app {
+
+using gui::Text;
 
 std::filesystem::path default_library_file()
 {
@@ -77,21 +80,21 @@ LibrarySession::LibrarySession(std::filesystem::path file,
     restore_result_ = persistence::qt::restore_repository(store_, repository_);
 
     if (!restore_result_.succeeded())
-        restore_error_ = "Could not restore the saved library";
+        restore_error_ = Text::tr("Could not restore the saved library");
 
     persistence_worker_ = std::make_unique<LibraryPersistence>(snapshot_writer_,
         library_persistence_delivery(persistence_delivery_), library::snapshot_of(repository_),
         [this](std::uint64_t revision, auto result) {
             if (!result.succeeded() && persistence_worker_->durable_revision() < revision) {
                 save_failed_ = true;
-                emit status_changed(
+                emit status_changed(Text::tr(
                     "Library changes remain in memory; saving failed. Use Retry saving library."
-                );
+                ));
             } else if (save_failed_ &&
                 persistence_worker_->durable_revision() >=
                     persistence_worker_->pending_revision()) {
                 save_failed_ = false;
-                emit status_changed("Pending library changes saved");
+                emit status_changed(Text::tr("Pending library changes saved"));
             }
             emit library_save_finished(revision, result.succeeded());
         });
@@ -122,9 +125,9 @@ LibrarySession::LibrarySession(std::filesystem::path file,
     watcher_.on_status([this](WorkspaceWatchCoverage coverage) {
         if (coverage.partial && !coverage.awaiting_discovery)
             emit status_changed(coverage.root_missing
-                    ? "Folder unavailable; waiting for it to reappear"
-                    : "Automatic folder refresh has partial coverage. Use Rescan to refresh "
-                      "manually.");
+                    ? Text::tr("Folder unavailable; waiting for it to reappear")
+                    : Text::tr("Automatic folder refresh has partial coverage. Use Rescan to "
+                               "refresh manually."));
     });
     watcher_.on_changed([this](library::WorkspaceId id) {
         if (accepting_ && repository_.workspace(id))
@@ -309,7 +312,7 @@ void LibrarySession::publish_scan(WorkspaceScanBatch batch)
         const auto result = reconciliation_.reconcile(repository_, batch.workspace, entries);
 
         if (!result.succeeded) {
-            emit status_changed("Could not save the workspace scan");
+            emit status_changed(Text::tr("Could not save the workspace scan"));
             batch.status = WorkspaceScanStatus::failed;
         }
     }
@@ -399,15 +402,9 @@ void LibrarySession::publish_metadata(BackgroundMetadataResult result)
         library::TrackRecord record;
         record.id = result.media;
         record.locations = {result.location};
+        // Requests have a validated identity; a fresh record has no tags to reject.
         created = repository_.put_track(std::move(record));
-
-        if (!created) {
-            metadata_pending_.erase(result.media);
-
-            emit status_changed("Could not add the discovered track to the library");
-
-            return;
-        }
+        Q_ASSERT(created);
     }
 
     if (const auto* current = repository_.track(result.media); current &&
@@ -425,7 +422,7 @@ void LibrarySession::publish_metadata(BackgroundMetadataResult result)
     const bool merged = merge_.merge(repository_, result.media, *result.metadata);
 
     if ((created || merged) && !transaction.commit())
-        emit status_changed("Could not save the learned metadata");
+        emit status_changed(Text::tr("Could not save the learned metadata"));
 
     auto image = std::make_shared<const media::Artwork>(std::move(result.metadata->artwork));
     const bool changed = artwork_.put(result.media, std::move(image));

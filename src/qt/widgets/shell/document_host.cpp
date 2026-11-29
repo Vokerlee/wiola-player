@@ -20,6 +20,7 @@
 
 #include "document_host.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
@@ -50,6 +51,15 @@ DocumentHost::DocumentHost(app::LibrarySession& library, app::PlaybackService& p
     , preferences_{preferences}
     , queue_{new NowPlayingDocument{this}}
 {
+    Text::on_change(*this, [this] {
+        const int queue_index = indexOf(queue_);
+
+        if (queue_index >= 0)
+            setTabText(queue_index, Text::tr("Play queue"));
+
+        refresh_playback();
+    });
+
     configure_browser(queue_->browser());
     queue_->set_media_resolver([this](const std::filesystem::path& path) {
         return library_.media_at(path);
@@ -383,7 +393,8 @@ bool DocumentHost::open_workspace(const library::WorkspaceId& id)
     });
 
     const auto name = workspace->root.filename();
-    addTab(document, name.empty() ? "Workspace" : platform::qt::QtPathAdapter::to_qt(name));
+    addTab(document,
+        name.empty() ? Text::tr("Workspace") : platform::qt::QtPathAdapter::to_qt(name));
     begin_scan(id);
     restore_browser(DocumentId::workspace(id), document->browser(), false);
 
@@ -510,12 +521,12 @@ void DocumentHost::refresh_playback()
         if (tabIcon(index).cacheKey() != icon.cacheKey())
             setTabIcon(index, icon);
 
-        const QString tip = playing ? "Active playlist" : "";
+        const QString tip = playing ? Text::tr("Active playlist") : "";
 
         if (tabToolTip(index) != tip)
             setTabToolTip(index, tip);
 
-        const QString accessible = playing ? label + ", active playlist" : label;
+        const QString accessible = playing ? label + Text::tr(", active playlist") : label;
 
         if (tabBar()->accessibleTabName(index) != accessible)
             tabBar()->setAccessibleTabName(index, accessible);

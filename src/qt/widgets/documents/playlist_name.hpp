@@ -20,16 +20,25 @@
 
 #pragma once
 
+#include <qt/localization/text.hpp>
 #include <wiola/library/records.hpp>
 
 #include <QString>
 
 namespace wiola::gui {
 
+[[nodiscard]] inline const char* playlist_name_source(const library::PlaylistRecord& playlist)
+{
+    return playlist.id.value == "playlist-migrated-queue" && playlist.name == "Migrated queue"
+        ? QT_TRANSLATE_NOOP("wiola::gui::Text", "My playlist")
+        : nullptr;
+}
+
 [[nodiscard]] inline QString playlist_name(const library::PlaylistRecord& playlist)
 {
-    if (playlist.id.value == "playlist-migrated-queue" && playlist.name == "Migrated queue")
-        return "My playlist";
+    if (const auto* source = playlist_name_source(playlist))
+        return Text::tr(source);
+
     return QString::fromStdString(playlist.name);
 }
 

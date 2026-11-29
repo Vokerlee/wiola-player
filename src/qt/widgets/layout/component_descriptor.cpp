@@ -20,6 +20,8 @@
 
 #include "component_descriptor.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <array>
 
 namespace wiola::gui {
@@ -29,22 +31,37 @@ std::span<const ComponentDescriptor> component_descriptors()
     using enum LayoutComponentKind;
 
     static constexpr std::array descriptors{
-        ComponentDescriptor{row,           "row",           "Horizontal row",    true,  3 | 64    },
-        ComponentDescriptor{column,        "column",        "Vertical column",   true,  3         },
-        ComponentDescriptor{stack,         "stack",         "Stacked pages",     true,  3         },
-        ComponentDescriptor{splitter,      "splitter",      "Resizable panes",   true,  3 | 8 | 16},
-        ComponentDescriptor{grid,          "grid",          "Grid",              true,  3 | 32    },
-        ComponentDescriptor{tabs,          "tabs",          "Tabs",              true,  3         },
-        ComponentDescriptor{group,         "group",         "Labeled group",     true,  3         },
-        ComponentDescriptor{button,        "button",        "Button",            false, 3 | 4     },
-        ComponentDescriptor{track_table,   "track_table",   "Track list",        false, 3         },
-        ComponentDescriptor{inspector,     "inspector",     "Track details",     false, 3         },
-        ComponentDescriptor{search,        "search",        "Search",            false, 3         },
-        ComponentDescriptor{tags,          "tags",          "Tag filters",       false, 3         },
-        ComponentDescriptor{transport,     "transport",     "Playback timeline", false, 3         },
-        ComponentDescriptor{volume,        "volume",        "Volume",            false, 3         },
-        ComponentDescriptor{status,        "status",        "Text",              false, 3         },
-        ComponentDescriptor{document_host, "document_host", "Playlist tabs",     false, 3         }
+        ComponentDescriptor{row,           "row",           QT_TRANSLATE_NOOP("wiola::gui::Text", "Horizontal row"),
+                            true,                                                                                              3 | 64    },
+        ComponentDescriptor{column,        "column",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Vertical column"),   true,  3         },
+        ComponentDescriptor{stack,         "stack",         QT_TRANSLATE_NOOP("wiola::gui::Text", "Stacked pages"),
+                            true,                                                                                              3         },
+        ComponentDescriptor{splitter,      "splitter",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Resizable panes"),   true,  3 | 8 | 16},
+        ComponentDescriptor{grid,          "grid",          QT_TRANSLATE_NOOP("wiola::gui::Text", "Grid"),              true,
+                            3 | 32                                                                                                       },
+        ComponentDescriptor{tabs,          "tabs",          QT_TRANSLATE_NOOP("wiola::gui::Text", "Tabs"),              true,  3         },
+        ComponentDescriptor{group,         "group",         QT_TRANSLATE_NOOP("wiola::gui::Text", "Labeled group"),
+                            true,                                                                                              3         },
+        ComponentDescriptor{button,        "button",        QT_TRANSLATE_NOOP("wiola::gui::Text", "Button"),
+                            false,                                                                                             3 | 4     },
+        ComponentDescriptor{track_table,   "track_table",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Track list"),        false, 3         },
+        ComponentDescriptor{inspector,     "inspector",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Track details"),     false, 3         },
+        ComponentDescriptor{search,        "search",        QT_TRANSLATE_NOOP("wiola::gui::Text", "Search"),
+                            false,                                                                                             3         },
+        ComponentDescriptor{tags,          "tags",          QT_TRANSLATE_NOOP("wiola::gui::Text", "Tag filters"),
+                            false,                                                                                             3         },
+        ComponentDescriptor{transport,     "transport",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Playback timeline"), false, 3         },
+        ComponentDescriptor{volume,        "volume",        QT_TRANSLATE_NOOP("wiola::gui::Text", "Volume"),
+                            false,                                                                                             3         },
+        ComponentDescriptor{status,        "status",        QT_TRANSLATE_NOOP("wiola::gui::Text", "Text"),              false,
+                            3                                                                                                            },
+        ComponentDescriptor{document_host, "document_host",
+                            QT_TRANSLATE_NOOP("wiola::gui::Text",                                 "Playlist tabs"),     false, 3         }
     };
     return descriptors;
 }

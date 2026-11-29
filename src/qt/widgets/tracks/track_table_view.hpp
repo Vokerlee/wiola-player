@@ -128,6 +128,8 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
+    void refresh_command_text();
+
     void apply_pending_restore();
     void apply_projection(const std::function<void()>& apply);
     void remember_columns();
@@ -143,6 +145,9 @@ private:
     bool projecting_{false};
     bool finish_restore_requested_{};
     TrackCapabilities capabilities_{TrackCapabilities::all()};
+    const char* remove_source_{QT_TRANSLATE_NOOP("wiola::gui::Text", "Remove selected tracks")};
+    const char* tooltip_source_{
+        QT_TRANSLATE_NOOP("wiola::gui::Text", "Double-click a track or press Enter to play it")};
     std::map<TrackCommand, QAction*> command_actions_;
     std::map<TrackColumnId, QAction*> column_actions_;
     TrackTableModel model_;

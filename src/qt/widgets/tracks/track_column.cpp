@@ -20,6 +20,7 @@
 
 #include "track_column.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <wiola/library/tags.hpp>
 
@@ -31,13 +32,15 @@ const std::array<TrackColumnDescriptor, num_columns>& standard_track_columns()
     static const std::array<TrackColumnDescriptor, num_columns> columns{
         {{cover, "", t.playlist.artwork.cover_size + t.playlist.row_padding, QHeaderView::Fixed, {},
              Qt::DecorationRole},
-         {title, "Title", 200, QHeaderView::Stretch,
+         {title, QT_TRANSLATE_NOOP("wiola::gui::Text", "Title"), 200, QHeaderView::Stretch,
                 TrackSortKey{.field = TrackSortField::title}},
-         {artist, "Artist", t.playlist.artist_column_width, QHeaderView::Interactive,
+         {artist, QT_TRANSLATE_NOOP("wiola::gui::Text", "Artist"),
+                t.playlist.artist_column_width, QHeaderView::Interactive,
                 TrackSortKey{.field = TrackSortField::artist}},
-         {album, "Album", t.playlist.album_column_width, QHeaderView::Interactive,
-                TrackSortKey{.field = TrackSortField::album}},
-         {length, "Length", t.playlist.length_column_width, QHeaderView::Fixed,
+         {album, QT_TRANSLATE_NOOP("wiola::gui::Text", "Album"), t.playlist.album_column_width,
+                QHeaderView::Interactive, TrackSortKey{.field = TrackSortField::album}},
+         {length, QT_TRANSLATE_NOOP("wiola::gui::Text", "Length"),
+                t.playlist.length_column_width, QHeaderView::Fixed,
                 TrackSortKey{.field = TrackSortField::duration}}}
     };
 

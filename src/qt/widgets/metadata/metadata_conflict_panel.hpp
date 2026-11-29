@@ -43,10 +43,15 @@ public:
     explicit MetadataConflictPanel(QWidget* parent = nullptr);
 
     void show_conflict(const QString& description);
+    void show_conflict(std::function<QString()> description);
     void hide_conflict();
     void on_action(Observer observer);
 
 private:
+    void render_description();
+    std::function<QString()> description_renderer_;
+    bool reviewed_{};
+
     QLabel* description_{nullptr};
     QPushButton* reload_{nullptr};
     QPushButton* keep_{nullptr};

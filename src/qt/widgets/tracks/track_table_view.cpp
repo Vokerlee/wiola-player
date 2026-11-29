@@ -21,6 +21,7 @@
 #include "track_reordering.hpp"
 #include "track_table_view.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <wiola/library/tags.hpp>
 
@@ -89,9 +90,8 @@ TrackTableView::TrackTableView(QWidget* parent)
     setShowGrid(false);
     setWordWrap(false);
     setTextElideMode(Qt::ElideRight);
-    setToolTip("Double-click a track or press Enter to play it");
     setFocusPolicy(Qt::StrongFocus);
-    setAccessibleName("Track list");
+    Text::bind(*this, &QWidget::setAccessibleName, [] { return Text::tr("Track list"); });
 
     verticalHeader()->setVisible(false);
     verticalHeader()->setDefaultSectionSize(tokens.playlist.artwork.cover_size +
@@ -141,7 +141,7 @@ TrackTableView::TrackTableView(QWidget* parent)
 
     setContextMenuPolicy(Qt::ActionsContextMenu);
 
-    auto* edit = new QAction{"Edit track details…", this};
+    auto* edit = Text::make<QAction>(this, [] { return Text::tr("Edit track details…"); });
     edit->setObjectName("editTrackDetails");
     edit->setShortcut(QKeySequence{"Alt+Return"});
     edit->setShortcutContext(Qt::WidgetShortcut);
@@ -161,30 +161,33 @@ TrackTableView::TrackTableView(QWidget* parent)
     require_selection(edit);
     connect(edit, &QAction::triggered, this, &TrackTableView::edit_asked);
 
-    auto* append = new QAction{"Add to play queue", this};
+    auto* append = Text::make<QAction>(this, [] { return Text::tr("Add to play queue"); });
     append->setObjectName("appendToPlayQueue");
-    append->setToolTip(
-        "Append selected tracks without interrupting playback; repeat is turned off"
-    );
+    Text::bind(*append, &QAction::setToolTip, [] {
+        return Text::tr(
+            "Append selected tracks without interrupting playback; repeat is turned off"
+        );
+    });
     addAction(append);
     require_selection(append, TrackCommand::append);
     connect(append, &QAction::triggered, this, &TrackTableView::append_asked);
 
-    QAction* remove = new QAction{"Remove selected tracks", this};
+    QAction* remove = new QAction{this};
     remove->setObjectName("removeSelectedTracks");
     addAction(remove);
     require_selection(remove, TrackCommand::remove);
     connect(remove, &QAction::triggered, this, &TrackTableView::removal_asked);
 
-    QAction* add_active = new QAction{"Add to active playlist", this};
+    QAction* add_active =
+        Text::make<QAction>(this, [] { return Text::tr("Add to active playlist"); });
     addAction(add_active);
     connect(add_active, &QAction::triggered, this, &TrackTableView::transfer_active_asked);
 
-    QAction* add_to = new QAction{"Add to playlist", this};
+    QAction* add_to = Text::make<QAction>(this, [] { return Text::tr("Add to playlist"); });
     addAction(add_to);
     connect(add_to, &QAction::triggered, this, &TrackTableView::transfer_destination_asked);
 
-    QAction* move_to = new QAction{"Move to playlist", this};
+    QAction* move_to = Text::make<QAction>(this, [] { return Text::tr("Move to playlist"); });
     addAction(move_to);
     connect(move_to, &QAction::triggered, this, &TrackTableView::transfer_move_asked);
 
@@ -200,11 +203,14 @@ TrackTableView::TrackTableView(QWidget* parent)
             emit playlist_menu_requested(menu, command);
 
             if (menu->isEmpty())
-                menu->addAction("No playlists available")->setEnabled(false);
+                add_translated_action(*menu, [] {
+                    return Text::tr("No playlists available");
+                })->setEnabled(false);
         });
     }
 
-    QAction* apply_order = new QAction{"Apply displayed order to playback", this};
+    QAction* apply_order =
+        Text::make<QAction>(this, [] { return Text::tr("Apply displayed order to playback"); });
     addAction(apply_order);
     connect(apply_order, &QAction::triggered, this, &TrackTableView::order_application_asked);
 
@@ -235,6 +241,14 @@ TrackTableView::TrackTableView(QWidget* parent)
     connect(horizontalHeader(), &QHeaderView::sectionMoved, this, [this] {
         if (!projecting_)
             emit browser_preferences_changed();
+    });
+
+    Text::on_change(*this, [this] {
+        refresh_command_text();
+
+        for (int column = Column::title; column < Column::num_columns; ++column)
+            column_actions_.at(model_.column(column).id)
+                ->setText(model_.headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
     });
 }
 
@@ -364,14 +378,17 @@ void TrackTableView::set_capabilities(TrackCapabilities capabilities)
 {
     capabilities_ = capabilities;
     reordering_->set_available(capabilities.supports(TrackCommand::reorder));
-    setToolTip(capabilities.supports(TrackCommand::reorder)
-            ? "Double-click a track or press Enter to play. Drag tracks or use Alt+Up/Down to "
-              "arrange the playlist."
-            : "Double-click a track or press Enter to play it");
-    command_actions_.at(TrackCommand::remove)
-        ->setText(capabilities == TrackCapabilities::playlist() ? "Remove from this playlist"
-                : capabilities == TrackCapabilities::queue()    ? "Remove from play queue"
-                                                                : "Remove selected tracks");
+    tooltip_source_ = capabilities.supports(TrackCommand::reorder)
+        ? QT_TRANSLATE_NOOP("wiola::gui::Text",
+              "Double-click a track or press Enter to play. Drag tracks or use Alt+Up/Down to "
+              "arrange the playlist.")
+        : QT_TRANSLATE_NOOP("wiola::gui::Text", "Double-click a track or press Enter to play it");
+    remove_source_ = capabilities == TrackCapabilities::playlist()
+        ? QT_TRANSLATE_NOOP("wiola::gui::Text", "Remove from this playlist")
+        : capabilities == TrackCapabilities::queue()
+        ? QT_TRANSLATE_NOOP("wiola::gui::Text", "Remove from play queue")
+        : QT_TRANSLATE_NOOP("wiola::gui::Text", "Remove selected tracks");
+    refresh_command_text();
 
     for (const auto& [command, action] : command_actions_) {
         const bool available = capabilities_.supports(command);
@@ -380,6 +397,12 @@ void TrackTableView::set_capabilities(TrackCapabilities capabilities)
             ((command != TrackCommand::append && command != TrackCommand::remove) ||
                 !chosen_rows().empty()));
     }
+}
+
+void TrackTableView::refresh_command_text()
+{
+    setToolTip(Text::tr(tooltip_source_));
+    command_actions_.at(TrackCommand::remove)->setText(Text::tr(remove_source_));
 }
 
 void TrackTableView::show_rows(const std::vector<TrackRow>& tracks,
@@ -591,7 +614,8 @@ void TrackTableView::rebuild_tag_actions()
     tag_actions_.clear();
 
     for (const std::string& key : available_tags_) {
-        QAction* visible = new QAction{"Tag: " + QString::fromStdString(key), horizontalHeader()};
+        QAction* visible =
+            new QAction{Text::tr("Tag: %1").arg(QString::fromStdString(key)), horizontalHeader()};
         visible->setProperty("tagKey", QString::fromStdString(key));
         visible->setVisible(model_.custom_tags_visible());
         visible->setCheckable(true);

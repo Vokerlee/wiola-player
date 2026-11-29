@@ -20,6 +20,7 @@
 
 #include "track_inspector.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <qt/widgets/controls/clock.hpp>
 #include <wiola/library/records.hpp>
@@ -60,7 +61,7 @@ TrackInspector::TrackInspector(QWidget* parent)
     : QWidget{parent}
 {
     setObjectName("trackInspector");
-    setAccessibleName("Track inspector");
+    Text::bind(*this, &QWidget::setAccessibleName, [] { return Text::tr("Track inspector"); });
     setMinimumWidth(fontMetrics().averageCharWidth() * 16);
 
     context_label_ = value(this, "inspectorContext");
@@ -83,12 +84,12 @@ TrackInspector::TrackInspector(QWidget* parent)
     QFormLayout* fields = new QFormLayout;
     fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
     fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    fields->addRow("Title", title_);
-    fields->addRow("Artist", artist_);
-    fields->addRow("Album", album_);
-    fields->addRow("Location", location_);
-    fields->addRow("Duration", duration_);
-    fields->addRow("File", availability_);
+    add_translated_row(*fields, *title_, [] { return Text::tr("Title"); });
+    add_translated_row(*fields, *artist_, [] { return Text::tr("Artist"); });
+    add_translated_row(*fields, *album_, [] { return Text::tr("Album"); });
+    add_translated_row(*fields, *location_, [] { return Text::tr("Location"); });
+    add_translated_row(*fields, *duration_, [] { return Text::tr("Duration"); });
+    add_translated_row(*fields, *availability_, [] { return Text::tr("File"); });
 
     custom_tags_ = new CustomTagEditor{this};
 
@@ -102,7 +103,8 @@ TrackInspector::TrackInspector(QWidget* parent)
 
     auto* scroll = new QScrollArea{this};
     scroll->setObjectName("inspectorScroll");
-    scroll->setAccessibleName("Scrollable track inspector");
+    Text::bind(*scroll, &QWidget::setAccessibleName,
+        [] { return Text::tr("Scrollable track inspector"); });
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
 
@@ -135,9 +137,10 @@ TrackInspector::TrackInspector(QWidget* parent)
 
         return toggle;
     };
-    metadata_toggle_ = disclosure("metadataDisclosure", "Edit track details", standard_metadata_);
+    metadata_toggle_ =
+        disclosure("metadataDisclosure", Text::tr("Edit track details"), standard_metadata_);
     layout->addWidget(conflicts_);
-    tags_toggle_ = disclosure("customTagsDisclosure", "Track tags", custom_tags_);
+    tags_toggle_ = disclosure("customTagsDisclosure", Text::tr("Track tags"), custom_tags_);
     layout->addStretch();
 
     connect(standard_metadata_->findChild<QPushButton*>("cancelStandardMetadata"),
@@ -150,6 +153,10 @@ TrackInspector::TrackInspector(QWidget* parent)
             }
         });
 
+    Text::bind(*metadata_toggle_, &QToolButton::setText,
+        [] { return Text::tr("Edit track details"); });
+    Text::bind(*tags_toggle_, &QToolButton::setText, [] { return Text::tr("Track tags"); });
+    Text::on_change(*this, [this] { render_context(); });
     show_context({});
 }
 
@@ -177,9 +184,9 @@ void TrackInspector::show_context(InspectorContext next)
     if (standard_metadata_->retains_draft()) {
         metadata_toggle_->setChecked(true);
         pending_context_ = std::move(next);
-        context_label_->setText(
+        context_label_->setText(Text::tr(
             "Editing original selection — draft retained. Cancel to inspect the current selection."
-        );
+        ));
 
         return;
     }
@@ -191,18 +198,30 @@ void TrackInspector::show_context(InspectorContext next)
     const auto* editable =
         single && context_.editable.size() == 1 ? &context_.editable.front() : nullptr;
     custom_tags_->show_track(editable);
-    context_label_->setText(context_.origin == InspectorContext::Origin::playing
-            ? "Now Playing — no explicit selection"
+    render_context();
+}
+
+void TrackInspector::render_context()
+{
+    const bool single = context_.tracks.size() == 1;
+    const auto* editable =
+        single && context_.editable.size() == 1 ? &context_.editable.front() : nullptr;
+    context_label_->setText(pending_context_
+            ? Text::tr("Editing original selection — draft retained. Cancel to inspect the current "
+                       "selection.")
+            : context_.origin == InspectorContext::Origin::playing
+            ? Text::tr("Now Playing — no explicit selection")
             : context_.origin == InspectorContext::Origin::selection
-            ? QString{"Selection — %1 track(s)"}.arg(context_.tracks.size())
-            : "No selection");
+            ? Text::tr("Selection — %n track(s)", nullptr, static_cast<int>(context_.tracks.size()))
+            : Text::tr("No selection"));
 
     if (!single) {
         artwork_label_->setPixmap(artwork_->cover(*this, {}, media::ArtworkReference{},
             {.cover_size = 96}));
         title_->setText(context_.tracks.empty()
-                ? "No track selected"
-                : QString{"%1 selected tracks — mixed values"}.arg(context_.tracks.size()));
+                ? Text::tr("No track selected")
+                : Text::tr("%n selected tracks — mixed values", nullptr,
+                      static_cast<int>(context_.tracks.size())));
         artist_->clear();
         album_->clear();
         location_->clear();
@@ -215,15 +234,16 @@ void TrackInspector::show_context(InspectorContext next)
 
     const auto& track = context_.tracks.front();
     show_artwork();
-    title_->setText(fallback(track.metadata.title, "Unknown title"));
-    artist_->setText(fallback(track.metadata.artist, "Unknown artist"));
-    album_->setText(fallback(track.metadata.album, "Unknown album"));
+    title_->setText(fallback(track.metadata.title, Text::tr("Unknown title")));
+    artist_->setText(fallback(track.metadata.artist, Text::tr("Unknown artist")));
+    album_->setText(fallback(track.metadata.album, Text::tr("Unknown album")));
     location_->setText(platform::qt::QtPathAdapter::display(track.location));
     duration_->setText(track.metadata.duration ? as_clock(*track.metadata.duration)
-                                               : QString{"Unknown"});
+                                               : QString{Text::tr("Unknown")});
 
     const bool known = editable != nullptr;
-    availability_->setText(known ? (track.missing ? "Missing" : "Available") : "Not checked");
+    availability_->setText(known ? (track.missing ? Text::tr("Missing") : Text::tr("Available"))
+                                 : Text::tr("Not checked"));
     availability_->setProperty("missing", known && track.missing);
 }
 

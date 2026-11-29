@@ -6,7 +6,7 @@
 |---|---|---|
 | CMake | 3.28 | `cmake` |
 | Compiler | GCC 13 or Clang 17 | `g++`, C++23 |
-| Qt | 6, Widgets | `qt6-base-dev` |
+| Qt | 6, Widgets | `qt6-base-dev`, `qt6-tools-dev`, `qt6-l10n-tools` |
 
 The ordinary GUI build uses an installed Qt and standard CMake commands; it does not build a Qt SDK or require Python. Python is used for optional developer formatting/coverage tools and the special Windows/TSan SDK recipes. Portable component builds below need no Qt.
 FFmpeg configuration lives in cmake/ffmpeg.cmake; miniaudio and test-only GoogleTest are fetched at the versions pinned in cmake/dependencies.cmake.
@@ -14,7 +14,7 @@ FFmpeg configuration lives in cmake/ffmpeg.cmake; miniaudio and test-only Google
 ### Linux
 
 ```bash
-sudo apt install cmake g++ make git qt6-base-dev qt6-qpa-plugins
+sudo apt install cmake g++ make git qt6-base-dev qt6-qpa-plugins qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
 
 cmake --preset linux                   # configure into build/
 cmake --build --preset linux           # build/bin/wiola-player
@@ -105,6 +105,35 @@ skips fetching GoogleTest.
 Choose the compiler before first configuration (`CXX=clang++-18 cmake ...`). When changing a compiler, toolchain, or Qt SDK, use a new build directory or `cmake --fresh` with the desired options; cached settings belong to the previous configuration.
 
 Configuration fetches miniaudio and, when needed, GoogleTest; building the full player also downloads and compiles the pinned FFmpeg source. Those first builds need network access. Portable components configured with `-DBUILD_TESTING=OFF` need no fetched SDKs. Existing dependency sources can be supplied with standard `FETCHCONTENT_SOURCE_DIR_MINIAUDIO` / `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` cache options for offline development.
+
+## Interface translations
+
+Qt-specific localization lives in `src/qt/localization`; the playback engine and catalog data do
+not depend on it. Choose **View → Language** to switch immediately. A language change updates
+text in the existing views and preserves playback, selection and unsaved editor drafts.
+
+Use the ordinary Qt `Text::tr()` context for presentation text. `Text::bind` and `Text::on_change`
+attach explicit rendering callbacks to QObject lifetimes; `Text::make` constructs a text-bound
+widget/action. Translate complete sentences with `.arg()` substitutions and Qt numerus arguments.
+Mark deferred descriptor labels with `QT_TRANSLATE_NOOP("wiola::gui::Text", "Source text")` and translate
+them when displayed. Keep user names, metadata, object names and persisted IDs unchanged.
+
+Add `translations/wiola_<locale>.ts` in that module, with the catalog language set to its Qt/BCP 47
+locale code. The menu discovers bundled catalog metadata and uses native language names. Update
+catalog sources explicitly, then use Qt Linguist to edit translations. The English catalog keeps
+only plural forms; ordinary English text falls back to its C++ source:
+
+```bash
+cmake --build build-debug --target wiola_localization_lupdate
+cmake --build build-debug --target wiola-player
+```
+
+Normal builds compile TS catalogs into embedded QM resources without editing their sources.
+Windows cross-builds use the same host Linguist tools and include the catalogs in the executable;
+they do not require a new Qt SDK build. CMake discovers those tools from the host installation;
+`Qt6LinguistTools_DIR` can select a nonstandard host-tools package. Portable component builds need
+neither Linguist nor translations. The localization tests validate completeness, placeholders,
+Russian/English plurals, preference failures and live state retention.
 
 ## Source file headers
 

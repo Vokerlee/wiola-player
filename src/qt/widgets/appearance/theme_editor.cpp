@@ -20,6 +20,8 @@
 
 #include "theme_editor.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
+
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -28,6 +30,7 @@
 #include <QHBoxLayout>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 namespace wiola::gui {
@@ -37,7 +40,7 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
     , colors_{initial}
 {
     setObjectName("themeEditor");
-    setWindowTitle("Customize theme");
+    Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Customize theme"); });
 
     auto* fields = new QFormLayout;
 
@@ -47,8 +50,9 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
         field->setRange(metric.minimum, metric.maximum);
         field->setSuffix(QString::fromLatin1(metric.suffix));
         field->setValue(style_.*metric.value);
-        field->setAccessibleName(QString::fromLatin1(metric.label));
-        fields->addRow(QString::fromLatin1(metric.label), field);
+        Text::bind(*field, &QWidget::setAccessibleName,
+            [source = metric.label] { return Text::tr(source); });
+        add_translated_row(*fields, *field, [source = metric.label] { return Text::tr(source); });
         metrics_.emplace_back(metric.value, field);
         connect(field, &QSpinBox::valueChanged, this, [this, member = metric.value](int value) {
             style_.*member = value;
@@ -61,13 +65,14 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
         const auto label = descriptor.label;
         auto* swatch = new QPushButton{this};
         swatch->setObjectName("themeColor:" + QString::fromLatin1(theme_color_key(role)));
-        swatch->setAccessibleName(QString{"Change %1 color"}.arg(label));
+        Text::bind(*swatch, &QWidget::setAccessibleName,
+            [label] { return Text::tr("Change %1 color").arg(Text::tr(label)); });
         swatches_.emplace(role, swatch);
-        fields->addRow(label, swatch);
+        add_translated_row(*fields, *swatch, [label] { return Text::tr(label); });
 
         connect(swatch, &QPushButton::clicked, this, [this, role] {
-            const QColor selected =
-                QColorDialog::getColor(theme_color(colors_, role), this, "Choose a theme color");
+            const QColor selected = QColorDialog::getColor(theme_color(colors_, role), this,
+                Text::tr("Choose a theme color"));
             if (selected.isValid())
                 set_color(role, selected);
         });
@@ -75,12 +80,14 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
 
     auto* presets = new QComboBox{this};
     presets->setObjectName("themePresetSource");
-    presets->setAccessibleName("Preset to customize");
+    Text::bind(*presets, &QWidget::setAccessibleName,
+        [] { return Text::tr("Preset to customize"); });
 
     for (const auto& preset : theme_presets())
-        presets->addItem(QString::fromLatin1(preset.label));
+        presets->addItem(Text::tr(preset.label));
 
-    auto* copy = new QPushButton{"Use preset as starting point", this};
+    auto* copy =
+        Text::make<QPushButton>(this, [] { return Text::tr("Use preset as starting point"); });
     copy->setObjectName("copyThemePreset");
 
     auto* copies = new QHBoxLayout;
@@ -90,23 +97,25 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
     status_ = new QLabel{this};
     status_->setObjectName("themeContrastStatus");
     status_->setWordWrap(true);
-    status_->setAccessibleName("Theme contrast validation");
+    Text::bind(*status_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Theme contrast validation"); });
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this};
     apply_ = buttons->button(QDialogButtonBox::Apply);
     apply_->setObjectName("applyThemeEdit");
 
-    preview_ = new QGroupBox{"Preview", this};
+    preview_ = Text::make<QGroupBox>(this, [] { return Text::tr("Preview"); });
     preview_->setObjectName("themePreview");
 
     auto* preview_layout = new QHBoxLayout{preview_};
-    preview_layout->addWidget(new QPushButton{"Previous", preview_});
+    preview_layout->addWidget(Text::make<QPushButton>(preview_,
+        [] { return Text::tr("Previous"); }));
 
-    auto* play = new QPushButton{"Play", preview_};
+    auto* play = Text::make<QPushButton>(preview_, [] { return Text::tr("Play"); });
     play->setProperty("appearanceRole", "primary");
     preview_layout->addWidget(play);
 
-    auto* shuffle = new QPushButton{"Shuffle", preview_};
+    auto* shuffle = Text::make<QPushButton>(preview_, [] { return Text::tr("Shuffle"); });
     shuffle->setCheckable(true);
     shuffle->setChecked(true);
     preview_layout->addWidget(shuffle);
@@ -120,9 +129,11 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
     scroll->setWidget(content);
 
     auto* layout = new QVBoxLayout{this};
-    auto* help = new QLabel{
-        "Preview changes here. Apply saves your custom theme; Cancel keeps the current look.",
-        this};
+    auto* help = Text::make<QLabel>(this, [] {
+        return Text::tr(
+            "Preview changes here. Apply saves your custom theme; Cancel keeps the current look."
+        );
+    });
     help->setWordWrap(true);
     layout->addWidget(help);
     layout->addLayout(copies);
@@ -148,10 +159,20 @@ ThemeEditor::ThemeEditor(const ThemeColors& initial, QWidget* parent)
         if (!apply_observer_ || apply_observer_(colors_))
             accept();
         else
-            status_->setText("Could not save the theme; your changes were retained");
+            status_->setText(Text::tr("Could not save the theme; your changes were retained"));
     });
 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+    Text::on_change(*this, [this, presets] {
+        const QSignalBlocker blocked{presets};
+        int index = 0;
+
+        for (const auto& preset : theme_presets())
+            presets->setItemText(index++, Text::tr(preset.label));
+
+        validate();
+    });
 
     set_colors(initial);
 
@@ -212,7 +233,7 @@ void ThemeEditor::update_color(ThemeColorRole role)
 void ThemeEditor::validate()
 {
     const QString error = theme_contrast_error(colors_);
-    status_->setText(error.isEmpty() ? "Contrast checks passed" : error);
+    status_->setText(error.isEmpty() ? Text::tr("Contrast checks passed") : error);
     status_->setProperty("status", error.isEmpty() ? "ready" : "error");
     apply_->setEnabled(error.isEmpty());
     refresh_preview();

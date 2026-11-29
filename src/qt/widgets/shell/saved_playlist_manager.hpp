@@ -66,6 +66,7 @@ private:
     QPushButton* remove_button_{nullptr};
     std::uint64_t displayed_revision_{};
     QLabel* save_state_{nullptr};
+    const char* save_message_{QT_TRANSLATE_NOOP("wiola::gui::Text", "All changes saved")};
     std::shared_ptr<std::function<void()>> changed_observer_;
 };
 

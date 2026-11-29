@@ -20,6 +20,8 @@
 
 #include "action_descriptor.hpp"
 
+#include <qt/localization/text.hpp>
+
 #include <algorithm>
 #include <array>
 
@@ -28,22 +30,32 @@ namespace wiola::gui {
 std::span<const ActionDescriptor> action_descriptors()
 {
     static const std::array descriptors{
-        ActionDescriptor{PlayerAction::open, "open", "Open tracks", "Ctrl+O",
-                         QStyle::SP_DirOpenIcon},
-        ActionDescriptor{PlayerAction::previous, "previous", "Previous track", "Ctrl+Left",
+        ActionDescriptor{PlayerAction::open, "open",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Open tracks"), "Ctrl+O", QStyle::SP_DirOpenIcon},
+        ActionDescriptor{PlayerAction::previous, "previous",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Previous track"), "Ctrl+Left",
                          QStyle::SP_MediaSkipBackward},
-        ActionDescriptor{PlayerAction::play, "play", "Play", "Space", QStyle::SP_MediaPlay},
-        ActionDescriptor{PlayerAction::next, "next", "Next track", "Ctrl+Right",
+        ActionDescriptor{PlayerAction::play, "play", QT_TRANSLATE_NOOP("wiola::gui::Text", "Play"),
+                         "Space", QStyle::SP_MediaPlay},
+        ActionDescriptor{PlayerAction::next, "next",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Next track"), "Ctrl+Right",
                          QStyle::SP_MediaSkipForward},
-        ActionDescriptor{PlayerAction::stop, "stop", "Stop", "Escape", QStyle::SP_MediaStop},
-        ActionDescriptor{PlayerAction::repeat, "repeat", "Repeat: off", "Ctrl+R", std::nullopt},
-        ActionDescriptor{PlayerAction::shuffle, "shuffle", "Shuffle", "Ctrl+Shift+S", std::nullopt,
-                         true},
-        ActionDescriptor{PlayerAction::add, "add", "Add", "Ctrl+Shift+A", std::nullopt},
-        ActionDescriptor{PlayerAction::remove, "remove", "Remove", "Delete", std::nullopt},
-        ActionDescriptor{PlayerAction::clear, "clear", "Clear play queue", "Ctrl+Shift+Backspace",
+        ActionDescriptor{PlayerAction::stop, "stop", QT_TRANSLATE_NOOP("wiola::gui::Text", "Stop"),
+                         "Escape", QStyle::SP_MediaStop},
+        ActionDescriptor{PlayerAction::repeat, "repeat",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Repeat: off"), "Ctrl+R", std::nullopt},
+        ActionDescriptor{PlayerAction::shuffle, "shuffle",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Shuffle"), "Ctrl+Shift+S", std::nullopt, true},
+        ActionDescriptor{PlayerAction::add, "add", QT_TRANSLATE_NOOP("wiola::gui::Text", "Add"),
+                         "Ctrl+Shift+A", std::nullopt},
+        ActionDescriptor{PlayerAction::remove, "remove",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Remove"),
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Delete"), std::nullopt},
+        ActionDescriptor{PlayerAction::clear, "clear",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "Clear play queue"), "Ctrl+Shift+Backspace",
                          std::nullopt},
-        ActionDescriptor{PlayerAction::equalizer, "equalizer", "EQ", "Ctrl+E", std::nullopt}
+        ActionDescriptor{PlayerAction::equalizer, "equalizer",
+                         QT_TRANSLATE_NOOP("wiola::gui::Text", "EQ"), "Ctrl+E", std::nullopt}
     };
     return descriptors;
 }

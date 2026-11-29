@@ -20,6 +20,7 @@
 
 #include "equalizer_panel.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/units.hpp>
@@ -79,10 +80,11 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     : QWidget{parent, Qt::Window}
     , equalizer_{equalizer}
 {
-    setWindowTitle("Equalizer");
+    Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Equalizer"); });
 
-    enabled_box_ = new QCheckBox{"Equalizer", this};
-    enabled_box_->setAccessibleName("Enable equalizer");
+    enabled_box_ = Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); });
+    Text::bind(*enabled_box_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Enable equalizer"); });
     enabled_box_->setChecked(equalizer_.enabled());
 
     bands_row_ = new QHBoxLayout;
@@ -130,10 +132,13 @@ void EqualizerPanel::rebuild_bands()
         slider->setValue(as_steps(equalizer_.band_gain(i)));
         slider->setMinimumHeight(std::max(tokens.equalizer.band_slider_height,
             fontMetrics().height() * 6));
-        slider->setAccessibleName(as_label(equalizer_.band_center(i)) + " equalizer gain");
+        Text::bind(*slider, &QWidget::setAccessibleName,
+            [center = as_label(equalizer_.band_center(i))] {
+                return Text::tr("%1 equalizer gain").arg(center);
+            });
 
         auto* gain = new QLabel{as_gain(slider->value()), bands_};
-        gain->setMinimumWidth(fontMetrics().horizontalAdvance("-12.0 dB"));
+        gain->setMinimumWidth(fontMetrics().horizontalAdvance(Text::tr("-12.0 dB")));
         gain->setAlignment(Qt::AlignHCenter);
 
         auto* center = new QLabel{as_label(equalizer_.band_center(i)), bands_};

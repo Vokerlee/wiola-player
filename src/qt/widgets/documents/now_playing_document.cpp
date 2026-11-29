@@ -20,6 +20,7 @@
 
 #include "now_playing_document.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <wiola/media/local/resource.hpp>
 #include <wiola/presentation/documents/queue_rows.hpp>
@@ -33,14 +34,15 @@ NowPlayingDocument::NowPlayingDocument(QWidget* parent)
     : QWidget{parent}
 {
     setObjectName("nowPlayingDocument");
-    setWindowTitle("Play queue");
-    setAccessibleName(windowTitle());
+    Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Play queue"); });
+    Text::bind(*this, &QWidget::setAccessibleName, [] { return Text::tr("Play queue"); });
 
-    QLabel* heading = new QLabel{windowTitle(), this};
+    QLabel* heading = Text::make<QLabel>(this, [] { return Text::tr("Play queue"); });
     heading->setObjectName("nowPlayingHeading");
 
     browser_ = new TrackBrowser{TrackCapabilities::queue(), this};
-    browser_->table().setAccessibleName("Play queue tracks");
+    Text::bind(browser_->table(), &QWidget::setAccessibleName,
+        [] { return Text::tr("Play queue tracks"); });
 
     QVBoxLayout* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);

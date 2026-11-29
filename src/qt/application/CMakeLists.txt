@@ -129,3 +129,5 @@ wiola_add_library(
 )
 
 target_link_libraries(wiola_library_documents PUBLIC Qt6::Core wiola::library)
+
+target_link_libraries(wiola_library_session PRIVATE wiola_localization)

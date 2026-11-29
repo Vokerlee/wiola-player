@@ -44,6 +44,9 @@ enum class LayoutSessionError {
     rollback_failed,
 };
 
+/// Listener-facing explanation of an unsuccessful layout acceptance.
+[[nodiscard]] QString layout_session_error_message(LayoutSessionError error);
+
 struct LayoutAcceptance {
     QWidget* root{};
     LayoutSessionError error{LayoutSessionError::none};

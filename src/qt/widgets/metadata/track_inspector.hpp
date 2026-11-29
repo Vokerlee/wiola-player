@@ -65,6 +65,7 @@ protected:
 
 private:
     void show_artwork();
+    void render_context();
     std::function<void(const library::MediaId&)> artwork_request_;
     InspectorContext context_;
     std::optional<InspectorContext> pending_context_;

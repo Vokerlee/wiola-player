@@ -20,6 +20,8 @@
 
 #include "layout_property_inspector.hpp"
 
+#include <qt/localization/translated_widgets.hpp>
+
 #include <QFormLayout>
 #include <QStringList>
 
@@ -30,12 +32,13 @@ LayoutPropertyInspector::LayoutPropertyInspector(QWidget* parent)
 {
     title_ = new QLineEdit{this};
     title_->setObjectName("layoutComponentTitle");
-    title_->setAccessibleName("Layout component title");
+    Text::bind(*title_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Layout component title"); });
 
     width_ = new QSpinBox{this};
     width_->setObjectName("layoutComponentWidth");
     width_->setRange(0, 4096);
-    width_->setSpecialValueText("Automatic");
+    Text::bind(*width_, &QSpinBox::setSpecialValueText, [] { return Text::tr("Automatic"); });
 
     action_ = new QComboBox{this};
     action_->setObjectName("layoutComponentAction");
@@ -45,16 +48,16 @@ LayoutPropertyInspector::LayoutPropertyInspector(QWidget* parent)
 
     orientation_ = new QComboBox{this};
     orientation_->setObjectName("layoutComponentOrientation");
-    orientation_->addItem("Horizontal", static_cast<int>(Qt::Horizontal));
-    orientation_->addItem("Vertical", static_cast<int>(Qt::Vertical));
-    orientation_->addItem("Automatic", 0);
+    orientation_->addItem(Text::tr("Horizontal"), static_cast<int>(Qt::Horizontal));
+    orientation_->addItem(Text::tr("Vertical"), static_cast<int>(Qt::Vertical));
+    orientation_->addItem(Text::tr("Automatic"), 0);
 
     alignment_ = new QComboBox{this};
     alignment_->setObjectName("layoutRowAlignment");
-    alignment_->addItem("Automatic", 0);
-    alignment_->addItem("Left", static_cast<int>(Qt::AlignLeft));
-    alignment_->addItem("Center", static_cast<int>(Qt::AlignHCenter));
-    alignment_->addItem("Right", static_cast<int>(Qt::AlignRight));
+    alignment_->addItem(Text::tr("Automatic"), 0);
+    alignment_->addItem(Text::tr("Left"), static_cast<int>(Qt::AlignLeft));
+    alignment_->addItem(Text::tr("Center"), static_cast<int>(Qt::AlignHCenter));
+    alignment_->addItem(Text::tr("Right"), static_cast<int>(Qt::AlignRight));
 
     columns_ = new QSpinBox{this};
     columns_->setObjectName("layoutGridColumns");
@@ -62,25 +65,43 @@ LayoutPropertyInspector::LayoutPropertyInspector(QWidget* parent)
 
     sizes_ = new QLineEdit{this};
     sizes_->setObjectName("layoutSplitterSizes");
-    sizes_->setPlaceholderText("Automatic, or one positive weight per pane");
+    Text::bind(*sizes_, &QLineEdit::setPlaceholderText,
+        [] { return Text::tr("Automatic, or one positive weight per pane"); });
     sizes_->setMaxLength(256);
 
     error_ = new QLabel{this};
     error_->setObjectName("layoutPropertyError");
     error_->setWordWrap(true);
-    error_->setAccessibleName("Layout property error");
+    Text::bind(*error_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Layout property error"); });
 
     auto* form = new QFormLayout{this};
     form->setRowWrapPolicy(QFormLayout::WrapAllRows);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->addRow("Title", title_);
-    form->addRow("Fixed width", width_);
-    form->addRow("Action", action_);
-    form->addRow("Orientation", orientation_);
-    form->addRow("Alignment", alignment_);
-    form->addRow("Grid columns", columns_);
-    form->addRow("Splitter weights", sizes_);
+    add_translated_row(*form, *title_, [] { return Text::tr("Title"); });
+    add_translated_row(*form, *width_, [] { return Text::tr("Fixed width"); });
+    add_translated_row(*form, *action_, [] { return Text::tr("Action"); });
+    add_translated_row(*form, *orientation_, [] { return Text::tr("Orientation"); });
+    add_translated_row(*form, *alignment_, [] { return Text::tr("Alignment"); });
+    add_translated_row(*form, *columns_, [] { return Text::tr("Grid columns"); });
+    add_translated_row(*form, *sizes_, [] { return Text::tr("Splitter weights"); });
     form->addRow(error_);
+
+    Text::on_change(*this, [this] {
+        const QSignalBlocker action{action_}, orientation{orientation_}, alignment{alignment_};
+        int index = 0;
+
+        for (const auto& descriptor : action_descriptors())
+            action_->setItemText(index++, Text::tr(descriptor.label));
+
+        orientation_->setItemText(0, Text::tr("Horizontal"));
+        orientation_->setItemText(1, Text::tr("Vertical"));
+        orientation_->setItemText(2, Text::tr("Automatic"));
+        alignment_->setItemText(0, Text::tr("Automatic"));
+        alignment_->setItemText(1, Text::tr("Left"));
+        alignment_->setItemText(2, Text::tr("Center"));
+        alignment_->setItemText(3, Text::tr("Right"));
+    });
 
     const auto changed = [this] {
         if (!updating_ && observer_)
@@ -172,9 +193,9 @@ std::optional<LayoutNode> LayoutPropertyInspector::configuration(const LayoutNod
                 const auto value = part.trimmed().toInt(&valid);
 
                 if (!valid || value < 1 || value > 4096) {
-                    error_->setText(
+                    error_->setText(Text::tr(
                         "Use positive splitter weights from 1 to 4096, separated by commas"
-                    );
+                    ));
                     sizes_->setAccessibleDescription(error_->text());
 
                     return {};
@@ -184,7 +205,7 @@ std::optional<LayoutNode> LayoutPropertyInspector::configuration(const LayoutNod
             }
 
         if (!result.sizes.empty() && result.sizes.size() != result.children.size()) {
-            error_->setText("Provide exactly one splitter weight per pane");
+            error_->setText(Text::tr("Provide exactly one splitter weight per pane"));
             sizes_->setAccessibleDescription(error_->text());
 
             return {};

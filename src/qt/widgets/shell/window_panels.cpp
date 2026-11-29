@@ -20,6 +20,7 @@
 
 #include "window_panels.hpp"
 
+#include <qt/localization/text.hpp>
 #include <qt/widgets/layout/view_registry.hpp>
 
 #include <QAction>
@@ -42,9 +43,13 @@ WindowPanels::WindowPanels(QMainWindow& window, QWidget& library, QWidget& inspe
     , inspector_{inspector}
     , library_name_{library.objectName()}
     , inspector_name_{inspector.objectName()}
-    , library_dock_{new QDockWidget{"Library", &window}}
-    , inspector_dock_{new QDockWidget{"Track details", &window}}
+    , library_dock_{new QDockWidget{&window}}
+    , inspector_dock_{new QDockWidget{&window}}
 {
+    Text::bind(*library_dock_, &QWidget::setWindowTitle, [] { return Text::tr("Library"); });
+    Text::bind(*inspector_dock_, &QWidget::setWindowTitle,
+        [] { return Text::tr("Track details"); });
+
     for (auto* view : library_views)
         library_views_.emplace_back(view, view->objectName());
 
@@ -131,7 +136,7 @@ void WindowPanels::add_menu_actions(QMenu& menu)
     menu.addAction(library_dock_->toggleViewAction());
     menu.addAction(inspector_dock_->toggleViewAction());
 
-    auto* reset_action = menu.addAction("Reset panel positions");
+    auto* reset_action = menu.addAction(Text::tr("Reset panel positions"));
     connect(reset_action, &QAction::triggered, this, [this] { reset(); });
 }
 
