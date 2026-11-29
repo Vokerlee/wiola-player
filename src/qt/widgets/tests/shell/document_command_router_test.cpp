@@ -257,7 +257,8 @@ TEST_F(DocumentCommandRouterTest,
     EXPECT_FALSE(consuming.playing());
     ASSERT_TRUE(wiola::testing::await_gui([&] {
         consuming.pump();
-        return !consuming.reading();
+        // Worker completion can precede the next pump that installs the decoder.
+        return consuming.loaded() && !consuming.reading();
     }));
     ASSERT_TRUE(consuming.loaded());
     ASSERT_EQ(consuming.play(), engine::CommandResult::accepted);
