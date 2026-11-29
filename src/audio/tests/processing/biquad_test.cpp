@@ -27,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -81,10 +82,14 @@ double response_db(BiquadCoefficients coefficients, StreamSpec spec, Frequency t
 
     for (std::size_t i = 0; i < num_blocks; ++i) {
         write_tone(block, spec, tone, i * num_frames);
-        plain = energy_of(block);
+        const double reference = energy_of(block);
 
         filter.process(block);
-        shaped = energy_of(block);
+
+        if (i >= num_blocks / 2) {
+            plain += reference;
+            shaped += energy_of(block);
+        }
     }
 
     return 10.0 * std::log10(shaped / plain);
@@ -96,6 +101,111 @@ BiquadCoefficients peaking(Frequency center, double quality, double gain_db)
 }
 
 } // namespace
+
+TEST(BiquadResponse, IdentityIncludesDcAndNyquist)
+{
+    const BiquadCoefficients identity;
+
+    for (const Frequency tone : {0_Hz, 1_kHz, 24_kHz}) {
+        const auto response = identity.response_db(stereo, tone);
+
+        ASSERT_TRUE(response);
+        EXPECT_DOUBLE_EQ(*response, 0.0);
+    }
+}
+
+TEST(BiquadResponse, RejectsInvalidFrequencyDomains)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double infinity = std::numeric_limits<double>::infinity();
+    const BiquadCoefficients identity;
+
+    for (const double rate : {0.0, -1.0, nan, infinity}) {
+        const StreamSpec invalid{.sample_rate = Frequency{rate}, .num_channels = 2};
+
+        EXPECT_FALSE(identity.response_db(invalid, 1_kHz));
+    }
+
+    for (const double tone : {-1.0, 24001.0, nan, infinity})
+        EXPECT_FALSE(identity.response_db(stereo, Frequency{tone}));
+}
+
+TEST(BiquadResponse, RejectsEveryNonFiniteCoefficient)
+{
+    constexpr std::array members{&BiquadCoefficients::b0, &BiquadCoefficients::b1,
+        &BiquadCoefficients::b2, &BiquadCoefficients::a1, &BiquadCoefficients::a2};
+
+    for (const auto member : members) {
+        for (const float invalid :
+            {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+            BiquadCoefficients coefficients;
+            coefficients.*member = invalid;
+
+            EXPECT_FALSE(coefficients.response_db(stereo, 1_kHz));
+        }
+    }
+}
+
+TEST(BiquadResponse, DistinguishesAResponseZeroFromAnUndefinedPole)
+{
+    const BiquadCoefficients zero{.b0 = 0.0F};
+    const BiquadCoefficients pole{.a1 = -1.0F};
+    const BiquadCoefficients nyquist_pole{.a1 = 1.0F};
+    const BiquadCoefficients nyquist_zero{.b1 = 1.0F};
+    const auto silence = zero.response_db(stereo, 1_kHz);
+
+    ASSERT_TRUE(silence);
+    EXPECT_EQ(*silence, -std::numeric_limits<double>::infinity());
+    EXPECT_FALSE(pole.response_db(stereo, 0_Hz));
+    EXPECT_FALSE(nyquist_pole.response_db(stereo, 24_kHz));
+
+    const auto edge_silence = nyquist_zero.response_db(stereo, 24_kHz);
+
+    ASSERT_TRUE(edge_silence);
+    EXPECT_EQ(*edge_silence, -std::numeric_limits<double>::infinity());
+}
+
+TEST(BiquadResponse, PeakingSectionsReturnToUnityAtDcAndNyquist)
+{
+    for (const double gain : {-12.0, 6.0, 12.0}) {
+        const auto coefficients = peaking(1_kHz, 1.0, gain);
+
+        for (const Frequency tone : {0_Hz, 24_kHz}) {
+            const auto response = coefficients.response_db(stereo, tone);
+
+            ASSERT_TRUE(response);
+            EXPECT_NEAR(*response, 0.0, 0.0001);
+        }
+    }
+}
+
+TEST(BiquadResponse, MatchesRenderedTonesAcrossRatesWidthsAndGains)
+{
+    for (const Frequency rate : {8_kHz, 44100_Hz, 48_kHz, 96_kHz}) {
+        const StreamSpec spec{.sample_rate = rate, .num_channels = 2};
+
+        for (const double center_share : {0.02, 0.1, 0.39}) {
+            const Frequency center = rate * center_share;
+
+            for (const double quality : {0.5, 1.0, 4.0}) {
+                for (const double gain : {-12.0, 0.0, 12.0}) {
+                    const auto coefficients =
+                        BiquadCoefficients::peaking(spec, center, quality, gain);
+
+                    for (const double tone_share : {0.5, 1.0, 1.2}) {
+                        const Frequency tone = center * tone_share;
+                        const auto response = coefficients.response_db(spec, tone);
+
+                        ASSERT_TRUE(response);
+                        EXPECT_NEAR(*response, response_db(coefficients, spec, tone), 0.1)
+                            << "rate=" << rate.hz() << " center=" << center.hz() << " Q=" << quality
+                            << " gain=" << gain << " tone=" << tone.hz();
+                    }
+                }
+            }
+        }
+    }
+}
 
 TEST(Biquad, LeavesSamplesAloneBeforeItIsConfigured)
 {

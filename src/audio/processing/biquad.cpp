@@ -22,9 +22,45 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <numbers>
 
 namespace wiola::audio {
+
+std::optional<double> BiquadCoefficients::response_db(pcm::StreamSpec spec,
+    units::Frequency frequency) const noexcept
+{
+    const double rate{spec.sample_rate.hz()};
+    const double tone{frequency.hz()};
+
+    if (!std::isfinite(rate) || rate <= 0.0 || !std::isfinite(tone) || tone < 0.0 ||
+        tone > rate / 2.0)
+        return std::nullopt;
+
+    for (const float coefficient : {b0, b1, b2, a1, a2}) {
+        if (!std::isfinite(coefficient))
+            return std::nullopt;
+    }
+
+    // H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2).
+    // Use the renderer's rounded coefficients, rather than an idealized analog response.
+    auto delay = std::polar(1.0, -2.0 * std::numbers::pi * (tone / rate));
+
+    // Nyquist is exactly z^-1 = -1; sin(pi)'s rounding residue must not hide a pole or zero.
+    if (tone == rate / 2.0)
+        delay = {-1.0, 0.0};
+
+    const auto twice = delay * delay;
+    const double numerator = std::abs(static_cast<double>(b0) + static_cast<double>(b1) * delay +
+        static_cast<double>(b2) * twice);
+    const double denominator =
+        std::abs(1.0 + static_cast<double>(a1) * delay + static_cast<double>(a2) * twice);
+
+    if (denominator == 0.0)
+        return std::nullopt;
+
+    return 20.0 * (std::log10(numerator) - std::log10(denominator));
+}
 
 BiquadCoefficients BiquadCoefficients::peaking(pcm::StreamSpec spec, units::Frequency center,
     double quality, double gain_db) noexcept

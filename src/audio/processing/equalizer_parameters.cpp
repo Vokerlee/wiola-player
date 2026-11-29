@@ -91,6 +91,34 @@ void EqualizerParameters::set_enabled(bool enabled) noexcept
     publish();
 }
 
+std::optional<double> EqualizerParameters::response_db(units::Frequency frequency) const noexcept
+{
+    // The identity section validates the query even for a bypassed or empty cascade.
+    auto response = BiquadCoefficients{}.response_db(spec_, frequency);
+
+    if (!response || !enabled_)
+        return response;
+
+    *response = 20.0 * std::log10(static_cast<double>(amplitude(preamp_db_)));
+
+    for (std::size_t index = 0; index < num_bands_; ++index) {
+        // Zero-gain sections are identities, even at a removable endpoint singularity.
+        if (gains_[index] == 0.0F)
+            continue;
+
+        const auto coefficients = BiquadCoefficients::peaking(spec_, band_center(index),
+            config_.layout.quality, gains_[index]);
+        const auto band = coefficients.response_db(spec_, frequency);
+
+        if (!band)
+            return std::nullopt;
+
+        *response += *band;
+    }
+
+    return response;
+}
+
 void EqualizerParameters::publish() noexcept
 {
     EqualizerPublication::Bank prepared{};

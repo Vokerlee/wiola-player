@@ -111,6 +111,11 @@ float Equalizer::preamp() const noexcept
     return impl_->processing->parameters.preamp();
 }
 
+std::optional<double> Equalizer::response_db(units::Frequency frequency) const noexcept
+{
+    return impl_->processing->parameters.response_db(frequency);
+}
+
 bool Equalizer::enabled() const noexcept
 {
     return impl_->processing->parameters.enabled();

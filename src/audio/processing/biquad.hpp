@@ -24,6 +24,7 @@
 #include <wiola/units.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -43,6 +44,12 @@ struct BiquadCoefficients {
     /// nothing.
     [[nodiscard]] static BiquadCoefficients peaking(pcm::StreamSpec spec, units::Frequency center,
         double quality, double gain_db) noexcept;
+
+    /// Steady-state magnitude of the stored float coefficients, evaluated in double precision.
+    /// Accepts DC through Nyquist. Invalid rates, frequencies, coefficients or poles return
+    /// nullopt; an exact response zero is negative infinity dB. Does not inspect filter history.
+    [[nodiscard]] std::optional<double> response_db(pcm::StreamSpec spec,
+        units::Frequency frequency) const noexcept;
 };
 
 /**
