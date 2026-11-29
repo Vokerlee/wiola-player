@@ -95,7 +95,7 @@ TagFilterPanel::TagFilterPanel(QWidget* parent)
     fields->addRow(commands);
     editor_->hide();
     connect(disclosure_, &QToolButton::toggled, this, [this](bool expanded) {
-        editor_->setVisible(expanded);
+        editor_->setVisible(available_ && expanded);
         disclosure_->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
     });
 
@@ -125,6 +125,15 @@ TagFilterPanel::TagFilterPanel(QWidget* parent)
 
     connect(exclude_, &QPushButton::clicked, this,
         [this] { add(library::TagFilterMode::exclude); });
+}
+
+void TagFilterPanel::set_available(bool available)
+{
+    available_ = available;
+    disclosure_->setVisible(available);
+    editor_->setVisible(available && disclosure_->isChecked());
+    chip_scroll_->setVisible(available && !shown_.empty());
+    setVisible(available);
 }
 
 void TagFilterPanel::suggest_keys(const std::vector<std::string>& keys)
@@ -191,7 +200,7 @@ void TagFilterPanel::rebuild_chips()
     }
 
     chip_buttons_.clear();
-    chip_scroll_->setVisible(!shown_.empty());
+    chip_scroll_->setVisible(available_ && !shown_.empty());
 
     for (std::size_t index = 0; index < shown_.size(); ++index) {
         const library::TagFilter& filter = shown_[index];

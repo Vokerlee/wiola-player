@@ -175,6 +175,9 @@ std::optional<DocumentId> DocumentHost::document_containing(const QWidget& widge
 
 void DocumentHost::configure_browser(TrackBrowser& browser)
 {
+    // Keep custom tags internal until their release interface is redesigned.
+    browser.set_custom_tags_visible(false);
+
     connect(&browser, &TrackBrowser::edit_requested, &lifetime_, [this] {
         if (commands_.edit_track)
             commands_.edit_track();

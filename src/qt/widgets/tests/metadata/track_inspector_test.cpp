@@ -378,6 +378,27 @@ TEST(TrackInspector, MultiSelectionUsesMixedEditorAndDisablesSingleTrackCustomTa
     EXPECT_EQ(inspector.standard_metadata()->edit_session().targets().size(), 2);
 }
 
+TEST(TrackInspector, HiddenCustomTagsKeepMetadataEditingAndInternalEditorAvailable)
+{
+    wiola::gui::TrackInspector inspector;
+    auto* tags = inspector.findChild<QToolButton*>("customTagsDisclosure");
+
+    ASSERT_NE(tags, nullptr);
+    tags->setChecked(true);
+    inspector.set_custom_tags_visible(false);
+    inspector.edit_details();
+    inspector.show();
+    QApplication::processEvents();
+
+    EXPECT_FALSE(tags->isVisible());
+    EXPECT_FALSE(inspector.custom_tags()->isVisible());
+    EXPECT_TRUE(inspector.standard_metadata()->isVisible());
+
+    inspector.set_custom_tags_visible(true);
+    EXPECT_TRUE(tags->isVisible());
+    EXPECT_TRUE(inspector.custom_tags()->isVisible());
+}
+
 } // namespace
 
 int main(int argc, char** argv)

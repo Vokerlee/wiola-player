@@ -228,6 +228,7 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
         new SavedPlaylistManager{library_, library_session_.playlists(), *navigation_, this};
 
     inspector_ = new TrackInspector{this};
+    inspector_->set_custom_tags_visible(false);
 
     inspector_binding_ = new MetadataInspectorBinding{*inspector_, *document_host_,
         library_session_, playback_, [status = QPointer<StatusView>{status_}](const QString& text) {

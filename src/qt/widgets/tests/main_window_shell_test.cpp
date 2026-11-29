@@ -910,6 +910,10 @@ TEST_F(MainWindowShell, CommittedCustomTagsRefreshEveryOpenPlaylist)
     ASSERT_NE(add, nullptr);
     ASSERT_TRUE(add->isEnabled());
 
+    // Exercise the retained tag implementation independently of release visibility.
+    for (auto* table : {first_table, second_table})
+        table->set_custom_tags_visible(true);
+
     key->setText("Mood");
     value->setText("Calm");
     add->click();
@@ -1101,6 +1105,45 @@ TEST_F(MainWindowShell,
     action(*menu(window, "&View"), "Use saved custom theme")->trigger();
     EXPECT_EQ(window.palette().color(QPalette::Window), QColor{"#eeeeee"});
     EXPECT_TRUE(action(*menu(window, "&View"), "Use saved custom theme")->isChecked());
+}
+
+TEST_F(MainWindowShell, ReleaseHidesCustomTagsAcrossDocumentsWhileKeepingMetadataEditing)
+{
+    using namespace wiola;
+
+    app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
+    app::LibrarySession library{codec::ffmpeg::make_provider()};
+    app::PlaybackPreferences preferences{playback};
+    const auto playlist = library.playlists().create("Release playlist").id;
+    gui::MainWindow window{playback, library, preferences};
+    auto* host = window.findChild<gui::DocumentHost*>();
+
+    ASSERT_NE(host, nullptr);
+    ASSERT_TRUE(host->open_playlist(playlist));
+    window.show();
+
+    for (auto* browser : window.findChildren<gui::TrackBrowser*>()) {
+        browser->findChild<QToolButton*>("advancedTrackSearch")->setChecked(true);
+        QApplication::processEvents();
+
+        EXPECT_FALSE(browser->findChild<QWidget*>("tagFilterPanel")->isVisible());
+        EXPECT_FALSE(browser->findChild<QLineEdit*>("searchTags")->isVisible());
+    }
+
+    auto* details = window.findChild<QDockWidget*>("inspectorDock");
+    auto* inspector =
+        static_cast<gui::TrackInspector*>(window.findChild<QWidget*>("trackInspector"));
+
+    ASSERT_NE(details, nullptr);
+    ASSERT_NE(inspector, nullptr);
+
+    details->show();
+    inspector->edit_details();
+    QApplication::processEvents();
+
+    EXPECT_FALSE(inspector->findChild<QToolButton*>("customTagsDisclosure")->isVisible());
+    EXPECT_FALSE(inspector->custom_tags()->isVisible());
+    EXPECT_TRUE(inspector->standard_metadata()->isVisible());
 }
 
 TEST_F(MainWindowShell, AppearancePresetsPreserveCustomLayoutAndReadableMovablePanels)

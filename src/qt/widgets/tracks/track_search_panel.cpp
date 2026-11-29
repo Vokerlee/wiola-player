@@ -135,6 +135,14 @@ TrackSearchPanel::TrackSearchPanel(QWidget* parent)
     show_results(0, 0);
 }
 
+void TrackSearchPanel::set_custom_tags_visible(bool visible)
+{
+    custom_tags_visible_ = visible;
+    auto* fields = static_cast<QFormLayout*>(advanced_->layout());
+    fields->setRowVisible(tags_, visible);
+    show_query(query());
+}
+
 library::SearchQuery TrackSearchPanel::query() const
 {
     return {.title = title_->text().toStdString(),
@@ -151,7 +159,8 @@ void TrackSearchPanel::show_query(const library::SearchQuery& query)
     artist_->setText(QString::fromStdString(query.artist));
     album_->setText(QString::fromStdString(query.album));
     tags_->setText(QString::fromStdString(query.tags));
-    more_->setChecked(!query.artist.empty() || !query.album.empty() || !query.tags.empty());
+    more_->setChecked(!query.artist.empty() || !query.album.empty() ||
+        (custom_tags_visible_ && !query.tags.empty()));
 }
 
 void TrackSearchPanel::show_results(std::size_t visible, std::size_t total, bool pending)

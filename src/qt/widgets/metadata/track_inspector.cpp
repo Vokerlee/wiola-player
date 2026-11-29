@@ -153,6 +153,12 @@ TrackInspector::TrackInspector(QWidget* parent)
     show_context({});
 }
 
+void TrackInspector::set_custom_tags_visible(bool visible)
+{
+    tags_toggle_->setVisible(visible);
+    custom_tags_->setVisible(visible && tags_toggle_->isChecked());
+}
+
 void TrackInspector::edit_details()
 {
     metadata_toggle_->setChecked(true);

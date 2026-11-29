@@ -585,6 +585,59 @@ TEST_F(TrackTableModelTest, BoundedGeneratedMutationsMatchAnIndependentIdentityO
     EXPECT_EQ(resets, 0);
 }
 
+TEST_F(TrackTableModelTest, HiddenCustomTagsDoNotRestrictAsyncSearchOrRowUpdates)
+{
+    using namespace wiola;
+
+    std::vector<gui::TrackRow> rows;
+
+    for (std::size_t i = 0; i < gui::TrackTableModel::asynchronous_projection_threshold; ++i) {
+        gui::TrackRow row;
+        row.id = engine::QueueEntryId{i + 1};
+        row.metadata.title = i % 2 ? "Beta" : "Alpha";
+        rows.push_back(std::move(row));
+    }
+
+    gui::TrackTableModel model{styled};
+    model.show_rows(rows);
+    model.show_tag_keys({"Mood"});
+
+    gui::TrackViewState state;
+    state.query.title = "Alpha";
+    state.query.tags = "not present";
+    state.query.filters = {
+        {"Mood", "missing", library::TagFilterMode::include}
+    };
+    state.sort_keys = {gui::TrackSortKey::for_tag("Mood"), {.field = gui::TrackSortField::title}};
+
+    ASSERT_TRUE(model.set_view_state(state));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !model.projection_pending(); }));
+    EXPECT_EQ(model.rowCount(), 0);
+
+    const auto saved = model.view_state();
+    model.set_custom_tags_visible(false);
+    model.set_custom_tags_visible(false);
+
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !model.projection_pending(); }));
+    EXPECT_EQ(model.rowCount(), rows.size() / 2);
+    EXPECT_EQ(model.columnCount(), gui::StandardTrackColumn::num_columns);
+    EXPECT_EQ(model.view_state(), saved);
+    ASSERT_EQ(model.effective_view_state().sort_keys.size(), 1);
+    EXPECT_EQ(model.effective_view_state().sort_keys.front().field, gui::TrackSortField::title);
+
+    rows.front().metadata.title = "Beta";
+    model.update_rows({rows.front()});
+
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !model.projection_pending(); }));
+    EXPECT_EQ(model.rowCount(), rows.size() / 2 - 1);
+
+    model.set_custom_tags_visible(true);
+
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !model.projection_pending(); }));
+    EXPECT_EQ(model.rowCount(), 0);
+    EXPECT_EQ(model.view_state(), saved);
+}
+
 TEST_F(TrackTableModelTest, AsyncSearchUsesCatalogSnapshotsAndIndexedFieldsForDuplicateMedia)
 {
     using namespace wiola;

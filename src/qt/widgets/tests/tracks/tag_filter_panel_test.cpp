@@ -159,6 +159,28 @@ TEST(TagFilterPanel, RejectsBlankAndNormalizedDuplicateFilters)
     EXPECT_EQ(changes, 1);
 }
 
+TEST(TagFilterPanel, UnavailableFiltersStayHiddenWhenRestoredOrPlacedInACustomLayout)
+{
+    wiola::gui::TagFilterPanel panel;
+    panel.set_available(false);
+    panel.show_filters({
+        {"Mood", "Calm", wiola::library::TagFilterMode::include}
+    });
+    panel.show();
+    QApplication::processEvents();
+
+    auto* disclosure = panel.findChild<QToolButton*>("tagFilterDisclosure");
+
+    ASSERT_NE(disclosure, nullptr);
+    EXPECT_FALSE(disclosure->isVisible());
+    EXPECT_FALSE(panel.findChild<QPushButton*>("tagFilterChip")->isVisible());
+    EXPECT_FALSE(panel.findChild<QLineEdit*>("tagFilterValue")->isVisible());
+
+    panel.set_available(true);
+    EXPECT_TRUE(disclosure->isVisible());
+    EXPECT_TRUE(panel.findChild<QPushButton*>("tagFilterChip")->isVisible());
+}
+
 } // namespace
 
 int main(int argc, char** argv)

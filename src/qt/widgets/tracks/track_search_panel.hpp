@@ -38,6 +38,7 @@ public:
 
     explicit TrackSearchPanel(QWidget* parent = nullptr);
 
+    void set_custom_tags_visible(bool visible);
     void show_query(const library::SearchQuery& query);
     void show_results(std::size_t visible, std::size_t total, bool pending = false);
     void on_changed(Observer observer);
@@ -59,6 +60,7 @@ private:
     QPushButton* reset_{nullptr};
     QLabel* results_{nullptr};
     Observer observer_;
+    bool custom_tags_visible_{true};
 };
 
 } // namespace wiola::gui
