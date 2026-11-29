@@ -37,13 +37,16 @@ struct PlaybackService::Impl {
     {
     }
 
+    core::Lease<audio::SpectrumCapture> before = core::Lease<audio::SpectrumCapture>::make();
+    core::Lease<audio::SpectrumCapture> after = core::Lease<audio::SpectrumCapture>::make();
     core::Lease<audio::Equalizer> equalizer =
         core::Lease<audio::Equalizer>::make(pcm::StreamSpec{});
     core::Lease<audio::Volume> volume = core::Lease<audio::Volume>::make();
     core::Lease<audio::ProcessingChain> processing = core::Lease<audio::ProcessingChain>::make(
-        std::initializer_list<core::Lease<audio::Stage>>{equalizer, volume}
+        std::initializer_list<core::Lease<audio::Stage>>{before, equalizer, after, volume}
     );
     engine::Session session;
+    SpectrumMonitor spectrum{before, after};
     bool accepting{true};
 };
 
@@ -60,6 +63,7 @@ PlaybackService::~PlaybackService() = default;
 void PlaybackService::stop_accepting() noexcept
 {
     impl_->accepting = false;
+    impl_->spectrum.set_enabled(false);
     impl_->session.stop();
 }
 
@@ -226,6 +230,42 @@ float PlaybackService::equalizer_preamp() const noexcept
 units::Frequency PlaybackService::equalizer_band_center(std::size_t index) const noexcept
 {
     return impl_->equalizer->band_center(index);
+}
+
+audio::EqualizerProgram PlaybackService::equalizer_program() const noexcept
+{
+    return impl_->equalizer->program();
+}
+
+bool PlaybackService::apply_equalizer_program(const audio::EqualizerProgram& program) noexcept
+{
+    return impl_->accepting && impl_->equalizer->apply_program(program);
+}
+
+bool PlaybackService::equalizer_band_active(std::size_t index) const noexcept
+{
+    return impl_->equalizer->band_active(index);
+}
+
+pcm::StreamSpec PlaybackService::equalizer_stream_spec() const noexcept
+{
+    return impl_->equalizer->stream_spec();
+}
+
+std::optional<double>
+PlaybackService::equalizer_response_db(units::Frequency frequency) const noexcept
+{
+    return impl_->equalizer->response_db(frequency);
+}
+
+void PlaybackService::set_spectrum_enabled(bool enabled)
+{
+    impl_->spectrum.set_enabled(enabled && impl_->accepting);
+}
+
+std::shared_ptr<const SpectrumSnapshot> PlaybackService::spectrum() const noexcept
+{
+    return impl_->spectrum.snapshot();
 }
 
 engine::CommandResult PlaybackService::toggle_playback() noexcept

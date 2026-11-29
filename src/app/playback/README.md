@@ -33,3 +33,34 @@ A rejected restoration admission is counted as unrestored tracks before any occu
 An output factory is required even when it intentionally returns no device; missing configuration is rejected before playback state is created. Volume changes apply a valid runtime state before storage calls. If disabling boost fails to save, the runtime position/gain already respect the reduced travel.
 
 The portable composition cases in `app_playback_preferences_test` exercise supplied media/output drivers together with the controls and a memory settings writer. They preserve distinct provider namespaces even when opaque keys match, retain owned failure diagnostics after service/provider destruction, and require teardown to cancel and join outstanding provider work. The same executable runs in the isolated `playback_service` component build; its compile guard rejects accidental Qt dependencies.
+
+## Parametric controls and optional spectrum analysis
+
+EqualizerControl applies and persists complete EqualizerProgram values. Startup accepts a
+validated stored program before using the legacy enabled/gain inputs. QtSettingsAdapter owns
+that migration and versioned encoding; band identities/types, frequency, gain, Q and enabled
+state are saved together. Per-band compatibility controls persist the same complete value,
+so later edits cannot leave a saved parametric program out of sync. Snapshots returned by the
+application are owned values, not references to reconfigurable audio state.
+
+PlaybackService composes transparent capture stages immediately before and after EQ, followed
+by user volume and the existing final sanitizer. SpectrumMonitor retains both capture leases,
+starts a worker only when subscribed, and joins it before releasing dependencies. Closing or
+hiding the optional view stops its worker and sample copying; playback is otherwise independent.
+The service destroys the monitor before the Session/output and processing stages.
+
+The analysis worker discovers owned immutable-shape feeds, rejects windows invalidated during
+analysis, and replaces owned immutable snapshots. Only control/analysis roles use atomic shared
+ownership; rendering uses prepared state directly. Spectrum arithmetic is documented in the
+[processing README](../../audio/processing/README.md). Temporal display averaging operates on
+squared amplitude: `P_new = a*P_previous + (1-a)*P_measured`, with `a=exp(-dt/0.12)` and `dt`
+derived from the number of capture hops and sample rate. Feed/epoch changes clear averaging.
+This averaging changes only the display and never applies audio gain.
+
+SpectrumMonitor accepts an owned C++23 move-only analysis operation for backend qualification
+or replacement; the default is the portable Hann/FFT analyzer. The operation runs only on its
+worker and outlives that thread. Tests use this boundary to pause an actual analysis while its
+source is reset, proving that late results are rejected without timing-dependent guesses.
+A worker-analysis failure disables capture and publishes a preallocated unavailable status.
+A failed thread start restores capture subscription, reports that status and propagates the
+startup failure to its control caller. Stop is idempotent and clears the visible snapshot.

@@ -28,6 +28,8 @@
 
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QVariantList>
+#include <QVariantMap>
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -54,7 +56,7 @@ protected:
         const wiola::app::PlayerSettings restored{
             wiola::platform::qt::QtSettingsAdapter{settings}.read({},
                 equalizer.equalizer_config())};
-        control.apply_restored(restored.equalizer_enabled, restored.band_gains);
+        control.apply_restored(restored);
     }
 
     QTemporaryDir directory;
@@ -213,3 +215,71 @@ TEST_F(EqualizerControl, IgnoresANonFiniteStoredGain)
 }
 
 } // namespace
+
+TEST_F(EqualizerControl, PersistsWholeParametricProgramsAndStableIdentities)
+{
+    Control control{equalizer, writer};
+    wiola::audio::EqualizerProgram program;
+    program.count = 2;
+    program.enabled = false;
+    program.bands[0] = {.id = {90},
+        .kind = wiola::audio::FilterKind::low_shelf,
+        .frequency = wiola::units::Frequency{80.0},
+        .gain_db = 4.5F,
+        .quality = 0.7};
+    program.bands[1] = {.id = {12},
+        .kind = wiola::audio::FilterKind::notch,
+        .frequency = wiola::units::Frequency{2500.0},
+        .quality = 5.0,
+        .enabled = false};
+
+    ASSERT_TRUE(control.apply_program(program));
+    const auto restored = writer.read({}, equalizer.equalizer_config());
+    ASSERT_TRUE(restored.equalizer_program);
+    EXPECT_EQ(*restored.equalizer_program, program);
+
+    control.apply_restored(restored);
+    EXPECT_EQ(control.program(), program);
+    EXPECT_FALSE(control.enabled());
+    EXPECT_FALSE(control.band_active(1));
+    EXPECT_EQ(control.stream_spec(), StreamSpec{});
+    EXPECT_DOUBLE_EQ(*control.response_db(wiola::units::Frequency{1000.0}), 0.0);
+}
+
+TEST_F(EqualizerControl, InvalidOrFutureProgramDataFallsBackToLegacySettings)
+{
+    Control control{equalizer, writer};
+    settings.setValue("equalizer/band/1", 3.0F);
+
+    for (const QVariant& invalid :
+        {QVariant{QVariantMap{{"version", 999}, {"bands", QVariantList{}}, {"enabled", true}}},
+            QVariant{QVariantMap{{"version", 1}, {"enabled", true}}},
+            QVariant{QVariantMap{{"version", 1}, {"bands", QVariantList{QVariantMap{}}},
+                {"enabled", true}}}}) {
+        settings.setValue("equalizer/program", invalid);
+        const auto restored = writer.read({}, equalizer.equalizer_config());
+        EXPECT_FALSE(restored.equalizer_program);
+        control.apply_restored(restored);
+        EXPECT_FLOAT_EQ(control.band_gain(1), 3.0F);
+    }
+
+    const auto before = control.program();
+    auto invalid = before;
+    invalid.bands[0].quality = -1.0;
+    EXPECT_FALSE(control.apply_program(invalid));
+    EXPECT_EQ(control.program(), before);
+}
+
+TEST_F(EqualizerControl, RejectsProgramsWithTooManyStoredBands)
+{
+    QVariantList oversized;
+    for (std::size_t index = 0; index <= wiola::audio::EqualizerProgram::capacity; ++index)
+        oversized.push_back(QVariantMap{});
+    settings.setValue("equalizer/program",
+        QVariantMap{
+            {"version", 1        },
+            {"bands",   oversized},
+            {"enabled", true     }
+    });
+    EXPECT_FALSE(writer.read({}, equalizer.equalizer_config()).equalizer_program);
+}

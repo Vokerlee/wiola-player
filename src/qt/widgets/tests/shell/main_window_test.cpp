@@ -426,9 +426,6 @@ TEST_F(MainWindowTest, RestoresEqualizerStateAndBandGainsFromThePreviousWindow)
         EXPECT_EQ(bands[2]->value(), 60);
     }
 
-    EXPECT_FALSE(stored("equalizer/enabled").toBool());
-    EXPECT_FLOAT_EQ(stored("equalizer/band/2").toFloat(), 6.0F);
-
     wiola::app::PlaybackService restored_playback{wiola::testing::passive_output,
         wiola::codec::ffmpeg::make_provider()};
     wiola::app::LibrarySession restored_library{wiola::codec::ffmpeg::make_provider()};

@@ -39,7 +39,7 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     const auto restored = platform::qt::QtSettingsAdapter{settings_}.read(volume_.scale(),
         playback.equalizer_config());
     volume_.apply_restored(restored.volume_position, restored.boosted);
-    equalizer_.apply_restored(restored.equalizer_enabled, restored.band_gains);
+    equalizer_.apply_restored(restored);
     missing_ = queue_.restore();
     ui_session_.remap_queue(queue_.restore_mapping());
 }

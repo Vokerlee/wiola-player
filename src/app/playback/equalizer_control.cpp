@@ -20,6 +20,8 @@
 
 #include "equalizer_control.hpp"
 
+#include <cmath>
+
 namespace wiola::app {
 
 EqualizerControl::EqualizerControl(app::PlaybackService& equalizer,
@@ -39,19 +41,67 @@ void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains
         equalizer_.set_equalizer_band(index, index < gains.size() ? gains[index] : 0.0F);
 }
 
+void EqualizerControl::apply_restored(const PlayerSettings& settings) noexcept
+{
+    if (settings.equalizer_program &&
+        equalizer_.apply_equalizer_program(*settings.equalizer_program))
+        return;
+
+    apply_restored(settings.equalizer_enabled, settings.band_gains);
+}
+
+audio::EqualizerProgram EqualizerControl::program() const noexcept
+{
+    return equalizer_.equalizer_program();
+}
+
+bool EqualizerControl::apply_program(const audio::EqualizerProgram& program)
+{
+    if (!equalizer_.apply_equalizer_program(program))
+        return false;
+
+    settings_.write_equalizer_program(equalizer_.equalizer_program());
+    return true;
+}
+
+bool EqualizerControl::band_active(std::size_t index) const noexcept
+{
+    return equalizer_.equalizer_band_active(index);
+}
+
+pcm::StreamSpec EqualizerControl::stream_spec() const noexcept
+{
+    return equalizer_.equalizer_stream_spec();
+}
+
+std::optional<double> EqualizerControl::response_db(units::Frequency frequency) const noexcept
+{
+    return equalizer_.equalizer_response_db(frequency);
+}
+
+void EqualizerControl::set_spectrum_enabled(bool enabled)
+{
+    equalizer_.set_spectrum_enabled(enabled);
+}
+
+std::shared_ptr<const SpectrumSnapshot> EqualizerControl::spectrum() const noexcept
+{
+    return equalizer_.spectrum();
+}
+
 void EqualizerControl::set_enabled(bool enabled)
 {
     equalizer_.set_equalizer_enabled(enabled);
-    settings_.write_equalizer_enabled(enabled);
+    settings_.write_equalizer_program(equalizer_.equalizer_program());
 }
 
 void EqualizerControl::set_band_gain(std::size_t index, float db)
 {
-    if (index >= equalizer_.equalizer_config().layout.count)
+    if (index >= equalizer_.equalizer_program().count || !std::isfinite(db))
         return;
 
     equalizer_.set_equalizer_band(index, db);
-    settings_.write_band_gain(index, equalizer_.equalizer_band(index));
+    settings_.write_equalizer_program(equalizer_.equalizer_program());
 }
 
 bool EqualizerControl::enabled() const noexcept

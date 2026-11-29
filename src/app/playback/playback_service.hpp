@@ -21,8 +21,10 @@
 #pragma once
 
 #include "playback_presentation.hpp"
+#include "spectrum_monitor.hpp"
 
 #include <wiola/audio/equalizer_config.hpp>
+#include <wiola/audio/equalizer_program.hpp>
 #include <wiola/audio/volume_policy.hpp>
 #include <wiola/playback/operation_outcome.hpp>
 #include <wiola/playback/queue_view.hpp>
@@ -72,6 +74,14 @@ public:
     [[nodiscard]] const audio::EqualizerConfig& equalizer_config() const noexcept;
     [[nodiscard]] float equalizer_preamp() const noexcept;
     [[nodiscard]] units::Frequency equalizer_band_center(std::size_t index) const noexcept;
+    [[nodiscard]] audio::EqualizerProgram equalizer_program() const noexcept;
+    [[nodiscard]] bool apply_equalizer_program(const audio::EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool equalizer_band_active(std::size_t index) const noexcept;
+    [[nodiscard]] pcm::StreamSpec equalizer_stream_spec() const noexcept;
+    [[nodiscard]] std::optional<double>
+    equalizer_response_db(units::Frequency frequency) const noexcept;
+    void set_spectrum_enabled(bool enabled);
+    [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
     engine::CommandResult toggle_playback() noexcept;
     void seek_to(double fraction) noexcept;
     void cycle_repeat() noexcept;
