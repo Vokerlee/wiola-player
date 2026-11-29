@@ -30,8 +30,11 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <limits>
 #include <span>
+#include <stdexcept>
 #include <thread>
+#include <utility>
 
 namespace {
 
@@ -150,3 +153,82 @@ TEST(Device, CountsACallbackTheSourceCouldNotFill)
 }
 
 } // namespace
+
+TEST(Device, StoppedPermissionResetsSourceHistoryWithoutOpeningHardware)
+{
+    class ResetSource final : public wiola::audio::Source {
+    public:
+        std::size_t render(std::span<float>) noexcept override { return 0; }
+
+        wiola::pcm::StreamSpec spec() const noexcept override { return stereo; }
+
+        void reset() noexcept override { ++resets; }
+
+        unsigned resets{};
+    };
+
+    ResetSource source;
+    const auto device = wiola::core::Lease<wiola::audio::Device>::make(source);
+    auto stopped = wiola::audio::Output::quiesce(device);
+    ASSERT_TRUE(stopped);
+    EXPECT_TRUE(stopped->reset_stream());
+    EXPECT_EQ(source.resets, 1U);
+    EXPECT_EQ(device->state(), wiola::audio::DeviceState::closed);
+    EXPECT_EQ(device->progress().rendered, wiola::pcm::Frames{});
+}
+
+TEST(Device, WarmResetKeepsTheNegotiatedDeviceAndMonotonicMaterialCount)
+{
+    SineSource source{stereo, 440_Hz};
+    const auto device = wiola::core::Lease<Device>::make(source);
+    auto control = wiola::audio::Output::acquire(device);
+    if (!control.start())
+        GTEST_SKIP() << "No audio backend is available";
+
+    auto stopped = wiola::audio::Output::quiesce(std::move(control));
+    ASSERT_TRUE(stopped);
+    const auto rendered = device->progress().rendered;
+    EXPECT_TRUE(stopped->reset_stream());
+    EXPECT_EQ(device->state(), DeviceState::stopped);
+    EXPECT_EQ(device->progress().rendered, rendered);
+    stopped.reset();
+
+    control = wiola::audio::Output::acquire(device);
+    EXPECT_TRUE(control.start());
+    control.stop();
+}
+
+TEST(Device, RejectsUnrepresentableSourceClocksBeforeOpeningHardware)
+{
+    class DeclaredSource final : public wiola::audio::Source {
+    public:
+        explicit DeclaredSource(StreamSpec spec)
+            : spec_{spec}
+        {
+        }
+
+        std::size_t render(std::span<float>) noexcept override { return 0; }
+
+        StreamSpec spec() const noexcept override { return spec_; }
+
+    private:
+        const StreamSpec spec_;
+    };
+
+    for (const double rate : {0.0, 0.5, stereo.sample_rate.hz() + 0.5,
+             std::numeric_limits<double>::max(), std::numeric_limits<double>::quiet_NaN()}) {
+        DeclaredSource source{
+            StreamSpec{wiola::units::Frequency{rate}, 2}
+        };
+        EXPECT_THROW((Device{source}), std::invalid_argument);
+    }
+
+    DeclaredSource too_many{
+        StreamSpec{stereo.sample_rate, std::numeric_limits<std::size_t>::max()}
+    };
+    EXPECT_THROW((Device{too_many}), std::invalid_argument);
+    DeclaredSource empty{
+        StreamSpec{stereo.sample_rate, 0}
+    };
+    EXPECT_THROW((Device{empty}), std::invalid_argument);
+}

@@ -46,6 +46,8 @@ public:
     /// Preallocates history for `spec`. The output must be stopped while configuring.
     void configure(pcm::StreamSpec spec);
 
+    void reset() noexcept;
+
     /// Applies one complete prepared bank at this block boundary.
     void process(std::span<float> samples) noexcept;
 

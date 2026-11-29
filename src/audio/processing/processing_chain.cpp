@@ -77,6 +77,12 @@ std::unique_ptr<Stage::Preparation> ProcessingChain::prepare_change(pcm::StreamS
     return std::make_unique<PreparedChain>(std::move(prepared));
 }
 
+void ProcessingChain::reset() noexcept
+{
+    for (const auto& stage : stages_)
+        stage->reset();
+}
+
 void ProcessingChain::process(std::span<float> samples) noexcept
 {
     for (const auto& stage : stages_)

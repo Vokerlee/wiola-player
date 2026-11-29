@@ -155,7 +155,7 @@ bool OutputSession::activate(Attachment& attachment, core::Lease<audio::Source> 
     stream->bridge->source = source;
     stream->attached = &attachment;
     stream->bridge->relay.point_at(source.get());
-    return true;
+    return permission.reset_stream();
 }
 
 bool OutputSession::open_for(pcm::StreamSpec spec) const noexcept

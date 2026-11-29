@@ -591,3 +591,86 @@ static_assert(!std::is_default_constructible_v<Output::Quiescence>);
 static_assert(!std::is_copy_constructible_v<Output::Quiescence>);
 static_assert(!std::is_constructible_v<Output::Quiescence, bool>);
 static_assert(!std::is_constructible_v<Output::Quiescence, Output::Control&&>);
+
+namespace {
+
+class ResetOutput final : public wiola::audio::Output {
+public:
+    bool running() const noexcept override { return false; }
+
+    wiola::audio::OutputProgress progress() const noexcept override
+    {
+        return wiola::audio::OutputProgress::immediate({});
+    }
+
+    std::function<void()> on_reset;
+    unsigned resets{};
+
+private:
+    bool start() noexcept override { return true; }
+
+    void stop() noexcept override { }
+
+    void reset_stream() noexcept override
+    {
+        ++resets;
+        if (on_reset)
+            on_reset();
+    }
+};
+
+} // namespace
+
+TEST(OutputReset, OnlyAnActiveStoppedPermissionCanResetAStream)
+{
+    const auto output = wiola::core::Lease<ResetOutput>::make();
+    auto permission = wiola::audio::Output::quiesce(output);
+    ASSERT_TRUE(permission);
+    auto moved = std::move(*permission);
+
+    EXPECT_FALSE(permission->reset_stream());
+    EXPECT_EQ(output->resets, 0U);
+    EXPECT_TRUE(moved.reset_stream());
+    EXPECT_EQ(output->resets, 1U);
+}
+
+TEST(OutputReset, ResetRetainsTheDeviceThroughReentrantPermissionAndRootDisposal)
+{
+    std::optional output{wiola::core::Lease<ResetOutput>::make()};
+    const auto weak = output->weak();
+    auto permission = wiola::audio::Output::quiesce(*output);
+    ASSERT_TRUE(permission);
+    bool retained = false;
+    (*output)->on_reset = [&] {
+        permission.reset();
+        output.reset();
+        retained = static_cast<bool>(weak.lock());
+    };
+
+    EXPECT_TRUE(permission->reset_stream());
+    EXPECT_TRUE(retained);
+    EXPECT_FALSE(weak.lock());
+}
+
+TEST(OutputReset, StatelessDriversCanUseTheDefaultResetHook)
+{
+    class StatelessOutput final : public wiola::audio::Output {
+    public:
+        bool running() const noexcept override { return false; }
+
+        wiola::audio::OutputProgress progress() const noexcept override
+        {
+            return wiola::audio::OutputProgress::immediate({});
+        }
+
+    private:
+        bool start() noexcept override { return true; }
+
+        void stop() noexcept override { }
+    };
+
+    const auto output = wiola::core::Lease<StatelessOutput>::make();
+    auto stopped = wiola::audio::Output::quiesce(output);
+    ASSERT_TRUE(stopped);
+    EXPECT_TRUE(stopped->reset_stream());
+}

@@ -38,6 +38,12 @@ void EqualizerProcessor::configure(pcm::StreamSpec spec)
         filters_[index].configure(bank.coefficients[index], spec.num_channels);
 }
 
+void EqualizerProcessor::reset() noexcept
+{
+    for (std::size_t index = 0; index < num_bands_; ++index)
+        filters_[index].reset();
+}
+
 void EqualizerProcessor::process(std::span<float> samples) noexcept
 {
     const auto& bank{parameters_.acquire_for_processing()};

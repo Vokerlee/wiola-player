@@ -1201,3 +1201,64 @@ TEST(Player, PresentationAcknowledgementCannotEndAPausedTrack)
     rig.player.wait();
     EXPECT_EQ(rig.player.state(), State::ended);
 }
+
+TEST(Player, PausePreservesHistoryWhileSeekResetsAStoppedStream)
+{
+    auto decoder = pcm_source();
+    const auto* observed = decoder.get();
+    wiola::testing::Rig rig{std::move(decoder)};
+    ASSERT_TRUE(rig.player.start());
+    ASSERT_TRUE(eventually([&] { return rig.output->running(); }));
+    const auto prior = rig.output->num_resets();
+
+    ASSERT_TRUE(rig.player.pause());
+    ASSERT_TRUE(eventually([&] { return !rig.output->running(); }));
+    EXPECT_EQ(rig.output->num_resets(), prior);
+    ASSERT_TRUE(rig.player.resume());
+    ASSERT_TRUE(eventually([&] { return rig.output->running(); }));
+    EXPECT_EQ(rig.output->num_resets(), prior);
+
+    rig.player.seek(wiola::units::Time{0.25});
+    ASSERT_TRUE(eventually([&] {
+        return observed->num_seeks() > 0 && rig.output->num_resets() == prior + 1 &&
+            rig.output->running();
+    }));
+    rig.player.stop();
+    rig.player.wait();
+    EXPECT_EQ(rig.player.state(), State::stopped);
+}
+
+TEST(Player, PendingSeekCannotResetAnOutputControlledByAnotherOwner)
+{
+    const wiola::pcm::StreamSpec spec;
+    wiola::pcm::PcmQueue queue{spec, wiola::pcm::Frames{32}};
+    const auto output = wiola::core::Lease<wiola::testing::FakeOutput>::make();
+    auto owner = wiola::audio::Output::acquire(output);
+    ASSERT_TRUE(owner.start());
+    Player contender{std::make_unique<wiola::testing::FakeDecoder>(wiola::pcm::Frames{32}, spec),
+        queue.producer(), output};
+    contender.seek(spec.time_per(wiola::pcm::Frames{8}));
+    ASSERT_TRUE(contender.start());
+    contender.wait();
+
+    EXPECT_EQ(contender.state(), State::faulted);
+    EXPECT_TRUE(output->running());
+    EXPECT_EQ(output->num_resets(), 0);
+    EXPECT_EQ(output->num_stops(), 0);
+    owner.stop();
+}
+
+TEST(Player, IdlePositionDoesNotInheritAReusedDevicesMaterialCounter)
+{
+    const wiola::pcm::StreamSpec spec;
+    wiola::pcm::PcmQueue queue{spec, wiola::pcm::Frames{32}};
+    const auto output = wiola::core::Lease<wiola::testing::FakeOutput>::make();
+    output->play(wiola::pcm::Frames{96});
+    Player player{std::make_unique<wiola::testing::FakeDecoder>(wiola::pcm::Frames{8}, spec),
+        queue.producer(), output};
+
+    EXPECT_EQ(player.state(), State::idle);
+    EXPECT_EQ(player.time_played(), units::Time{});
+    player.seek(spec.time_per(wiola::pcm::Frames{3}));
+    EXPECT_EQ(player.time_played(), spec.time_per(wiola::pcm::Frames{3}));
+}

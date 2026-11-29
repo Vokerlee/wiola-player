@@ -49,6 +49,7 @@ struct OutputProgress {
     pcm::Frames rendered{};
     /// Same coordinate system, excluding material still queued for presentation. A backend
     /// without a presentation clock leaves this absent instead of claiming hardware accuracy.
+    /// Reset may retire discarded coordinates; the global coordinate never rewinds.
     std::optional<PresentationPosition> presented;
     DrainStatus drain{DrainStatus::pending};
 

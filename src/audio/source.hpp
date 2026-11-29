@@ -38,10 +38,16 @@ public:
     virtual ~Source() = default;
 
     /// Fills whole frames and returns how many samples were written, never more than the span.
-    /// Short means no more to give. This is a bounded, nonthrowing, real-time callback contract:
-    /// no allocation, locks, file I/O, or destruction may be reachable from it. Decoder reads stay
-    /// on the separate worker-owned codec interface.
+    /// A short return requests silence padding for this callback, not a terminal EOF decision. This
+    /// is a bounded, nonthrowing, real-time callback contract: no allocation, locks, file I/O, or
+    /// destruction may be reachable from it. Decoder reads stay on the separate worker-owned codec
+    /// interface.
     virtual std::size_t render(std::span<float> interleaved) noexcept = 0;
+
+    /// Discard discontinuity history after callbacks stop; preserve format and authored settings.
+    /// It does not move the source position or replace its binding. Bounded, nonthrowing and
+    /// allocation-free; the output's stopped permission owns this call.
+    virtual void reset() noexcept { }
 
     /// The format the frames are in. Fixed for the source's lifetime.
     [[nodiscard]] virtual pcm::StreamSpec spec() const noexcept = 0;

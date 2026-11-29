@@ -23,6 +23,7 @@
 #include <wiola/media/stream_spec.hpp>
 
 #include <cstddef>
+#include <optional>
 
 namespace wiola::engine {
 
@@ -37,7 +38,7 @@ class PlaybackEpoch {
 public:
     explicit PlaybackEpoch(std::size_t num_channels) noexcept;
 
-    /// Starts a new epoch at a source position and the output's current monotonic count.
+    /// Establishes a source/output origin. Before this, position is zero and drain is pending.
     void begin(pcm::Frames source_start, pcm::Frames output_baseline) noexcept;
 
     /// Counts newly submitted samples, retaining an incomplete frame for the next submission.
@@ -57,11 +58,18 @@ public:
     [[nodiscard]] pcm::Frames position(pcm::Frames output_frames) const noexcept;
 
 private:
-    [[nodiscard]] pcm::Frames consumed(pcm::Frames output_frames) const noexcept;
+    struct Origin {
+        pcm::Frames source;
+        pcm::Frames rendered;
+
+        [[nodiscard]] pcm::Frames consumed(pcm::Frames output_frames) const noexcept
+        {
+            return output_frames > rendered ? output_frames - rendered : pcm::Frames{};
+        }
+    };
 
     std::size_t num_channels_;
-    std::size_t source_start_{0};
-    std::size_t output_baseline_{0};
+    std::optional<Origin> origin_;
     pcm::Frames submitted_{};
     std::size_t partial_samples_{0};
 };

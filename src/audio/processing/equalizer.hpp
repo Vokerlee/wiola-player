@@ -63,6 +63,7 @@ public:
     [[nodiscard]] bool enabled() const noexcept;
 
     void process(std::span<float> samples) noexcept override;
+    void reset() noexcept override;
 
 private:
     /// Prepares independent processing storage; commit adopts the latest accepted gains

@@ -48,6 +48,8 @@ private:
 
         void allow(bool enabled) noexcept { allowed_.store(enabled, std::memory_order_relaxed); }
 
+        void reset() noexcept override { source_.reset(); }
+
         pcm::StreamSpec spec() const noexcept override { return source_.spec(); }
 
         std::size_t render(std::span<float> samples) noexcept override

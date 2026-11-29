@@ -47,6 +47,7 @@ public:
 
     /// Runs the fixed topology and sanitizer without allocating, locking, or blocking.
     void process(std::span<float> samples) noexcept override;
+    void reset() noexcept override;
 
 private:
     /// Prepares every stage before any is changed. A later failure discards all candidates.

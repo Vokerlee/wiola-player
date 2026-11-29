@@ -217,3 +217,41 @@ TEST(ShapedSource, RejectsAnImpossibleCountFromTheInnerSource)
 }
 
 } // namespace
+
+TEST(ShapedSource, DiscontinuityResetReachesSourceAndProcessing)
+{
+    class ResetSource final : public Source {
+    public:
+        std::size_t render(std::span<float>) noexcept override { return 0; }
+
+        StreamSpec spec() const noexcept override { return stereo; }
+
+        void reset() noexcept override { ++resets; }
+
+        unsigned resets{};
+    };
+
+    class ResetStage final : public wiola::audio::Stage {
+    public:
+        void process(std::span<float>) noexcept override { }
+
+        void reset() noexcept override { ++resets; }
+
+        unsigned resets{};
+
+    private:
+        std::unique_ptr<Preparation> prepare_change(wiola::pcm::StreamSpec) override
+        {
+            return nullptr;
+        }
+    };
+
+    ResetSource inner;
+    ResetStage processing;
+    ShapedSource shaped{inner, processing};
+
+    shaped.reset();
+    EXPECT_EQ(inner.resets, 1U);
+    EXPECT_EQ(processing.resets, 1U);
+    EXPECT_EQ(shaped.spec(), stereo);
+}

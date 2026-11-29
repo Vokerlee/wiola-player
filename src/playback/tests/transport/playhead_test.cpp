@@ -58,11 +58,15 @@ TEST(Playhead, StartsAtTheBeginning)
     EXPECT_EQ(applier.num_pushed(), 0U);
 }
 
-TEST(Playhead, FollowsWhatTheOutputPlayed)
+TEST(Playhead, OutputProgressRequiresAnEstablishedEpoch)
 {
-    const Playhead head;
+    Playhead head;
+    auto applier = head.applier();
+    EXPECT_EQ(head.position(Frames{1024}), Frames{});
+    EXPECT_FALSE(applier.drained(Frames{1024}));
 
-    EXPECT_EQ(head.position(Frames{1024}), Frames{1024});
+    applier.begin_at(Frames{}, Frames{1000}, applier.claim());
+    EXPECT_EQ(head.position(Frames{1024}), Frames{24});
 }
 
 TEST(Playhead, CountsFromWherePlaybackBegan)

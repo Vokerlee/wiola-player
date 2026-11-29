@@ -24,7 +24,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <limits>
 #include <span>
+#include <stdexcept>
 
 namespace wiola::audio {
 
@@ -64,6 +67,12 @@ Device::Device(Source& source)
     , source_{source}
     , backend_{std::make_unique<Backend>()}
 {
+    const double rate = spec_.sample_rate.hz();
+    if (!spec_.valid() || spec_.num_channels > MA_MAX_CHANNELS || rate < 1.0 ||
+        rate > static_cast<double>(std::numeric_limits<ma_uint32>::max()) ||
+        std::trunc(rate) != rate)
+        throw std::invalid_argument{
+            "miniaudio requires representable integral Hz and channel counts"};
 }
 
 Device::~Device()
@@ -78,9 +87,8 @@ void Device::render(std::span<float> output) noexcept
 {
     const std::size_t num_rendered{std::min(source_.render(output), output.size())};
 
-    const auto block_time = std::chrono::duration_cast<RenderClock::Duration>(
-        std::chrono::duration<double>{spec_.time_per(spec_.frames_per(output.size())).seconds()}
-    );
+    const auto block_time = RenderClock::buffering_duration(std::chrono::duration<double>{
+        spec_.time_per(spec_.frames_per(output.size())).seconds()});
     clock_.record(spec_.frames_per(num_rendered), RenderClock::Clock::now(),
         std::max(backend_->buffering, block_time));
 
@@ -123,9 +131,8 @@ bool Device::start() noexcept
             static_cast<double>(
                 ma_data_converter_get_output_latency(&backend_->handle.playback.converter)
             );
-        backend_->buffering = std::chrono::duration_cast<RenderClock::Duration>(
-            std::chrono::duration<double>{frames / playback.internalSampleRate}
-        );
+        backend_->buffering = RenderClock::buffering_duration(std::chrono::duration<double>{
+            frames / playback.internalSampleRate});
     }
 
     if (ma_device_start(&backend_->handle) != MA_SUCCESS) {
@@ -144,6 +151,17 @@ void Device::stop() noexcept
     // guarantee rather than merely asking the backend to stop at some later time.
     if (running())
         ma_device_stop(&backend_->handle);
+}
+
+void Device::reset_stream() noexcept
+{
+    // ma_device_stop clears its callback caches; reset the initialized converter's
+    // resampling history too, without reopening the negotiated device.
+    if (backend_->initialized)
+        static_cast<void>(ma_data_converter_reset(&backend_->handle.playback.converter));
+
+    source_.reset();
+    clock_.discard();
 }
 
 DeviceState Device::state() const noexcept
