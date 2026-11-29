@@ -21,6 +21,7 @@
 #include <app/library/local_identity.hpp>
 #include <app/library/search_index.hpp>
 #include <fixtures/track_view.hpp>
+#include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/tracks/track_table_model.hpp>
 #include <queue/playlist.hpp>
 #include <wiola/library/in_memory_repository.hpp>
@@ -33,6 +34,7 @@
 #include <QEventLoop>
 #include <QFont>
 #include <QImage>
+#include <QItemSelectionModel>
 #include <QPersistentModelIndex>
 #include <QPixmap>
 #include <QSignalSpy>
@@ -244,6 +246,135 @@ TEST_F(TrackTableModelTest, UpdatesSelectionWithoutDependingOnPlaylistRevisions)
 
     model.show_rows(wiola::gui::queue_rows(playlist.tracks()));
     EXPECT_FALSE(model.data(model.index(1, 1), Qt::FontRole).value<QFont>().bold());
+}
+
+TEST_F(TrackTableModelTest, PlaybackMarkersFollowMediaWithoutChangingSelectionOrProjection)
+{
+    using namespace wiola;
+    using namespace wiola::gui;
+
+    TrackTableModel model{styled};
+    TrackRow first, second, duplicate;
+    first.id = library::PlaylistEntryId{"first"};
+    first.media = library::MediaId{"one"};
+    first.metadata.title = "Beta";
+    second.id = library::PlaylistEntryId{"second"};
+    second.media = library::MediaId{"two"};
+    second.metadata.title = "Alpha";
+    duplicate = first;
+    duplicate.id = library::PlaylistEntryId{"duplicate"};
+    model.show_rows({first, second, duplicate});
+
+    QItemSelectionModel selection{&model};
+    selection.select(model.index(1, title), QItemSelectionModel::Select);
+    QSignalSpy changed{&model, &QAbstractItemModel::dataChanged};
+    const auto queries = model.projection_statistics().queries;
+    const TrackPlayback playing{first.media};
+    model.set_playback(playing);
+
+    ASSERT_EQ(changed.size(), 2);
+    EXPECT_EQ(changed[0][0].value<QModelIndex>().row(), 0);
+    EXPECT_EQ(changed[1][0].value<QModelIndex>().row(), 2);
+    EXPECT_TRUE(model.index(0, title).data(Qt::FontRole).value<QFont>().bold());
+    EXPECT_FALSE(model.index(1, title).data(Qt::DecorationRole).isValid());
+    EXPECT_EQ(model.row_id(selection.selectedIndexes().front()), second.id);
+    EXPECT_EQ(model.projection_statistics().queries, queries);
+
+    model.set_playback(playing);
+    EXPECT_EQ(changed.size(), 2);
+
+    wiola::testing::set_track_sort(model, {{.field = TrackSortField::title}});
+    EXPECT_FALSE(model.index(0, title).data(Qt::DecorationRole).isValid());
+    EXPECT_FALSE(model.index(1, title).data(Qt::DecorationRole).value<QIcon>().isNull());
+    EXPECT_EQ(model.row_id(selection.selectedIndexes().front()), second.id);
+
+    library::SearchQuery filter;
+    filter.title = "Alpha";
+    wiola::testing::set_track_query(model, filter);
+    EXPECT_FALSE(model.index(0, title).data(Qt::DecorationRole).isValid());
+
+    wiola::testing::set_track_query(model, {});
+    model.show_rows({duplicate, second, first});
+    EXPECT_FALSE(model.index_of(first.id, title).data(Qt::DecorationRole).value<QIcon>().isNull());
+    EXPECT_FALSE(
+        model.index_of(duplicate.id, title).data(Qt::DecorationRole).value<QIcon>().isNull()
+    );
+
+    changed.clear();
+    model.set_playback(TrackPlayback{second.media, TrackPlayback::Activity::paused});
+    EXPECT_EQ(changed.size(), 3);
+    EXPECT_EQ(model.index_of(second.id, title).data(Qt::AccessibleTextRole).toString(),
+        "Alpha, Paused");
+    EXPECT_FALSE(model.index_of(first.id, title).data(Qt::DecorationRole).isValid());
+
+    model.set_playback({});
+    EXPECT_FALSE(model.index_of(second.id, title).data(Qt::DecorationRole).isValid());
+    EXPECT_FALSE(model.index_of(second.id, title).data(Qt::FontRole).isValid());
+}
+
+TEST_F(TrackTableModelTest, QueuePlaybackDecoratesOnlyOneOccurrenceAndKeepsArtwork)
+{
+    using namespace wiola;
+    using namespace wiola::gui;
+
+    engine::Playlist queue;
+    queue.set({media::local_resource("same.wav"), media::local_resource("same.wav")});
+    TrackTableModel model{styled};
+    model.show_rows(queue_rows(queue.tracks()));
+    const auto artwork = cover_at(model, 1);
+    model.set_playback(TrackPlayback{queue.tracks()[1].id()});
+
+    EXPECT_FALSE(model.index(0, title).data(Qt::DecorationRole).isValid());
+    EXPECT_FALSE(model.index(1, title).data(Qt::DecorationRole).value<QIcon>().isNull());
+    EXPECT_EQ(model.index(1, title).data(Qt::AccessibleTextRole).toString(), "same, Playing");
+    EXPECT_TRUE(model.index(1, title).data(Qt::ToolTipRole).toString().startsWith("Playing — "));
+    EXPECT_EQ(cover_at(model, 1).cacheKey(), artwork.cacheKey());
+
+    model.set_playback({});
+    EXPECT_FALSE(model.index(1, title).data(Qt::DecorationRole).isValid());
+    EXPECT_FALSE(model.index(1, title).data(Qt::ToolTipRole).toString().startsWith("Playing"));
+}
+
+TEST_F(TrackTableModelTest, PlaybackIconsContrastWithEveryThemeAndSelection)
+{
+    using namespace wiola;
+    using namespace wiola::gui;
+
+    TrackRow track;
+    track.id = library::PlaylistEntryId{"entry"};
+    track.media = library::MediaId{"media"};
+    TrackTableModel model{styled};
+    model.show_rows({track});
+
+    for (const auto& preset : theme_presets()) {
+        const auto colors = theme_colors(preset.palette);
+        styled.setPalette(theme_palette(colors));
+
+        for (const auto activity :
+            {TrackPlayback::Activity::playing, TrackPlayback::Activity::paused}) {
+            model.set_playback(TrackPlayback{track.media, activity});
+            const auto icon = model.index(0, title).data(Qt::DecorationRole).value<QIcon>();
+            ASSERT_FALSE(icon.isNull()) << preset.key;
+
+            for (const auto mode : {QIcon::Normal, QIcon::Selected}) {
+                const auto image = icon.pixmap(24, 24, mode).toImage();
+                const auto expected = mode == QIcon::Selected ? colors.accent_text : colors.accent;
+                int opaque = 0;
+
+                for (int y = 0; y < image.height(); ++y)
+                    for (int x = 0; x < image.width(); ++x) {
+                        const auto pixel = image.pixelColor(x, y);
+
+                        if (pixel.alpha() == 255) {
+                            ++opaque;
+                            EXPECT_EQ(pixel, expected) << preset.key;
+                        }
+                    }
+
+                EXPECT_GT(opaque, 0) << preset.key;
+            }
+        }
+    }
 }
 
 TEST_F(TrackTableModelTest, SharesArtworkAcrossDuplicatesAndInvalidatesANewRevision)

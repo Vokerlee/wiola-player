@@ -173,7 +173,7 @@ wiola_add_test(
 wiola_add_test(
     gui_document_host_test
     SOURCES shell/document_host_test.cpp
-    LIBS wiola::qt_widgets wiola::ffmpeg
+    LIBS wiola::qt_widgets wiola::ffmpeg Qt6::Test
 )
 
 target_link_libraries(

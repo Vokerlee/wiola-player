@@ -24,10 +24,11 @@
 
 #include <qt/widgets/appearance/artwork_presentation.hpp>
 #include <wiola/library/search.hpp>
-#include <wiola/presentation/tracks/track_row.hpp>
+#include <wiola/presentation/tracks/track_playback.hpp>
 #include <wiola/presentation/tracks/track_view_state.hpp>
 
 #include <QAbstractTableModel>
+#include <QIcon>
 #include <QTimer>
 
 #include <optional>
@@ -99,6 +100,7 @@ public:
 
     void show_rows(const std::vector<TrackRow>& tracks, std::optional<TrackRowId> current = {});
     void set_current(std::optional<TrackRowId> current);
+    void set_playback(std::optional<TrackPlayback> playback);
     void update_rows(const std::vector<TrackRow>& changed);
     void show_library(const library::LibraryRepository& repository);
 
@@ -127,6 +129,8 @@ public:
     [[nodiscard]] std::size_t total_count() const { return source_rows_.size(); }
 
 private:
+    [[nodiscard]] QIcon playback_icon() const;
+
     [[nodiscard]] std::vector<TrackRow> visible_rows() const;
 
     void reconcile_rows(std::vector<TrackRow> next);
@@ -153,6 +157,9 @@ private:
     std::vector<TrackRow> source_rows_;
     std::vector<TrackRow> rows_;
     std::optional<TrackRowId> current_;
+    std::optional<TrackPlayback> playback_;
+    mutable qint64 playback_palette_{};
+    mutable QIcon playing_icon_, paused_icon_;
     const library::LibraryRepository* repository_{nullptr};
     std::vector<std::string> tag_columns_;
     TrackViewState state_;
