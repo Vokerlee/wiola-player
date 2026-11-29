@@ -72,6 +72,41 @@ TEST(LibraryDocuments, FailedPersistenceRollsBackWorkspaceAndPlaylistImports)
     EXPECT_EQ(repository.playlist(imported.id)->entries.size(), 1);
 }
 
+TEST(LibraryDocuments, ClosingFoldersPersistsOnlyTheRegistrationAndRollsBackRejectedChanges)
+{
+    QTemporaryDir directory;
+    QFile retained{directory.filePath("keep.txt")};
+
+    ASSERT_TRUE(retained.open(QIODevice::WriteOnly));
+    retained.write("keep this file");
+    retained.close();
+
+    wiola::testing::ForwardingRepository repository;
+    bool accepted = true;
+    int saves = 0;
+    app::LibraryDocuments documents{repository, [&](const auto&) {
+                                        ++saves;
+                                        return accepted;
+                                    }};
+    const auto folder =
+        documents.open_folder(platform::qt::QtPathAdapter::from_qt(directory.path()));
+
+    ASSERT_EQ(folder.error, app::LibraryDocumentError::none);
+    accepted = false;
+    EXPECT_EQ(documents.close_folder(folder.id), app::LibraryDocumentError::write_failed);
+    EXPECT_NE(repository.workspace(folder.id), nullptr);
+    EXPECT_EQ(saves, 2);
+
+    accepted = true;
+    EXPECT_EQ(documents.close_folder(folder.id), app::LibraryDocumentError::none);
+    EXPECT_EQ(repository.workspace(folder.id), nullptr);
+    EXPECT_TRUE(retained.exists());
+    EXPECT_EQ(saves, 3);
+
+    EXPECT_EQ(documents.close_folder(folder.id), app::LibraryDocumentError::missing);
+    EXPECT_EQ(saves, 3);
+}
+
 TEST(LibraryDocuments, ResolvesRelativeFolderBeforeMutatingTheCatalog)
 {
     library::InMemoryRepository repository;

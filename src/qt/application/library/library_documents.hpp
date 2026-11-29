@@ -50,6 +50,7 @@ public:
     LibraryDocuments(library::TransactionalRepository& repository,
         library::RepositoryTransaction::Persist persist);
     [[nodiscard]] WorkspaceCreation open_folder(const std::filesystem::path& root);
+    [[nodiscard]] LibraryDocumentError close_folder(const library::WorkspaceId& id);
     [[nodiscard]] LibraryDocumentError set_recursive(const library::WorkspaceId& id,
         bool recursive);
     [[nodiscard]] PlaylistImport import_m3u(const std::filesystem::path& path);
