@@ -20,6 +20,7 @@
 
 #include <fakes/provider.hpp>
 #include <qt/application/metadata/metadata_write_service.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/media/local/fingerprint.hpp>
 #include <wiola/qt/paths.hpp>

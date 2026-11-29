@@ -22,6 +22,7 @@
 #include <app/workspace/native_workspace_files.hpp>
 #include <app/workspace/workspace_reconciliation.hpp>
 #include <fixtures/temporary_directory.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/media/local/fingerprint.hpp>
 
 #include <gtest/gtest.h>

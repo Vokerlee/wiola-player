@@ -19,6 +19,7 @@
  */
 
 #include <qt/application/library/library_documents.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QCoreApplication>

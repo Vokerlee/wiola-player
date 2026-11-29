@@ -87,3 +87,8 @@ target_link_libraries(library_consumer_test PRIVATE wiola::library)
 wiola_apply_build_controls(library_consumer_test)
 
 add_test(NAME Library.Consumer COMMAND library_consumer_test)
+
+target_include_directories(
+    library_repository_transaction_test
+    PRIVATE "${PROJECT_SOURCE_DIR}/tests"
+)

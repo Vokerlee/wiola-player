@@ -21,51 +21,49 @@
 #pragma once
 
 #include "commit_receipt.hpp"
+#include "revision_delta.hpp"
 
-#include <wiola/library/in_memory_repository.hpp>
-
-#include <array>
 #include <functional>
+#include <memory>
 
 namespace wiola::library {
 
-/// Owner-thread transaction. Persistence sees a read-only candidate; failure restores all state,
-/// including identity allocators. No library record pointer may be retained across rollback.
+class LibraryRepository;
+class TransactionalRepository;
+
+/// Scoped owner-thread edit. Destruction abandons uncommitted work, including on exceptions.
+/// The repository outlives its edits. Persistence sees a frozen candidate; rejection restores
+/// records and identity allocators. Observer exceptions never roll back an accepted commit.
 class RepositoryTransaction final {
 public:
     using Persist = std::function<CommitResult(const LibraryRepository&)>;
-    RepositoryTransaction(InMemoryRepository& repository, Persist persist,
+
+    /// Storage-specific edit implementation. Its destructor rolls back unfinished work.
+    class Backend {
+    public:
+        virtual ~Backend() = default;
+        Backend(const Backend&) = delete;
+        Backend& operator=(const Backend&) = delete;
+        Backend(Backend&&) = delete;
+        Backend& operator=(Backend&&) = delete;
+        [[nodiscard]] virtual CommitResult commit() = 0;
+
+    protected:
+        Backend() = default;
+    };
+
+    RepositoryTransaction(TransactionalRepository& repository, Persist persist,
         CommitPriority priority = CommitPriority::ordinary);
-    ~RepositoryTransaction();
+    ~RepositoryTransaction() = default;
     RepositoryTransaction(const RepositoryTransaction&) = delete;
     RepositoryTransaction& operator=(const RepositoryTransaction&) = delete;
     RepositoryTransaction(RepositoryTransaction&&) = delete;
     RepositoryTransaction& operator=(RepositoryTransaction&&) = delete;
-    [[nodiscard]] CommitResult commit();
+
+    [[nodiscard]] CommitResult commit() { return backend_->commit(); }
 
 private:
-    enum class Phase {
-        editing,
-        committing,
-        finished,
-    };
-    void check_mutation() const;
-    void restore() noexcept;
-    InMemoryRepository& repository_;
-    friend class InMemoryRepository;
-    void touch_track(const MediaId& id);
-    void touch_playlist(const PlaylistId& id);
-    void touch_workspace(const WorkspaceId& id);
-    using Tracks = decltype(InMemoryRepository::State::tracks_);
-    using Playlists = decltype(InMemoryRepository::State::playlists_);
-    using Workspaces = decltype(InMemoryRepository::State::workspaces_);
-    std::map<MediaId, Tracks::node_type> tracks_;
-    std::map<PlaylistId, Playlists::node_type> playlists_;
-    std::map<WorkspaceId, Workspaces::node_type> workspaces_;
-    std::array<std::size_t, 4> allocators_;
-    Persist persist_;
-    CommitPriority priority_;
-    Phase phase_{Phase::editing};
+    std::unique_ptr<Backend> backend_;
 };
 
 } // namespace wiola::library

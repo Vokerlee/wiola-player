@@ -100,12 +100,13 @@ public:
     LibraryChanges& operator=(const LibraryChanges&) = delete;
     [[nodiscard]] Subscription observe(Observer observer);
 
-private:
-    friend class RepositoryTransaction;
+    /// Emitter operations for repository implementations; observers receive subscriptions only.
     void check_owner() const;
     // Observer exceptions cannot roll back committed data; notify other receivers before
     // rethrowing.
     void publish(LibraryChangeBatch batch);
+
+private:
     std::shared_ptr<State> state_;
 };
 

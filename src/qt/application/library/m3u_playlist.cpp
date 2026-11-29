@@ -21,6 +21,7 @@
 #include "m3u_playlist.hpp"
 
 #include <app/library/local_identity.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QLocale>

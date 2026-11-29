@@ -19,7 +19,7 @@
  */
 
 #include "in_memory_repository.hpp"
-#include "repository_transaction.hpp"
+#include "in_memory_transaction.hpp"
 #include "tags.hpp"
 
 #include <algorithm>
@@ -27,6 +27,12 @@
 #include <utility>
 
 namespace wiola::library {
+
+std::unique_ptr<RepositoryTransaction::Backend>
+InMemoryRepository::begin_edit(RepositoryTransaction::Persist persist, CommitPriority priority)
+{
+    return std::make_unique<InMemoryTransaction>(*this, std::move(persist), priority);
+}
 
 void InMemoryRepository::check_mutation() const
 {
@@ -116,11 +122,11 @@ bool InMemoryRepository::replace_all(const std::vector<TrackRecord>& tracks,
             for (const auto& [id, record] : next)
                 (transaction_->*touch)(id);
         };
-        remember(data_.tracks_, replacement.data_.tracks_, &RepositoryTransaction::touch_track);
+        remember(data_.tracks_, replacement.data_.tracks_, &InMemoryTransaction::touch_track);
         remember(data_.playlists_, replacement.data_.playlists_,
-            &RepositoryTransaction::touch_playlist);
+            &InMemoryTransaction::touch_playlist);
         remember(data_.workspaces_, replacement.data_.workspaces_,
-            &RepositoryTransaction::touch_workspace);
+            &InMemoryTransaction::touch_workspace);
     }
 
     data_.tracks_ = std::move(replacement.data_.tracks_);

@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <functional>
 #include <memory>
@@ -38,7 +38,7 @@ class SavedPlaylistCommands final {
 public:
     using Persist = library::RepositoryTransaction::Persist;
 
-    SavedPlaylistCommands(library::InMemoryRepository& repository, Persist persist);
+    SavedPlaylistCommands(library::TransactionalRepository& repository, Persist persist);
 
     [[nodiscard]] PlaylistCreation create(const std::string& name);
     [[nodiscard]] library::CommitResult rename(const library::PlaylistId& id,
@@ -49,7 +49,7 @@ public:
 private:
     [[nodiscard]] Persist persistence() const;
 
-    library::InMemoryRepository& repository_;
+    library::TransactionalRepository& repository_;
     std::shared_ptr<Persist> persist_;
 };
 

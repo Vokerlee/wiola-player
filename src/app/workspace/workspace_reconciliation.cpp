@@ -30,7 +30,7 @@
 namespace wiola::app {
 
 WorkspaceReconciliationResult
-WorkspaceReconciliation::reconcile(library::InMemoryRepository& repository,
+WorkspaceReconciliation::reconcile(library::TransactionalRepository& repository,
     const library::WorkspaceId& workspace, std::span<const WorkspaceScanEntry> entries) const
 {
     const auto* definition = repository.workspace(workspace);

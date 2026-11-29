@@ -45,7 +45,7 @@ checked_provider(std::shared_ptr<media::MediaProvider> provider,
 } // namespace
 
 MetadataWriteService::MetadataWriteService(QObject& owner,
-    std::shared_ptr<media::MediaProvider> provider, library::InMemoryRepository& repository,
+    std::shared_ptr<media::MediaProvider> provider, library::TransactionalRepository& repository,
     media::FileReplacement& replacement, library::RepositoryTransaction::Persist persist,
     Observer observer)
     : delivery_{owner}

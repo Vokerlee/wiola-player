@@ -22,6 +22,7 @@
 #include <qt/widgets/shell/saved_playlist_manager.hpp>
 #include <qt/widgets/tests/support/modal_answer.hpp>
 #include <wiola/app/library/saved_playlist_commands.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <QApplication>
 #include <QDir>

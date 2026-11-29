@@ -19,6 +19,7 @@
  */
 
 #include <qt/storage/library_store.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <QCoreApplication>
 #include <QFile>

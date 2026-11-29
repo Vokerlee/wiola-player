@@ -21,6 +21,7 @@
 #include "library_documents.hpp"
 
 #include <qt/storage/atomic_file_store.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QFileInfo>

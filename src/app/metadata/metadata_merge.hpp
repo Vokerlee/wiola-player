@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/repository.hpp>
 #include <wiola/media/metadata.hpp>
 
 namespace wiola::app {
@@ -28,7 +28,7 @@ namespace wiola::app {
 class MetadataMerge final {
 public:
     /// Returns true only when a stored embedded field actually changed.
-    [[nodiscard]] bool merge(library::InMemoryRepository& repository, const library::MediaId& media,
+    [[nodiscard]] bool merge(library::LibraryRepository& repository, const library::MediaId& media,
         const wiola::media::Metadata& learned) const;
 };
 

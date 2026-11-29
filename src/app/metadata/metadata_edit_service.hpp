@@ -24,7 +24,7 @@
 #include "metadata_edit_session.hpp"
 
 #include <wiola/library/metadata_patch.hpp>
-#include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <map>
 #include <memory>
@@ -74,7 +74,7 @@ public:
     using Persist = library::RepositoryTransaction::Persist;
     using Observer = std::function<void(const MetadataEditOutcome&)>;
 
-    MetadataEditService(library::InMemoryRepository& repository, Persist persist,
+    MetadataEditService(library::TransactionalRepository& repository, Persist persist,
         Observer observer = {}, MetadataConflictDetector::ReadFingerprint fingerprint = {});
     ~MetadataEditService();
     MetadataEditService(const MetadataEditService&) = delete;

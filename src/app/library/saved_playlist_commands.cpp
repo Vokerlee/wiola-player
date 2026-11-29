@@ -26,7 +26,7 @@
 
 namespace wiola::app {
 
-SavedPlaylistCommands::SavedPlaylistCommands(library::InMemoryRepository& repository,
+SavedPlaylistCommands::SavedPlaylistCommands(library::TransactionalRepository& repository,
     Persist persist)
     : repository_{repository}
     , persist_{std::make_shared<Persist>(std::move(persist))}

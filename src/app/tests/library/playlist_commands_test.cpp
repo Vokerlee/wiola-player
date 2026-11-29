@@ -19,8 +19,10 @@
  */
 
 #include <allocation_failure.hpp>
+#include <fakes/repository.hpp>
 #include <wiola/app/library/playlist_name.hpp>
 #include <wiola/app/library/saved_playlist_commands.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <gtest/gtest.h>
 
@@ -336,3 +338,22 @@ TEST(PlaylistCommands, RejectsAnEmptyPersistencePolicyBeforeAcceptingCommands)
 }
 
 } // namespace
+
+TEST(PlaylistCommands, UsesOnlyTheTransactionalCatalogPortForCreationAndRollback)
+{
+    wiola::testing::ForwardingRepository repository;
+    bool accept = true;
+    wiola::app::SavedPlaylistCommands commands{repository, [&](const auto& candidate) {
+                                                   EXPECT_EQ(&candidate, &repository);
+                                                   return accept;
+                                               }};
+
+    const auto playlist = commands.create("Portable");
+    ASSERT_TRUE(playlist.commit);
+    EXPECT_EQ(repository.change_revision(), 1U);
+
+    accept = false;
+    EXPECT_FALSE(commands.rename(playlist.id, "Rejected"));
+    EXPECT_EQ(repository.playlist(playlist.id)->name, "Portable");
+    EXPECT_EQ(repository.change_revision(), 1U);
+}

@@ -21,6 +21,7 @@
 #pragma once
 
 #include <qt/application/library/m3u_playlist.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/repository_transaction.hpp>
 
 namespace wiola::app {

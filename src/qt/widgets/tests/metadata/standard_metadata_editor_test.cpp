@@ -20,6 +20,7 @@
 
 #include <qt/widgets/metadata/standard_metadata_editor.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <QApplication>
 #include <gtest/gtest.h>

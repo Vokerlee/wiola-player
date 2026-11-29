@@ -20,6 +20,8 @@
 
 #include "library_store.hpp"
 
+#include <wiola/library/in_memory_repository.hpp>
+
 #include <utility>
 
 namespace wiola::persistence::qt {

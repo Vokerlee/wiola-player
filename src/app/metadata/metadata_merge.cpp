@@ -22,7 +22,7 @@
 
 namespace wiola::app {
 
-bool MetadataMerge::merge(library::InMemoryRepository& repository, const library::MediaId& media,
+bool MetadataMerge::merge(library::LibraryRepository& repository, const library::MediaId& media,
     const wiola::media::Metadata& learned) const
 {
     const library::TrackRecord* existing = repository.track(media);

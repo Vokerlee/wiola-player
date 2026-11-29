@@ -20,6 +20,7 @@
 
 #include <allocation_failure.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <gtest/gtest.h>
 

@@ -38,6 +38,7 @@
 #include <wiola/app/library/saved_playlist_commands.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
 #include <wiola/app/metadata/metadata_merge.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <optional>
 #endif

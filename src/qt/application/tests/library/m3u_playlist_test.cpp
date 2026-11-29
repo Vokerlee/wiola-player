@@ -20,6 +20,7 @@
 
 #include <app/library/local_identity.hpp>
 #include <qt/application/library/m3u_playlist.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QCoreApplication>

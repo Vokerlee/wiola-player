@@ -21,6 +21,7 @@
 #include <qt/storage/library_store.hpp>
 #include <wiola/app/library/playlist_name.hpp>
 #include <wiola/app/library/saved_playlist_commands.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <QCoreApplication>
 #include <QDir>
