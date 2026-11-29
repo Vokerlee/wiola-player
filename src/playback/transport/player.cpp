@@ -76,7 +76,7 @@ std::optional<units::Time> Player::total_time() const noexcept
 
 units::Time Player::time_played() const noexcept
 {
-    return spec_.time_per(worker_.position(output_->frames_played()));
+    return spec_.time_per(worker_.position(output_->progress().position()));
 }
 
 bool Player::playing() const noexcept

@@ -74,7 +74,7 @@ public:
     [[nodiscard]] PlaybackState state() const noexcept;
     [[nodiscard]] bool playing() const noexcept;
     [[nodiscard]] bool finished() const noexcept;
-    [[nodiscard]] pcm::Frames position(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] pcm::Frames position(pcm::Frames output_frames) const noexcept;
 
 private:
     Playback playback_;

@@ -263,7 +263,7 @@ TEST(Player, DrainsFramesReturnedTogetherWithEndOfStream)
     output->play(wiola::pcm::Frames{4});
     player.wait();
     EXPECT_EQ(player.state(), State::ended);
-    EXPECT_EQ(output->frames_played(), wiola::pcm::Frames{8});
+    EXPECT_EQ(output->progress().rendered, wiola::pcm::Frames{8});
     EXPECT_EQ(player.time_played(), units::Time{8.0 / 44100.0});
 }
 
@@ -431,7 +431,7 @@ TEST(Player, SeekMovesTheSource)
     player.wait();
 
     EXPECT_EQ(decoder->last_seek(), target);
-    EXPECT_EQ(rig.output->frames_played(), remaining);
+    EXPECT_EQ(rig.output->progress().rendered, remaining);
     EXPECT_EQ(player.state(), State::ended);
 }
 
@@ -1140,4 +1140,64 @@ TEST(Player, ReportsAFaultWhenTheDeviceStopsOnItsOwn)
 
     player.stop();
     player.wait();
+}
+
+TEST(Player, EndOfStreamWaitsForPresentationAndPositionUsesThePresentationClock)
+{
+    auto source = std::make_unique<wiola::testing::FakeDecoder>(wiola::pcm::Frames{8});
+    wiola::testing::Rig rig{std::move(source)};
+    rig.output->defer_presentation();
+    ASSERT_TRUE(rig.player.start());
+    rig.play_out();
+    ASSERT_TRUE(eventually([&] {
+        return rig.output->progress().rendered == wiola::pcm::Frames{8};
+    }));
+
+    EXPECT_EQ(rig.player.state(), State::playing);
+    EXPECT_EQ(rig.player.time_played(), units::Time{});
+    rig.output->present(wiola::pcm::Frames{4});
+    EXPECT_EQ(rig.player.time_played(), wiola::pcm::StreamSpec{}.time_per(wiola::pcm::Frames{4}));
+    EXPECT_EQ(rig.player.state(), State::playing);
+
+    rig.output->present(wiola::pcm::Frames{4});
+    rig.player.wait();
+    EXPECT_EQ(rig.player.state(), State::ended);
+    ASSERT_TRUE(rig.player.total_time());
+    EXPECT_EQ(rig.player.time_played(), *rig.player.total_time());
+}
+
+TEST(Player, StopInterruptsPresentationDrainWithoutWaitingForAnAcknowledgement)
+{
+    wiola::testing::Rig rig{std::make_unique<wiola::testing::FakeDecoder>(wiola::pcm::Frames{8})};
+    rig.output->defer_presentation();
+    ASSERT_TRUE(rig.player.start());
+    rig.play_out();
+    ASSERT_TRUE(eventually([&] {
+        return rig.output->progress().rendered == wiola::pcm::Frames{8};
+    }));
+
+    rig.player.stop();
+    rig.player.wait();
+    EXPECT_EQ(rig.player.state(), State::stopped);
+    EXPECT_FALSE(rig.output->running());
+    EXPECT_EQ(rig.output->progress().position(), wiola::pcm::Frames{});
+}
+
+TEST(Player, PresentationAcknowledgementCannotEndAPausedTrack)
+{
+    wiola::testing::Rig rig{std::make_unique<wiola::testing::FakeDecoder>(wiola::pcm::Frames{8})};
+    rig.output->defer_presentation();
+    ASSERT_TRUE(rig.player.start());
+    rig.play_out();
+    ASSERT_TRUE(eventually([&] {
+        return rig.output->progress().rendered == wiola::pcm::Frames{8};
+    }));
+    ASSERT_TRUE(rig.player.pause());
+    ASSERT_TRUE(eventually([&] { return !rig.output->running(); }));
+
+    rig.output->present(wiola::pcm::Frames{8});
+    EXPECT_EQ(rig.player.state(), State::paused);
+    ASSERT_TRUE(rig.player.resume());
+    rig.player.wait();
+    EXPECT_EQ(rig.player.state(), State::ended);
 }

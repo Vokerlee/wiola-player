@@ -396,11 +396,11 @@ TEST(PlaybackService, DestructionQuiescesActiveCallbacksBeforeItsProcessingStora
 
     const auto deadline{std::chrono::steady_clock::now() + std::chrono::seconds{5}};
 
-    while (device->frames_played() == wiola::pcm::Frames{} &&
+    while (device->progress().rendered == wiola::pcm::Frames{} &&
         std::chrono::steady_clock::now() < deadline)
         std::this_thread::yield();
 
-    ASSERT_GT(device->frames_played(), wiola::pcm::Frames{});
+    ASSERT_GT(device->progress().rendered, wiola::pcm::Frames{});
 
     service.reset();
 }

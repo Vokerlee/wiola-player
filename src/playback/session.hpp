@@ -172,6 +172,8 @@ public:
 
     [[nodiscard]] PlaybackState state() const noexcept;
     [[nodiscard]] bool playing() const noexcept;
+    /// Best available presentation position; falls back to callback-rendered material when
+    /// the supplied driver has no presentation clock. It is not guaranteed to be speaker time.
     [[nodiscard]] units::Time time_played() const noexcept;
     [[nodiscard]] std::optional<units::Time> total_time() const noexcept;
     [[nodiscard]] bool seekable() const noexcept;

@@ -9,7 +9,13 @@ target_compile_features(wiola_audio_output INTERFACE cxx_std_23)
 wiola_target_headers(
     wiola_audio_output
     wiola/audio
-    HEADERS source.hpp output.hpp output_connection.hpp stage.hpp
+    HEADERS
+        source.hpp
+        output.hpp
+        output_connection.hpp
+        output_progress.hpp
+        render_clock.hpp
+        stage.hpp
 )
 
 target_link_libraries(

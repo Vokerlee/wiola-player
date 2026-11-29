@@ -54,10 +54,10 @@ public:
     /// Worker-only submission and drain accounting for the current epoch.
     void submit(std::size_t num_samples) noexcept;
     [[nodiscard]] std::size_t num_pushed() const noexcept;
-    [[nodiscard]] bool drained(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] bool drained(pcm::Frames output_frames) const noexcept;
 
     /// A coherent requested or committed position for any reader.
-    [[nodiscard]] pcm::Frames position(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] pcm::Frames position(pcm::Frames output_frames) const noexcept;
 
 private:
     mutable std::mutex mutex_;

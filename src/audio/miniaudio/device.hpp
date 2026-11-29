@@ -21,6 +21,7 @@
 #pragma once
 
 #include <wiola/audio/output.hpp>
+#include <wiola/audio/render_clock.hpp>
 #include <wiola/audio/source.hpp>
 #include <wiola/media/stream_spec.hpp>
 
@@ -68,13 +69,12 @@ public:
     /// Whether the callback is being called. Shorthand for `state() == DeviceState::running`.
     [[nodiscard]] bool running() const noexcept override;
 
-    /// Frames of the source handed to the output since the last reset. Silence filled in on an
-    /// underrun is not among them; a decoder's own position runs ahead of this by whatever the
-    /// buffer is holding.
-    [[nodiscard]] pcm::Frames frames_played() const noexcept override;
+    /// Callback material count and estimated buffer drain; presentation is unavailable because
+    /// miniaudio's portable device API does not expose a hardware presentation cursor.
+    [[nodiscard]] OutputProgress progress() const noexcept override;
 
-    /// Callbacks that found the buffer short and had to emit silence.
-    [[nodiscard]] std::size_t num_underruns() const noexcept;
+    /// Callbacks requiring silence padding, including starvation and final drain padding.
+    [[nodiscard]] std::size_t num_padded_callbacks() const noexcept;
 
     [[nodiscard]] pcm::StreamSpec spec() const noexcept;
 
@@ -89,8 +89,8 @@ private:
 
     pcm::StreamSpec spec_{};
     Source& source_;
-    std::atomic<std::size_t> num_underruns_{0};
-    std::atomic<std::size_t> frames_played_{0};
+    std::atomic<std::size_t> num_padded_callbacks_{0};
+    RenderClock clock_;
     std::unique_ptr<Backend> backend_;
 };
 

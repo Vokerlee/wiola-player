@@ -21,6 +21,13 @@ function(wiola_audio_add_test target source dependency)
     gtest_discover_tests(${target})
 endfunction()
 
+wiola_audio_add_test(audio_render_clock_test render_clock_test.cpp wiola::audio_output)
+
+target_link_libraries(
+    audio_render_clock_test
+    PRIVATE wiola_test_allocation_failure Threads::Threads
+)
+
 wiola_audio_add_test(audio_stage_test stage_test.cpp wiola::audio_output)
 
 target_link_libraries(audio_stage_test PRIVATE wiola_test_allocation_failure)

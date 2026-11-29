@@ -60,11 +60,11 @@ public:
         [[nodiscard]] Claim claim() const noexcept;
 
         /// Playback starts again at `frame_index`, carrying out what `claim` held.
-        /// `frames_played` is what the output had counted by then, which is what the position is
+        /// `output_frames` is what the output had counted by then, which is what the position is
         /// measured from afterwards - the output's own count is never wound back, since the
         /// thread that plays it is the only one that may write it. What was counted before no
         /// longer applies.
-        void begin_at(pcm::Frames frame_index, pcm::Frames frames_played,
+        void begin_at(pcm::Frames frame_index, pcm::Frames output_frames,
             const Claim& claim) noexcept;
 
         /// Counts `num_samples` more as handed to the output.
@@ -74,7 +74,7 @@ public:
         [[nodiscard]] std::size_t num_pushed() const noexcept;
 
         /// Whether the output has consumed all complete frames submitted in this epoch.
-        [[nodiscard]] bool drained(pcm::Frames frames_played) const noexcept;
+        [[nodiscard]] bool drained(pcm::Frames output_frames) const noexcept;
 
     private:
         friend class Playhead;
@@ -94,17 +94,17 @@ public:
 
     /// Where playback is, given what the output says it has played. Any thread, with the request
     /// target, acknowledgement, and completed epoch read coherently.
-    [[nodiscard]] pcm::Frames position(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] pcm::Frames position(pcm::Frames output_frames) const noexcept;
 
 private:
     friend class Applier;
 
     /// Carrying seeks out is the applier's, above. Called only from there.
     [[nodiscard]] Claim claim() const noexcept;
-    void begin_at(pcm::Frames frame_index, pcm::Frames frames_played, const Claim& claim) noexcept;
+    void begin_at(pcm::Frames frame_index, pcm::Frames output_frames, const Claim& claim) noexcept;
     void push(std::size_t num_samples) noexcept;
     [[nodiscard]] std::size_t num_pushed() const noexcept;
-    [[nodiscard]] bool drained(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] bool drained(pcm::Frames output_frames) const noexcept;
 
     core::Claimable applier_taken_;
     SeekMailbox seeks_;
@@ -120,11 +120,11 @@ inline Playhead::Claim Playhead::Applier::claim() const noexcept
     return owner() ? owner()->claim() : Claim{};
 }
 
-inline void Playhead::Applier::begin_at(pcm::Frames frame_index, pcm::Frames frames_played,
+inline void Playhead::Applier::begin_at(pcm::Frames frame_index, pcm::Frames output_frames,
     const Claim& claim) noexcept
 {
     if (owner())
-        owner()->begin_at(frame_index, frames_played, claim);
+        owner()->begin_at(frame_index, output_frames, claim);
 }
 
 inline void Playhead::Applier::push(std::size_t num_samples) noexcept
@@ -138,9 +138,9 @@ inline std::size_t Playhead::Applier::num_pushed() const noexcept
     return owner() ? owner()->num_pushed() : 0;
 }
 
-inline bool Playhead::Applier::drained(pcm::Frames frames_played) const noexcept
+inline bool Playhead::Applier::drained(pcm::Frames output_frames) const noexcept
 {
-    return owner() && owner()->drained(frames_played);
+    return owner() && owner()->drained(output_frames);
 }
 
 inline Playhead::Applier Playhead::applier() noexcept

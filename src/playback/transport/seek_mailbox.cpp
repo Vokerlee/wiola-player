@@ -70,19 +70,19 @@ std::size_t SeekMailbox::num_pushed() const noexcept
     return epoch_.num_pushed();
 }
 
-bool SeekMailbox::drained(pcm::Frames frames_played) const noexcept
+bool SeekMailbox::drained(pcm::Frames output_frames) const noexcept
 {
-    return epoch_.drained(frames_played);
+    return epoch_.drained(output_frames);
 }
 
-pcm::Frames SeekMailbox::position(pcm::Frames frames_played) const noexcept
+pcm::Frames SeekMailbox::position(pcm::Frames output_frames) const noexcept
 {
     const std::lock_guard lock{mutex_};
 
     if (requested_ != applied_)
         return target_;
 
-    return epoch_.position(frames_played);
+    return epoch_.position(output_frames);
 }
 
 } // namespace wiola::engine

@@ -116,7 +116,10 @@ public:
 
     bool running() const noexcept override { return running_.load(); }
 
-    Frames frames_played() const noexcept override { return {}; }
+    wiola::audio::OutputProgress progress() const noexcept override
+    {
+        return wiola::audio::OutputProgress::immediate({});
+    }
 
 private:
     bool start() noexcept override

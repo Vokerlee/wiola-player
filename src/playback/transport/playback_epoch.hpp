@@ -49,14 +49,15 @@ public:
     /// Samples submitted in this epoch, including an incomplete trailing frame.
     [[nodiscard]] std::size_t num_pushed() const noexcept;
 
-    /// Whether the output has consumed every complete frame submitted in this epoch.
-    [[nodiscard]] bool drained(pcm::Frames frames_played) const noexcept;
+    /// Whether callbacks consumed every complete frame queued in this epoch. This does not
+    /// acknowledge downstream device drain; the transport checks OutputProgress separately.
+    [[nodiscard]] bool drained(pcm::Frames output_frames) const noexcept;
 
-    /// The source position corresponding to the output's monotonic count.
-    [[nodiscard]] pcm::Frames position(pcm::Frames frames_played) const noexcept;
+    /// The source position corresponding to a presentation count, or a rendered fallback.
+    [[nodiscard]] pcm::Frames position(pcm::Frames output_frames) const noexcept;
 
 private:
-    [[nodiscard]] pcm::Frames consumed(pcm::Frames frames_played) const noexcept;
+    [[nodiscard]] pcm::Frames consumed(pcm::Frames output_frames) const noexcept;
 
     std::size_t num_channels_;
     std::size_t source_start_{0};
