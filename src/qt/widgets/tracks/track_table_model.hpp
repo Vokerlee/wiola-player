@@ -109,6 +109,12 @@ public:
 
     void show_tag_keys(std::vector<std::string> keys);
     bool set_view_state(TrackViewState state);
+    void set_custom_tags_visible(bool visible);
+
+    [[nodiscard]] bool custom_tags_visible() const noexcept { return custom_tags_visible_; }
+
+    /// The saved state remains intact while unavailable controls do not affect projection.
+    [[nodiscard]] TrackViewState effective_view_state() const;
 
     [[nodiscard]] const TrackViewState& view_state() const noexcept { return state_; }
 
@@ -149,6 +155,7 @@ private:
     const library::LibraryRepository* repository_{nullptr};
     std::vector<std::string> tag_columns_;
     TrackViewState state_;
+    bool custom_tags_visible_{true};
     const app::SearchIndex* search_{nullptr};
     std::optional<std::uint64_t> search_revision_;
 };

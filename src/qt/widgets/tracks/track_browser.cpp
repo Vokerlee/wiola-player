@@ -77,7 +77,7 @@ TrackBrowser::TrackBrowser(TrackCapabilities capabilities, QWidget* parent)
     auto* edit = new QPushButton{"Edit track…", this};
     edit->setObjectName("editSelectedTrack");
     edit->setEnabled(false);
-    tools->addWidget(edit);
+    tools->addWidget(edit, 0, Qt::AlignRight);
     layout->addLayout(tools);
     connect(edit, &QPushButton::clicked, this, &TrackBrowser::edit_requested);
     connect(this, &TrackBrowser::selection_changed, edit,
@@ -121,6 +121,14 @@ TrackBrowser::~TrackBrowser()
         search_->on_changed({});
     if (filters_)
         filters_->on_edit({});
+}
+
+void TrackBrowser::set_custom_tags_visible(bool visible)
+{
+    filters_->set_available(visible);
+    search_->set_custom_tags_visible(visible);
+    table_->set_custom_tags_visible(visible);
+    update_results();
 }
 
 void TrackBrowser::apply_query(library::SearchQuery query)

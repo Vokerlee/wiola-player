@@ -82,6 +82,7 @@ public:
         model_.set_current(std::move(current));
     }
 
+    void set_custom_tags_visible(bool visible);
     bool set_view_state(TrackViewState state);
 
     [[nodiscard]] const TrackViewState& view_state() const noexcept { return model_.view_state(); }

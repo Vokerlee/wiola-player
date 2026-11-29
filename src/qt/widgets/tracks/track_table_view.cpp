@@ -554,6 +554,14 @@ void TrackTableView::restore_columns()
     update_sort_indicator();
 }
 
+void TrackTableView::set_custom_tags_visible(bool visible)
+{
+    model_.set_custom_tags_visible(visible);
+    rebuild_tag_actions();
+    update_tag_columns();
+    emit view_state_changed();
+}
+
 void TrackTableView::rebuild_tag_actions()
 {
     for (QAction* action : tag_actions_) {
@@ -568,6 +576,7 @@ void TrackTableView::rebuild_tag_actions()
     for (const std::string& key : available_tags_) {
         QAction* visible = new QAction{"Tag: " + QString::fromStdString(key), horizontalHeader()};
         visible->setProperty("tagKey", QString::fromStdString(key));
+        visible->setVisible(model_.custom_tags_visible());
         visible->setCheckable(true);
         visible->setChecked(std::ranges::any_of(visible_tags_, [&](const std::string& shown) {
             return library::normalized_tag_text(shown) == library::normalized_tag_text(key);
@@ -682,12 +691,14 @@ void TrackTableView::sort_column(int column, bool extend)
 
 void TrackTableView::update_sort_indicator()
 {
-    if (view_state().sort_keys.empty()) {
+    const auto state = model_.effective_view_state();
+
+    if (state.sort_keys.empty()) {
         horizontalHeader()->setSortIndicatorShown(false);
         return;
     }
 
-    const TrackSortKey& primary = view_state().sort_keys.front();
+    const TrackSortKey& primary = state.sort_keys.front();
     int column = -1;
 
     for (int section = 0; section < model_.columnCount(); ++section) {

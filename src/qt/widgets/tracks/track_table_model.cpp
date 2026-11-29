@@ -107,8 +107,10 @@ void TrackTableModel::reproject(bool coalesce)
     static_cast<void>(refresh_search_revision());
     ++statistics_.queries;
 
+    const auto state = effective_view_state();
+
     if (source_rows_.size() < asynchronous_projection_threshold ||
-        (!track_query_active(state_.query) && state_.sort_keys.empty())) {
+        (!track_query_active(state.query) && state.sort_keys.empty())) {
         projection_timer_.stop();
 
         if (projector_)
@@ -178,7 +180,7 @@ void TrackTableModel::request_projection()
         });
 
     projection_pending_ = true;
-    projection_generation_ = projector_->request(projection_input(), state_);
+    projection_generation_ = projector_->request(projection_input(), effective_view_state());
 }
 
 int TrackTableModel::rowCount(const QModelIndex& parent) const
@@ -321,7 +323,7 @@ void TrackTableModel::show_rows(const std::vector<TrackRow>& tracks,
 
         update_rows(changed);
 
-        if (changed.empty() && search_changed && track_query_active(state_.query))
+        if (changed.empty() && search_changed && track_query_active(effective_view_state().query))
             reproject(true);
 
         set_current(std::move(current));
@@ -426,7 +428,9 @@ void TrackTableModel::update_rows(const std::vector<TrackRow>& changed)
 
     snapshot_.reset();
 
-    if (!track_query_active(state_.query) && state_.sort_keys.empty()) {
+    const auto state = effective_view_state();
+
+    if (!track_query_active(state.query) && state.sort_keys.empty()) {
         ++statistics_.commits;
         for (const auto position : updated) {
             const auto& row = source_rows_[position];
@@ -606,6 +610,9 @@ void TrackTableModel::show_library(const library::LibraryRepository& repository)
 
 void TrackTableModel::show_tag_keys(std::vector<std::string> keys)
 {
+    if (!custom_tags_visible_)
+        keys.clear();
+
     std::vector<std::string> columns;
 
     for (const std::string& key : keys) {
@@ -640,6 +647,33 @@ void TrackTableModel::show_tag_keys(std::vector<std::string> keys)
     }
 }
 
+void TrackTableModel::set_custom_tags_visible(bool visible)
+{
+    if (custom_tags_visible_ == visible)
+        return;
+
+    custom_tags_visible_ = visible;
+
+    if (!visible)
+        show_tag_keys({});
+
+    reproject();
+}
+
+TrackViewState TrackTableModel::effective_view_state() const
+{
+    auto state = state_;
+
+    if (!custom_tags_visible_) {
+        state.query.tags.clear();
+        state.query.filters.clear();
+        std::erase_if(state.sort_keys,
+            [](const auto& key) { return key.field == TrackSortField::custom_tag; });
+    }
+
+    return state;
+}
+
 bool TrackTableModel::set_view_state(TrackViewState state)
 {
     state = normalized_track_view_state(std::move(state));
@@ -655,7 +689,9 @@ bool TrackTableModel::set_view_state(TrackViewState state)
 
 std::vector<TrackRow> TrackTableModel::visible_rows() const
 {
-    return apply_track_view(source_rows_, repository_, state_.query, state_.sort_keys, search_);
+    const auto state = effective_view_state();
+
+    return apply_track_view(source_rows_, repository_, state.query, state.sort_keys, search_);
 }
 
 std::optional<TrackRowId> TrackTableModel::row_id(const QModelIndex& index) const

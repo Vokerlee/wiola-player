@@ -20,9 +20,11 @@
 
 #include <app/library/search_index.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 
 #include <QAction>
 #include <QApplication>
+#include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -295,6 +297,87 @@ TEST(TrackBrowser, IndexedSearchUsesCanonicalMediaAndPreservesOccurrenceDuplicat
     index.upsert(record);
     browser.show_rows({second, first});
     EXPECT_EQ(browser.table().visible_count(), 0);
+}
+
+TEST(TrackBrowser, HiddenCustomTagsSuspendSavedQueriesColumnsAndSortingWithoutDiscardingThem)
+{
+    wiola::library::InMemoryRepository repository;
+    wiola::library::TrackRecord first;
+    first.id = {"first"};
+    first.embedded.title = "Alpha";
+    first.tags = {
+        {wiola::library::TagId{"first-mood"}, "Mood", "Z"}
+    };
+
+    auto second = first;
+    second.id = {"second"};
+    second.embedded.title = "Beta";
+    second.tags = {
+        {wiola::library::TagId{"second-mood"}, "Mood", "A"}
+    };
+
+    ASSERT_TRUE(repository.put_track(first));
+    ASSERT_TRUE(repository.put_track(second));
+
+    TrackRow first_row;
+    first_row.id = wiola::library::PlaylistEntryId{"first-entry"};
+    first_row.media = first.id;
+    first_row.metadata = first.embedded;
+
+    auto second_row = first_row;
+    second_row.id = wiola::library::PlaylistEntryId{"second-entry"};
+    second_row.media = second.id;
+    second_row.metadata = second.embedded;
+
+    TrackBrowser browser{TrackCapabilities::playlist()};
+    browser.show_rows({first_row, second_row});
+    browser.show_library(repository);
+
+    const auto source_order = browser.table().displayed_rows();
+    QAction* mood = nullptr;
+
+    for (auto* item : browser.table().horizontalHeader()->actions())
+        if (item->property("tagKey").toString() == "Mood")
+            mood = item;
+
+    ASSERT_NE(mood, nullptr);
+    mood->setChecked(true);
+
+    TrackViewState state;
+    state.query.tags = "not present";
+    state.query.filters = {
+        {"Mood", "missing", wiola::library::TagFilterMode::include}
+    };
+    state.sort_keys = {TrackSortKey::for_tag("Mood")};
+    browser.set_view_state(state);
+
+    const auto saved = browser.capture_browser_state();
+    EXPECT_EQ(browser.table().visible_count(), 0);
+
+    browser.set_custom_tags_visible(false);
+    browser.restore_browser_state(saved);
+    browser.table().finish_browser_restore();
+
+    EXPECT_EQ(browser.table().visible_count(), 2);
+    EXPECT_EQ(browser.table().displayed_rows(), source_order);
+    EXPECT_EQ(browser.table().model()->columnCount(), StandardTrackColumn::num_columns);
+    EXPECT_EQ(browser.capture_browser_state().view, saved.view);
+    EXPECT_EQ(browser.capture_browser_state().columns, saved.columns);
+
+    for (auto* item : browser.table().horizontalHeader()->actions())
+        if (item->property("tagKey").isValid())
+            EXPECT_FALSE(item->isVisible());
+
+    state.query.title = "Beta";
+    browser.set_view_state(state);
+    EXPECT_EQ(browser.table().visible_count(), 1);
+    EXPECT_EQ(repository.track(first.id)->tags, first.tags);
+    EXPECT_EQ(repository.track(second.id)->tags, second.tags);
+
+    browser.set_custom_tags_visible(true);
+    EXPECT_EQ(browser.table().visible_count(), 0);
+    EXPECT_EQ(browser.table().model()->columnCount(), StandardTrackColumn::num_columns + 1);
+    EXPECT_EQ(browser.capture_browser_state().columns, saved.columns);
 }
 
 } // namespace

@@ -50,6 +50,7 @@ public:
 
     explicit TagFilterPanel(QWidget* parent = nullptr);
 
+    void set_available(bool available);
     void on_edit(Observer observer);
     void show_filters(std::vector<library::TagFilter> filters);
     void suggest_keys(const std::vector<std::string>& keys);
@@ -71,6 +72,7 @@ private:
     std::vector<library::TagFilter> shown_;
     std::vector<QPushButton*> chip_buttons_;
     Observer observer_;
+    bool available_{true};
 };
 
 } // namespace wiola::gui

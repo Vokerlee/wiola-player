@@ -51,6 +51,7 @@ public:
     }
 
     void set_view_state(TrackViewState state);
+    void set_custom_tags_visible(bool visible);
 
     void set_tag_keys(const std::vector<std::string>& keys) { filters_->suggest_keys(keys); }
 

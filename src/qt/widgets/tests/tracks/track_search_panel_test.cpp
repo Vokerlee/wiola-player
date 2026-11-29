@@ -83,6 +83,33 @@ TEST(TrackSearchPanel, ResetClearsEveryField)
     EXPECT_TRUE(query->album.empty());
 }
 
+TEST(TrackSearchPanel, HiddenTagSearchKeepsSavedValuesAndStandardSearchAvailable)
+{
+    wiola::gui::TrackSearchPanel panel;
+    panel.set_custom_tags_visible(false);
+    panel.show_query({.tags = "saved mood"});
+    panel.show();
+
+    auto* more = panel.findChild<QToolButton*>("advancedTrackSearch");
+    auto* tags = panel.findChild<QLineEdit*>("searchTags");
+
+    ASSERT_NE(more, nullptr);
+    ASSERT_NE(tags, nullptr);
+    EXPECT_FALSE(more->isChecked());
+    EXPECT_EQ(tags->text(), "saved mood");
+
+    more->setChecked(true);
+    QApplication::processEvents();
+
+    EXPECT_FALSE(tags->isVisible());
+    EXPECT_TRUE(panel.findChild<QLineEdit*>("searchArtist")->isVisible());
+    EXPECT_TRUE(panel.findChild<QLineEdit*>("searchAlbum")->isVisible());
+
+    panel.set_custom_tags_visible(true);
+    EXPECT_TRUE(tags->isVisible());
+    EXPECT_EQ(tags->text(), "saved mood");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
