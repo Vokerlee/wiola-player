@@ -66,7 +66,7 @@ public:
     /// Validates a complete snapshot before replacing any current records.
     bool replace_all(const std::vector<TrackRecord>& tracks,
         const std::vector<PlaylistRecord>& playlists,
-        const std::vector<WorkspaceRecord>& workspaces);
+        const std::vector<WorkspaceRecord>& workspaces) override;
 
     PlaylistId create_playlist(std::string name) override;
     bool put_playlist(PlaylistRecord playlist) override;

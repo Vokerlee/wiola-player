@@ -20,7 +20,7 @@
 
 #include "library_store.hpp"
 
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <utility>
 
@@ -116,7 +116,7 @@ LibraryStoreResult LibraryStore::save(const library::LibrarySnapshot& snapshot)
 }
 
 LibraryStoreResult restore_repository(const LibraryStore& storage,
-    library::InMemoryRepository& repository)
+    library::TransactionalRepository& repository)
 {
     library::LibrarySnapshot snapshot;
     const auto result = storage.load(snapshot);

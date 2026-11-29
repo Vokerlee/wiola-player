@@ -21,14 +21,14 @@
 #include "library_documents.hpp"
 
 #include <qt/storage/atomic_file_store.hpp>
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QFileInfo>
 
 namespace wiola::app {
 
-LibraryDocuments::LibraryDocuments(library::InMemoryRepository& repository,
+LibraryDocuments::LibraryDocuments(library::TransactionalRepository& repository,
     library::RepositoryTransaction::Persist persist)
     : repository_{repository}
     , persist_{std::move(persist)}
@@ -88,15 +88,15 @@ PlaylistImport LibraryDocuments::import_m3u(const std::filesystem::path& path)
         return {LibraryDocumentError::read_failed, {}};
 
     const QFileInfo info{platform::qt::QtPathAdapter::to_qt(path)};
-    library::RepositoryTransaction transaction{repository_, persist_};
     library::PlaylistId id;
+    const auto imported = M3uPlaylist::import_playlist(repository_, persist_, path.parent_path(),
+        info.completeBaseName().toStdString(), input.bytes, id);
 
-    if (M3uPlaylist::import_playlist(repository_, path.parent_path(),
-            info.completeBaseName().toStdString(), input.bytes, id) != M3uError::none)
-        return {LibraryDocumentError::invalid, {}};
-
-    if (!transaction.commit())
+    if (imported == M3uError::write_failed)
         return {LibraryDocumentError::write_failed, {}};
+
+    if (imported != M3uError::none)
+        return {LibraryDocumentError::invalid, {}};
 
     return {LibraryDocumentError::none, id};
 }

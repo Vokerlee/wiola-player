@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fakes/repository.hpp>
 #include <qt/application/library/library_documents.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
@@ -116,6 +117,27 @@ TEST(LibraryDocuments, OversizedSparseImportIsRejectedWithoutAllocatingOrCreatin
 }
 
 } // namespace
+
+TEST(LibraryDocuments, LateMalformedImportDoesNotPersistOrRetainPartialRecords)
+{
+    QTemporaryDir directory;
+    QFile file{directory.filePath("malformed.m3u8")};
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    file.write("#EXTM3U\ntrack.mp3\n#EXTINF:broken\n");
+    file.close();
+
+    wiola::testing::ForwardingRepository repository;
+    unsigned saves = 0;
+    app::LibraryDocuments documents{repository, [&](const auto&) {
+                                        ++saves;
+                                        return true;
+                                    }};
+    EXPECT_EQ(documents.import_m3u(platform::qt::QtPathAdapter::from_qt(file.fileName())).error,
+        app::LibraryDocumentError::invalid);
+    EXPECT_EQ(saves, 0U);
+    EXPECT_TRUE(repository.tracks().empty());
+    EXPECT_TRUE(repository.playlists().empty());
+}
 
 int main(int argc, char** argv)
 {

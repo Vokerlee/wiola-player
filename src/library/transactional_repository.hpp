@@ -30,6 +30,11 @@ namespace wiola::library {
 /// rollback. Edits are exclusive; commit freezes mutation until persistence accepts/rejects.
 class TransactionalRepository : public LibraryRepository {
 public:
+    /// Atomic validated catalog replacement for restore/import; invalid input changes nothing.
+    virtual bool replace_all(const std::vector<TrackRecord>& tracks,
+        const std::vector<PlaylistRecord>& playlists,
+        const std::vector<WorkspaceRecord>& workspaces) = 0;
+
     [[nodiscard]] virtual LibraryChanges::Subscription
     observe(LibraryChanges::Observer observer) = 0;
     [[nodiscard]] virtual std::uint64_t change_revision() const noexcept = 0;

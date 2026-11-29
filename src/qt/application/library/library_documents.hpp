@@ -21,8 +21,8 @@
 #pragma once
 
 #include <qt/application/library/m3u_playlist.hpp>
-#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/repository_transaction.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 namespace wiola::app {
 
@@ -47,7 +47,7 @@ struct PlaylistImport {
 /// Transactional document use cases. Views never construct repository transactions.
 class LibraryDocuments final {
 public:
-    LibraryDocuments(library::InMemoryRepository& repository,
+    LibraryDocuments(library::TransactionalRepository& repository,
         library::RepositoryTransaction::Persist persist);
     [[nodiscard]] WorkspaceCreation open_folder(const std::filesystem::path& root);
     [[nodiscard]] LibraryDocumentError set_recursive(const library::WorkspaceId& id,
@@ -57,7 +57,7 @@ public:
         const std::filesystem::path& path) const;
 
 private:
-    library::InMemoryRepository& repository_;
+    library::TransactionalRepository& repository_;
     library::RepositoryTransaction::Persist persist_;
 };
 

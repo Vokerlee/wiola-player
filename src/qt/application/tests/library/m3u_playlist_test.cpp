@@ -19,6 +19,7 @@
  */
 
 #include <app/library/local_identity.hpp>
+#include <fakes/repository.hpp>
 #include <qt/application/library/m3u_playlist.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
@@ -73,8 +74,10 @@ TEST_F(M3uPlaylist, RoundTripsUtf8RelativePathsAndDuplicateOccurrences)
     wiola::library::InMemoryRepository imported;
     wiola::library::PlaylistId restored;
 
-    ASSERT_EQ(wiola::app::M3uPlaylist::import_playlist(imported, path(""), "Imported", encoded,
-                  restored),
+    ASSERT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  imported, [](const auto&) { return true; }, path(""), "Imported", encoded,
+                  restored
+              ),
         wiola::app::M3uError::none);
 
     const auto* saved = imported.playlist(restored);
@@ -93,8 +96,10 @@ TEST_F(M3uPlaylist, AcceptsCrlfCommentsAndRetainsMissingEntries)
     wiola::library::InMemoryRepository repository;
     wiola::library::PlaylistId imported;
 
-    ASSERT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, path(""), "Missing",
-                  "#EXTM3U\r\n# comment\r\n\r\nmissing.wav\r\n", imported),
+    ASSERT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), "Missing",
+                  "#EXTM3U\r\n# comment\r\n\r\nmissing.wav\r\n", imported
+              ),
         wiola::app::M3uError::none);
 
     const auto* saved = repository.playlist(imported);
@@ -114,11 +119,15 @@ TEST_F(M3uPlaylist, RejectsInvalidUtf8AndMalformedExtinfWithoutPartialChanges)
     wiola::library::InMemoryRepository repository;
     wiola::library::PlaylistId imported;
 
-    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, path(""), "Invalid",
-                  QByteArray{"\xC3\x28", 2}, imported),
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), "Invalid",
+                  QByteArray{"\xC3\x28", 2}, imported
+              ),
         wiola::app::M3uError::malformed);
-    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, path(""), "Invalid",
-                  "#EXTINF:not-a-duration,Title\nfile.wav\n", imported),
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), "Invalid",
+                  "#EXTINF:not-a-duration,Title\nfile.wav\n", imported
+              ),
         wiola::app::M3uError::malformed);
     EXPECT_TRUE(repository.playlists().empty());
     EXPECT_TRUE(repository.tracks().empty());
@@ -130,8 +139,10 @@ TEST_F(M3uPlaylist, BoundsInputBeforeParsing)
     wiola::library::PlaylistId imported;
     const QByteArray oversized(16 * 1024 * 1024 + 1, 'x');
 
-    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, path(""), "Large", oversized,
-                  imported),
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), "Large", oversized,
+                  imported
+              ),
         wiola::app::M3uError::too_large);
     EXPECT_TRUE(repository.playlists().empty());
 }
@@ -158,10 +169,15 @@ TEST_F(M3uPlaylist, InvalidExportFactsAndImportNamesPreserveCallerState)
     EXPECT_EQ(output, "Keep previous export");
 
     library::PlaylistId imported{"unchanged"};
-    EXPECT_EQ(app::M3uPlaylist::import_playlist(repository, path(""), " ", "file.wav\n", imported),
+    EXPECT_EQ(app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), " ", "file.wav\n",
+                  imported
+              ),
         app::M3uError::invalid_record);
-    EXPECT_EQ(app::M3uPlaylist::import_playlist(repository, path(""), "Invalid",
-                  "#EXTINF:1\nfile.wav\n", imported),
+    EXPECT_EQ(app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, path(""), "Invalid",
+                  "#EXTINF:1\nfile.wav\n", imported
+              ),
         app::M3uError::malformed);
     EXPECT_EQ(imported.value, "unchanged");
     EXPECT_EQ(repository.playlists().size(), 1);
@@ -176,4 +192,41 @@ int main(int argc, char** argv)
     QCoreApplication application{argc, argv};
 
     return RUN_ALL_TESTS();
+}
+
+TEST(M3uRepositoryPort, IndependentCatalogRollsBackParsingAndPersistenceFailures)
+{
+    wiola::testing::ForwardingRepository repository;
+    wiola::library::PlaylistId output{"unchanged"};
+    const QByteArray valid{"#EXTM3U\n#EXTINF:1,Artist - Song\ntrack.mp3\n"};
+    const auto reject = [](const auto&) {
+        return false;
+    };
+
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, reject, std::filesystem::path{},
+                  "Rejected", valid, output),
+        wiola::app::M3uError::write_failed);
+    EXPECT_TRUE(repository.tracks().empty());
+    EXPECT_TRUE(repository.playlists().empty());
+    EXPECT_EQ(output.value, "unchanged");
+    EXPECT_EQ(repository.change_revision(), 0U);
+
+    const QByteArray malformed{"#EXTM3U\ntrack.mp3\n#EXTINF:broken\nother.mp3\n"};
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, std::filesystem::path{},
+                  "Malformed", malformed, output
+              ),
+        wiola::app::M3uError::malformed);
+    EXPECT_TRUE(repository.tracks().empty());
+    EXPECT_TRUE(repository.playlists().empty());
+    EXPECT_EQ(output.value, "unchanged");
+
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(
+                  repository, [](const auto&) { return true; }, std::filesystem::path{}, "Imported",
+                  valid, output
+              ),
+        wiola::app::M3uError::none);
+    ASSERT_NE(repository.playlist(output), nullptr);
+    EXPECT_EQ(repository.playlist(output)->entries.size(), 1U);
+    EXPECT_EQ(repository.change_revision(), 1U);
 }

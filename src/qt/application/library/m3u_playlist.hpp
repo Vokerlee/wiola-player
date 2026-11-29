@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <wiola/library/in_memory_repository.hpp>
+#include <wiola/library/transactional_repository.hpp>
 
 #include <QByteArray>
 
@@ -35,6 +35,7 @@ enum class M3uError {
     malformed,
     limit_exceeded,
     invalid_record,
+    write_failed,
 };
 
 class M3uPlaylist final {
@@ -42,9 +43,9 @@ public:
     [[nodiscard]] static M3uError export_playlist(const library::LibraryRepository& repository,
         const library::PlaylistId& id, const std::filesystem::path& directory, QByteArray& output);
 
-    [[nodiscard]] static M3uError import_playlist(library::InMemoryRepository& repository,
-        const std::filesystem::path& directory, const std::string& name, QByteArrayView input,
-        library::PlaylistId& output);
+    [[nodiscard]] static M3uError import_playlist(library::TransactionalRepository& repository,
+        library::RepositoryTransaction::Persist persist, const std::filesystem::path& directory,
+        const std::string& name, QByteArrayView input, library::PlaylistId& output);
 };
 
 } // namespace wiola::app
