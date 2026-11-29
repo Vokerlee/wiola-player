@@ -2,11 +2,15 @@
 
 # Wiola Player
 
-Wiola is a small desktop music player with a playlist, track metadata and artwork, seeking,
-repeat/shuffle modes, volume control, and a ten-band equalizer. On Windows, the player is one
-executable: no installer and no DLLs to place beside it.
+Wiola is a desktop music player with saved playlists, a temporary play queue, folder browsing,
+track tags and artwork, and a ten-band equalizer. Make it your own with resizable panels,
+customizable layouts, and built-in or custom themes. On Windows, the player is one executable:
+no installer and no DLLs to place beside it.
 
-<img src="assets/wiola-demo.png" alt="wiola-player playing a track on Windows" width="410">
+<img src="assets/wiola-player-midnight.png" alt="Wiola in the Midnight theme, with saved playlists, track search, and playback controls" width="1000">
+
+Current development build on Linux, using demo tracks. The latest published release may look
+different.
 
 ## Run it on Windows
 
@@ -14,7 +18,7 @@ executable: no installer and no DLLs to place beside it.
    [`wiola-player.exe`](https://github.com/Vokerlee/wiola-player/releases/latest/download/wiola-player.exe)
    from the [latest release](https://github.com/Vokerlee/wiola-player/releases/latest).
 2. Double-click it.
-3. Press **Open** and choose one or more audio files.
+3. Press **Open tracks** and choose one or more audio files.
 
 There is no setup. Delete the executable when you are done with it.
 
@@ -40,17 +44,28 @@ playable.
 
 ## Using the player
 
-- **Open** replaces the current playlist with the selected files; **Add** appends to it.
-- **Remove** takes the selected entry out of the playlist, and **Clear** empties it.
-- **Play/Pause/Resume**, **Stop**, and the previous/next buttons control playback.
-- Click the position bar to seek through the current track.
-- **Repeat** cycles through the repeat modes, and **Shuffle** changes the playback order.
-- The volume slider controls gain; **+** allows amplification up to 140%.
-- **EQ** opens the ten-band equalizer, with up to ±12 dB adjustment per band.
-- Track tags and attached artwork appear in the playlist when available.
+- **Open tracks** replaces the temporary **Play queue**; **Add** appends tracks to it.
+- Use **+ New playlist** in the library sidebar to create a saved playlist. Right-click tracks to
+  add or move them to a playlist, or add them to the play queue.
+- Open a music folder with **File → Open folder...**. Saved playlists and folders remain available
+  in the sidebar between sessions.
+- Double-click a track or press **Enter** to play it. Use the centered previous, play/pause, and
+  next controls, or click the position bar to seek.
+- Search by title, open **More filters** for artist and album, or use **Filter by tags**. Click a
+  column heading to sort the track list.
+- Select a track and choose **Edit track...** to edit its details and custom tags. Changes can be
+  kept in the application; saving metadata into the audio file is an explicit action where the
+  format supports it.
+- **Repeat**, **Shuffle**, volume, and **EQ** stay beside the playback controls. The ten-band
+  equalizer offers up to ±12 dB per band; **+** allows volume amplification up to 140%.
+- Choose a preset under **View → Theme**, or use **Customize theme...**, **Import theme...**, and
+  **Export theme...** to create and share your own. Layout editing and import/export are under
+  **Tools**. Library and track-details panels can be resized and moved.
 
-The playlist, volume, and equalizer settings are restored for the next run. The window remains
-responsive while tracks and their metadata are opened.
+<img src="assets/wiola-player-light.png" alt="Wiola in the light theme, showing a saved playlist and the track-details editor beside the playback controls" width="1000">
+
+Saved playlists, library edits, appearance, volume, and equalizer settings are restored for the
+next run. Track reading and folder scanning run in the background.
 
 ## Command-line flags
 
@@ -67,7 +82,7 @@ The short forms are `-h` and `-v`.
 ## Contributing
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) for build and test instructions. Developers working on
-audio formats can continue with the [codec guide](src/codec/README.md).
+audio formats can continue with the [codec guide](src/media/codecs/README.md).
 
 ## License
 
