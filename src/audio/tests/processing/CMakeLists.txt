@@ -43,3 +43,12 @@ foreach(
 endforeach()
 
 target_link_libraries(audio_processing_chain_test PRIVATE Threads::Threads)
+
+foreach(suite IN ITEMS spectrum_analyzer spectrum_capture)
+    wiola_audio_add_test(audio_${suite}_test "${suite}_test.cpp" wiola::audio_analysis)
+endforeach()
+
+target_link_libraries(
+    audio_spectrum_capture_test
+    PRIVATE wiola_test_allocation_failure Threads::Threads
+)

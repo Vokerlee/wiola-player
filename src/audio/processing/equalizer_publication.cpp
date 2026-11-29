@@ -24,20 +24,12 @@ namespace wiola::audio {
 
 void EqualizerPublication::publish(const Bank& bank) noexcept
 {
-    banks_[write_slot_] = bank;
-    // Acquire the released slot before reusing it; publish completed writes to the reader.
-    write_slot_ =
-        exchange_slot_.exchange(write_slot_ | pending_flag, std::memory_order_acq_rel) & slot_mask;
+    banks_.publish(bank);
 }
 
 const EqualizerPublication::Bank& EqualizerPublication::acquire() noexcept
 {
-    if ((exchange_slot_.load(std::memory_order_acquire) & pending_flag) != 0) {
-        // Releasing the former read slot happens after the previous block finished reading it.
-        // A writer racing this load may publish a newer bank; exchange adopts that whole bank.
-        read_slot_ = exchange_slot_.exchange(read_slot_, std::memory_order_acq_rel) & slot_mask;
-    }
-    return banks_[read_slot_];
+    return banks_.acquire();
 }
 
 } // namespace wiola::audio
