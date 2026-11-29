@@ -29,6 +29,8 @@
 
 namespace wiola::library {
 
+struct TrackRecord;
+
 enum class MediaChangeFields : unsigned {
     none = 0,
     embedded = 1,
@@ -52,6 +54,10 @@ struct MediaChange {
     std::uint64_t metadata_revision{0};
     std::uint64_t content_revision{0};
     MediaChangeFields fields{MediaChangeFields::none};
+
+    /// Classify an update using the same-media prior observation, or null for insertion.
+    /// The result owns its identity/revisions and never retains either record.
+    [[nodiscard]] static MediaChange between(const TrackRecord* before, const TrackRecord& after);
 
     [[nodiscard]] bool includes(MediaChangeFields value) const noexcept
     {

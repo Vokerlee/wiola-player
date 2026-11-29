@@ -19,6 +19,7 @@
  */
 
 #include "library_changes.hpp"
+#include "records.hpp"
 
 #include <cassert>
 #include <deque>
@@ -29,6 +30,34 @@
 #include <utility>
 
 namespace wiola::library {
+
+MediaChange MediaChange::between(const TrackRecord* before, const TrackRecord& after)
+{
+    MediaChange result{.media = after.id,
+        .metadata_revision = after.metadata_revision,
+        .content_revision = after.content_revision};
+
+    if (!before) {
+        result.fields = MediaChangeFields::all;
+        return result;
+    }
+
+    const auto add = [&result](bool changed, MediaChangeFields field) {
+        if (changed)
+            result.fields = result.fields | field;
+    };
+    add(before->embedded != after.embedded, MediaChangeFields::embedded);
+    add(before->overrides != after.overrides, MediaChangeFields::overrides);
+    add(before->tags != after.tags, MediaChangeFields::tags);
+    add(before->locations != after.locations, MediaChangeFields::locations);
+    add(before->missing != after.missing, MediaChangeFields::availability);
+    add(before->fingerprint != after.fingerprint ||
+            before->content_revision != after.content_revision,
+        MediaChangeFields::content);
+    add(before->metadata_revision != after.metadata_revision, MediaChangeFields::revisions);
+
+    return result;
+}
 
 struct LibraryChanges::State {
     std::map<std::uint64_t, std::shared_ptr<Observer>> observers;
