@@ -280,11 +280,8 @@ bool DocumentHost::activate(const DocumentId& id)
     if (!registry_.activate(id))
         return false;
 
-    if (!restoring_ && id.is_queue()) {
-        if (indexOf(queue_) < 0)
-            insertTab(0, queue_, queue_->windowTitle());
-        setTabVisible(indexOf(queue_), true);
-    }
+    if (!restoring_ && id.is_queue() && indexOf(queue_) < 0)
+        insertTab(0, queue_, queue_->windowTitle());
 
     if (!restoring_ && id.playlist())
         last_playlist_ = *id.playlist();
@@ -479,12 +476,6 @@ void DocumentHost::refresh_playback()
 
         if (tabBar()->accessibleTabName(index) != accessible)
             tabBar()->setAccessibleTabName(index, accessible);
-    }
-
-    const int queue_index = indexOf(queue_);
-
-    if (queue_index >= 0) {
-        setTabVisible(queue_index, currentWidget() == queue_);
     }
 }
 

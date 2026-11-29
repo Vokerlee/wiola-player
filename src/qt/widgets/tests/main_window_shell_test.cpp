@@ -1712,7 +1712,7 @@ TEST_F(MainWindowShell, PlaylistActivityFollowsLastOpenedListAndCurrentTrackMemb
 
     first_view->findChild<QLineEdit*>("searchTitle")->setText("no matching tracks");
     EXPECT_EQ(host->active_playlist(), first);
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
 
     auto* queue_navigation = navigation->topLevelItem(0);
 
@@ -1761,7 +1761,7 @@ TEST_F(MainWindowShell, PlaylistActivityFollowsLastOpenedListAndCurrentTrackMemb
     EXPECT_EQ(host->currentWidget(), &host->queue());
     EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
     ASSERT_TRUE(host->activate(gui::DocumentId::playlist(first)));
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
 
     open_queue_from_sidebar();
     EXPECT_EQ(host->currentWidget(), &host->queue());
@@ -1777,16 +1777,16 @@ TEST_F(MainWindowShell, PlaylistActivityFollowsLastOpenedListAndCurrentTrackMemb
 
     ASSERT_NE(second_view, nullptr);
     EXPECT_FALSE(host->active_playlist());
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
     EXPECT_TRUE(host->tabIcon(host->indexOf(first_view)).isNull());
     EXPECT_TRUE(first_view->findChild<QLabel*>("playlistActivityIndicator")->isHidden());
 
     window.refresh();
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
     ASSERT_TRUE(host->activate(gui::DocumentId::playlist(first)));
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
     ASSERT_TRUE(host->activate(gui::DocumentId::playlist(second)));
-    EXPECT_FALSE(host->isTabVisible(host->indexOf(&host->queue())));
+    EXPECT_TRUE(host->isTabVisible(host->indexOf(&host->queue())));
     EXPECT_EQ(heading(first_view), "First list");
     EXPECT_EQ(heading(second_view), "Second list");
     EXPECT_FALSE(navigation->currentItem()->font(0).bold());

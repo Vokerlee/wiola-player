@@ -123,6 +123,55 @@ TEST_F(DocumentHostTest, ActivatesExistingDocumentsAndClosesViewsWithoutDeleting
     EXPECT_EQ(host.tabs().count(), 2);
 }
 
+TEST_F(DocumentHostTest, QueueTabStaysOpenAcrossDocumentSwitchesUntilExplicitlyClosed)
+{
+    const auto first = library->playlists().create("First").id;
+    const auto second = library->playlists().create("Second").id;
+    const auto folder = library->repository().create_workspace(
+        platform::qt::QtPathAdapter::from_qt(directory.path())
+    );
+    gui::DocumentHost host{*library, playback, *preferences, {}};
+
+    ASSERT_TRUE(host.open_playlist(first));
+    ASSERT_TRUE(host.open_playlist(second));
+    ASSERT_TRUE(host.open_workspace(folder));
+
+    const auto documents = {gui::DocumentId::playlist(first), gui::DocumentId::playlist(second),
+        gui::DocumentId::workspace(folder)};
+
+    for (const auto& id : documents) {
+        ASSERT_TRUE(host.activate(id));
+        host.refresh_playback();
+
+        const int queue_index = host.indexOf(&host.queue());
+
+        ASSERT_GE(queue_index, 0);
+        EXPECT_TRUE(host.isTabVisible(queue_index));
+        EXPECT_EQ(host.registry().active(), id);
+    }
+
+    ASSERT_TRUE(host.close(gui::DocumentId::queue()));
+
+    for (const auto& id : documents) {
+        ASSERT_TRUE(host.activate(id));
+        host.refresh_playback();
+
+        EXPECT_EQ(host.indexOf(&host.queue()), -1);
+        EXPECT_EQ(host.registry().active(), id);
+    }
+
+    ASSERT_TRUE(host.activate(gui::DocumentId::queue()));
+    host.setCurrentWidget(host.registry().playlist(first));
+    host.refresh_playback();
+
+    const int queue_index = host.indexOf(&host.queue());
+
+    ASSERT_GE(queue_index, 0);
+    EXPECT_TRUE(host.isTabVisible(queue_index));
+    EXPECT_EQ(host.count(), 4);
+    EXPECT_EQ(host.registry().active(), gui::DocumentId::playlist(first));
+}
+
 TEST_F(DocumentHostTest, ClosingTheLastTabPreservesQueueRowsSelectionAndFiltersUntilReopened)
 {
     playback.add({media::local_resource("queued.wav"), media::local_resource("queued.wav")});
