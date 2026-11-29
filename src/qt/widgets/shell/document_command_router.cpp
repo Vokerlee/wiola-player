@@ -165,6 +165,17 @@ void DocumentCommandRouter::close_folder(const library::WorkspaceId& id)
                                                        : "Could not close the folder"});
 }
 
+bool DocumentCommandRouter::reorder_playlist(const library::PlaylistId& id,
+    const app::PlaylistReorder& request)
+{
+    if (!library_)
+        return false;
+
+    const auto result = library_->playlists().reorder_entries(id, request);
+    publish({result ? "Playlist order updated" : "Could not save the playlist order"});
+    return static_cast<bool>(result);
+}
+
 void DocumentCommandRouter::import_playlist()
 {
     if (!library_)
@@ -270,6 +281,9 @@ void DocumentCommandRouter::rescan(const library::WorkspaceId& id, bool recursiv
 void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext context)
 {
     if (!library_ || !context.document.valid() || !context.capabilities.supports(command))
+        return;
+
+    if (command == TrackCommand::reorder)
         return;
 
     if (command == TrackCommand::remove) {

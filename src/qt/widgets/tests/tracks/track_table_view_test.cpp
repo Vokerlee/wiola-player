@@ -20,6 +20,8 @@
 
 #include <app/library/local_identity.hpp>
 #include <fixtures/track_view.hpp>
+#include <qt/widgets/tests/support/playlist_drag.hpp>
+#include <qt/widgets/tracks/track_reordering.hpp>
 #include <qt/widgets/tracks/track_table_view.hpp>
 #include <queue/playlist.hpp>
 #include <wiola/library/in_memory_repository.hpp>
@@ -28,9 +30,16 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QFrame>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QKeyEvent>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QTest>
+#include <QTimer>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -408,6 +417,161 @@ TEST(TrackTableView, HeaderModifiersExtendAndToggleSortKeysWithoutChangingTheQue
     EXPECT_EQ(wiola::gui::queue_entry_ids(view.chosen_rows()), std::vector{id_at(playlist, 1)});
     EXPECT_EQ(playlist.tracks()[0].id(), id_at(playlist, 0));
     EXPECT_EQ(playlist.tracks()[1].resource(), wiola::media::local_resource("same.wav"));
+}
+
+std::vector<wiola::gui::TrackRow> reorder_rows()
+{
+    std::vector<wiola::gui::TrackRow> rows;
+
+    for (const auto* name : {"a", "b", "c", "d"}) {
+        wiola::gui::TrackRow row;
+        row.id = wiola::library::PlaylistEntryId{name};
+        row.metadata.title = name;
+        rows.push_back(std::move(row));
+    }
+
+    return rows;
+}
+
+TEST(TrackTableView, DragMovesSubmitTypedOccurrenceIntentsWithoutMutatingRows)
+{
+    using namespace wiola;
+
+    gui::TrackTableView view;
+    view.set_capabilities(gui::TrackCapabilities::playlist());
+    view.show_rows(reorder_rows());
+    view.resize(600, 400);
+    view.show();
+    QApplication::processEvents();
+
+    std::vector<app::PlaylistReorder> requests;
+    QObject::connect(&view, &gui::TrackTableView::reorder_requested,
+        [&](auto request) { requests.push_back(std::move(request)); });
+    ASSERT_TRUE(wiola::testing::drop_playlist_entries(view, {{"b"}, {"c"}}, 0));
+    ASSERT_EQ(requests.size(), 1);
+    EXPECT_EQ(requests[0].displayed,
+        (std::vector<library::PlaylistEntryId>{{"a"}, {"b"}, {"c"}, {"d"}}));
+    EXPECT_EQ(requests[0].moved, (std::vector<library::PlaylistEntryId>{{"b"}, {"c"}}));
+    EXPECT_EQ(requests[0].before, library::PlaylistEntryId{"a"});
+    EXPECT_EQ(view.displayed_rows().front(), gui::TrackRowId{library::PlaylistEntryId{"a"}});
+
+    ASSERT_TRUE(wiola::testing::drop_playlist_entries(view, {{"a"}}, 4));
+    ASSERT_EQ(requests.size(), 2);
+    EXPECT_FALSE(requests.back().before);
+    ASSERT_TRUE(wiola::testing::drop_playlist_entries(view, {{"b"}}, 1));
+    EXPECT_EQ(requests.size(), 2);
+    EXPECT_FALSE(view.findChild<QFrame*>("playlistDropIndicator")->isVisible());
+}
+
+TEST(TrackTableView, RejectsForeignEmptyAndStaleDragsAndNonPlaylistContexts)
+{
+    using namespace wiola;
+
+    gui::TrackTableView view, other;
+    view.set_capabilities(gui::TrackCapabilities::playlist());
+    view.show_rows(reorder_rows());
+    view.show();
+    QApplication::processEvents();
+    gui::TrackReorderData foreign{other, {{"a"}}};
+    QDragEnterEvent enter{
+        {2, 2},
+        Qt::MoveAction, &foreign, Qt::LeftButton, Qt::NoModifier
+    };
+    QApplication::sendEvent(view.viewport(), &enter);
+    EXPECT_FALSE(enter.isAccepted());
+
+    QMimeData external;
+    external.setText("a file path is not an occurrence identity");
+    QDragEnterEvent plain{
+        {2, 2},
+        Qt::MoveAction, &external, Qt::LeftButton, Qt::NoModifier
+    };
+    QApplication::sendEvent(view.viewport(), &plain);
+    EXPECT_FALSE(plain.isAccepted());
+    EXPECT_FALSE(wiola::testing::drop_playlist_entries(view, {}, 0));
+    EXPECT_FALSE(wiola::testing::drop_playlist_entries(view, {{"missing"}}, 0));
+
+    for (const auto capabilities :
+        {gui::TrackCapabilities::queue(), gui::TrackCapabilities::workspace()}) {
+        view.set_capabilities(capabilities);
+        EXPECT_FALSE(view.dragEnabled());
+        EXPECT_FALSE(view.acceptDrops());
+        EXPECT_FALSE(wiola::testing::drop_playlist_entries(view, {{"a"}}, 0));
+    }
+}
+
+TEST(TrackTableView, AltArrowsMoveSelectedBlocksAndRespectTheListBounds)
+{
+    using namespace wiola;
+
+    gui::TrackTableView view;
+    view.set_capabilities(gui::TrackCapabilities::playlist());
+    view.show_rows(reorder_rows());
+    view.selectionModel()->select(QItemSelection{view.model()->index(1, 0),
+                                      view.model()->index(2, 0)},
+        QItemSelectionModel::Select | QItemSelectionModel::Rows);
+    std::vector<app::PlaylistReorder> requests;
+    QObject::connect(&view, &gui::TrackTableView::reorder_requested,
+        [&](auto request) { requests.push_back(std::move(request)); });
+    QTest::keyClick(&view, Qt::Key_Up, Qt::AltModifier);
+    ASSERT_EQ(requests.size(), 1);
+    EXPECT_EQ(requests.back().before, library::PlaylistEntryId{"a"});
+    EXPECT_EQ(requests.back().moved, (std::vector<library::PlaylistEntryId>{{"b"}, {"c"}}));
+
+    QTest::keyClick(&view, Qt::Key_Down, Qt::AltModifier);
+    ASSERT_EQ(requests.size(), 2);
+    EXPECT_FALSE(requests.back().before);
+
+    view.selectRow(0);
+    QTest::keyClick(&view, Qt::Key_Up, Qt::AltModifier);
+    view.selectRow(3);
+    QTest::keyClick(&view, Qt::Key_Down, Qt::AltModifier);
+    view.clearSelection();
+    QTest::keyClick(&view, Qt::Key_Up, Qt::AltModifier);
+    EXPECT_EQ(requests.size(), 2);
+}
+
+TEST(TrackTableView, NativeMouseGestureStartsAnOccurrenceDragWithoutDeletingRows)
+{
+    using namespace wiola;
+
+    gui::TrackTableView view;
+    view.set_capabilities(gui::TrackCapabilities::playlist());
+    view.show_rows(reorder_rows());
+    view.resize(600, 400);
+    view.show();
+    QApplication::processEvents();
+    const auto point = view.visualRect(view.model()->index(1, 0)).center();
+    bool observed = false;
+    QTest::mousePress(view.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+    ASSERT_TRUE(view.dragEnabled());
+    ASSERT_TRUE(view.model()->flags(view.model()->index(1, 0)).testFlag(Qt::ItemIsDragEnabled));
+    ASSERT_FALSE(view.selectionModel()->selectedRows().empty());
+    QTimer::singleShot(0, &view, [&] {
+        if (auto* drag = view.findChild<QDrag*>()) {
+            const auto* data = dynamic_cast<const gui::TrackReorderData*>(drag->mimeData());
+            observed = data && data->source() == &view && !data->moved().empty();
+        }
+        QDrag::cancel();
+    });
+    const auto send_move = [&](QPoint position) {
+        QMouseEvent move{QEvent::MouseMove, QPointF{position},
+            QPointF{view.viewport()->mapToGlobal(position)}, Qt::NoButton, Qt::LeftButton,
+            Qt::NoModifier};
+        QApplication::sendEvent(view.viewport(), &move);
+    };
+    send_move(point + QPoint{1, 0});
+    const QPoint moved = point + QPoint{QApplication::startDragDistance() + 5, 0};
+    send_move(moved);
+    auto* pending_drag = view.findChild<QDrag*>();
+    if (pending_drag) {
+        const auto* data = dynamic_cast<const gui::TrackReorderData*>(pending_drag->mimeData());
+        observed = observed || (data && data->source() == &view && !data->moved().empty());
+    }
+    QTest::mouseRelease(view.viewport(), Qt::LeftButton, Qt::NoModifier, moved);
+
+    EXPECT_TRUE(observed);
+    EXPECT_EQ(view.model()->rowCount(), 4);
 }
 
 } // namespace

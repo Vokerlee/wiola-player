@@ -357,3 +357,52 @@ TEST(PlaylistCommands, UsesOnlyTheTransactionalCatalogPortForCreationAndRollback
     EXPECT_EQ(repository.playlist(playlist.id)->name, "Portable");
     EXPECT_EQ(repository.change_revision(), 1U);
 }
+
+TEST(PlaylistCommands, ReorderingIsAtomicAndNoOpsDoNotPersistAnotherRevision)
+{
+    using namespace wiola;
+
+    library::InMemoryRepository repository;
+    bool accepted = true;
+    int writes = 0;
+    app::SavedPlaylistCommands commands{repository, [&](const auto&) {
+                                            ++writes;
+                                            return accepted;
+                                        }};
+    library::TrackRecord track;
+    track.id = {"shared"};
+    ASSERT_TRUE(repository.put_track(track));
+    const auto saved = commands.create("Saved").id;
+    const auto other = commands.create("Other").id;
+    const auto first = repository.append_track(saved, track.id);
+    const auto second = repository.append_track(saved, track.id);
+    const auto elsewhere = repository.append_track(other, track.id);
+
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    ASSERT_TRUE(elsewhere);
+
+    const auto original = repository.playlist(saved)->entries;
+    app::PlaylistReorder request{
+        {*first, *second},
+        {*second},
+        *first
+    };
+    accepted = false;
+    EXPECT_FALSE(commands.reorder_entries(saved, request));
+    EXPECT_EQ(repository.playlist(saved)->entries, original);
+
+    accepted = true;
+    ASSERT_TRUE(commands.reorder_entries(saved, request));
+    EXPECT_EQ(repository.playlist(saved)->entries[0].id, *second);
+    EXPECT_EQ(repository.playlist(saved)->entries[1].id, *first);
+    EXPECT_EQ(repository.playlist(other)->entries.front().id, *elsewhere);
+    EXPECT_NE(repository.track(track.id), nullptr);
+    const int before_noop = writes;
+
+    ASSERT_TRUE(commands.reorder_entries(saved, request));
+    EXPECT_EQ(writes, before_noop);
+    EXPECT_FALSE(commands.reorder_entries(library::PlaylistId{"missing"}, request));
+    EXPECT_FALSE(commands.reorder_entries(saved, {}));
+    EXPECT_EQ(writes, before_noop);
+}

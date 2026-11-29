@@ -47,6 +47,7 @@ if(TARGET wiola_saved_playlists)
         ITEMS
             playlist_name
             playlist_commands
+            playlist_order
             playlist_destination
             playlist_transfer
     )

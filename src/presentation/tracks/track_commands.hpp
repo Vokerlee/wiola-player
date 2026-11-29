@@ -32,6 +32,7 @@ enum class TrackCommand : unsigned {
     apply_order = 16,
     append = 64,
     transfer_destination = 128,
+    reorder = 256,
 };
 
 class TrackCapabilities final {
@@ -53,7 +54,7 @@ public:
     {
         return {TrackCommand::play, TrackCommand::remove, TrackCommand::transfer,
             TrackCommand::transfer_destination, TrackCommand::move, TrackCommand::apply_order,
-            TrackCommand::append};
+            TrackCommand::append, TrackCommand::reorder};
     }
 
     static constexpr TrackCapabilities queue() noexcept
@@ -66,7 +67,7 @@ public:
     {
         return {TrackCommand::play, TrackCommand::remove, TrackCommand::transfer,
             TrackCommand::transfer_destination, TrackCommand::move, TrackCommand::apply_order,
-            TrackCommand::append};
+            TrackCommand::append, TrackCommand::reorder};
     }
 
     static constexpr TrackCapabilities workspace() noexcept

@@ -213,6 +213,10 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     document_commands.rescan = [this](const auto& id, bool recursive) {
         commands_->rescan(id, recursive);
     };
+    document_commands.reorder_playlist =
+        [commands = QPointer<DocumentCommandRouter>{commands_}](const auto& id, auto request) {
+            return commands && commands->reorder_playlist(id, request);
+        };
 
     document_host_ = new DocumentHost{library_session_, playback_, ui_preferences_,
         std::move(document_commands), this};

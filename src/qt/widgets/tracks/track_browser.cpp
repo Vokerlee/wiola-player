@@ -33,6 +33,8 @@ TrackBrowser::TrackBrowser(TrackCapabilities capabilities, QWidget* parent)
     , filters_{new TagFilterPanel{this}}
 {
     setObjectName("trackBrowser");
+    connect(table_.data(), &TrackTableView::reorder_requested, this,
+        &TrackBrowser::reorder_requested);
     table_->set_capabilities(capabilities);
     search_timer_.setSingleShot(true);
     search_timer_.setInterval(75);

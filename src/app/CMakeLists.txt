@@ -60,6 +60,7 @@ if(
         STATIC
         library/saved_playlist_commands.cpp
         library/playlist_name.cpp
+        library/playlist_order.cpp
         library/playlist_destination.cpp
         library/playlist_transfer.cpp
     )
@@ -76,6 +77,7 @@ if(
         HEADERS
             library/saved_playlist_commands.hpp
             library/playlist_name.hpp
+            library/playlist_order.hpp
             library/playlist_destination.hpp
             library/playlist_transfer.hpp
     )
