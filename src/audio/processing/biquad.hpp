@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "equalizer_program.hpp"
+
 #include <wiola/media/stream_spec.hpp>
 #include <wiola/units.hpp>
 
@@ -33,11 +35,11 @@ namespace wiola::audio {
 /// What a second-order section multiplies by, divided through so that the leading denominator
 /// term is one. The default is the section that leaves every sample as it found it.
 struct BiquadCoefficients {
-    float b0{1.0F};
-    float b1{0.0F};
-    float b2{0.0F};
-    float a1{0.0F};
-    float a2{0.0F};
+    double b0{1.0};
+    double b1{0.0};
+    double b2{0.0};
+    double a1{0.0};
+    double a2{0.0};
 
     /// A section that lifts or cuts `gain_db` around `center`, reaching less far to either side
     /// as `quality` rises. A rate or a quality that means nothing gives the section that does
@@ -45,9 +47,15 @@ struct BiquadCoefficients {
     [[nodiscard]] static BiquadCoefficients peaking(pcm::StreamSpec spec, units::Frequency center,
         double quality, double gain_db) noexcept;
 
-    /// Steady-state magnitude of the stored float coefficients, evaluated in double precision.
+    [[nodiscard]] static BiquadCoefficients design(pcm::StreamSpec spec,
+        const EqualizerBand& band) noexcept;
+
+    /// Steady-state magnitude of the stored coefficients, evaluated in double precision.
     /// Accepts DC through Nyquist. Invalid rates, frequencies, coefficients or poles return
     /// nullopt; an exact response zero is negative infinity dB. Does not inspect filter history.
+    /// Maximum section magnitude over the unit circle; used for a conservative cascade budget.
+    [[nodiscard]] std::optional<double> peak_db() const noexcept;
+
     [[nodiscard]] std::optional<double> response_db(pcm::StreamSpec spec,
         units::Frequency frequency) const noexcept;
 };
@@ -65,8 +73,8 @@ public:
     /// carrying, so this is not for a stream already playing.
     void configure(BiquadCoefficients coefficients, std::size_t num_channels);
 
-    /// Takes new coefficients and keeps what it is carrying, so a gain moved during a track is
-    /// heard as the sound changing rather than as a click.
+    /// Replaces coefficients while preserving history. The owning processor must implement
+    /// transitions; retaining history alone is not a click-free retuning guarantee.
     void retune(BiquadCoefficients coefficients) noexcept;
 
     /// Clear carried samples without changing coefficients or allocating history.
@@ -79,7 +87,7 @@ private:
     BiquadCoefficients coefficients_;
 
     /// Two numbers per channel, which is what a transposed direct form II carries.
-    std::vector<float> carried_;
+    std::vector<double> carried_;
     std::size_t num_channels_{0};
 };
 

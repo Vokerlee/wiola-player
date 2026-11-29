@@ -21,6 +21,7 @@
 #include "biquad.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <numbers>
@@ -37,13 +38,13 @@ std::optional<double> BiquadCoefficients::response_db(pcm::StreamSpec spec,
         tone > rate / 2.0)
         return std::nullopt;
 
-    for (const float coefficient : {b0, b1, b2, a1, a2}) {
+    for (const double coefficient : {b0, b1, b2, a1, a2}) {
         if (!std::isfinite(coefficient))
             return std::nullopt;
     }
 
     // H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2).
-    // Use the renderer's rounded coefficients, rather than an idealized analog response.
+    // Use the renderer's coefficients, rather than an idealized analog response.
     auto delay = std::polar(1.0, -2.0 * std::numbers::pi * (tone / rate));
 
     // Nyquist is exactly z^-1 = -1; sin(pi)'s rounding residue must not hide a pole or zero.
@@ -60,6 +61,63 @@ std::optional<double> BiquadCoefficients::response_db(pcm::StreamSpec spec,
         return std::nullopt;
 
     return 20.0 * (std::log10(numerator) - std::log10(denominator));
+}
+
+std::optional<double> BiquadCoefficients::peak_db() const noexcept
+{
+    for (const double coefficient : {b0, b1, b2, a1, a2}) {
+        if (!std::isfinite(coefficient))
+            return std::nullopt;
+    }
+
+    if (b0 == 1.0 && b1 == a1 && b2 == a2)
+        return 0.0;
+
+    // |b0+b1 z^-1+b2 z^-2|^2 = A x^2+B x+C, with x=cos(w).
+    const auto polynomial = [](long double first, long double middle, long double last) {
+        return std::array{4.0L * first * last, 2.0L * middle * (first + last),
+            (first - last) * (first - last) + middle * middle};
+    };
+    const auto n = polynomial(b0, b1, b2);
+    const auto d = polynomial(1.0L, a1, a2);
+    const long double a = n[0] * d[1] - n[1] * d[0];
+    const long double b = 2.0L * (n[0] * d[2] - n[2] * d[0]);
+    const long double c = n[1] * d[2] - n[2] * d[1];
+    const pcm::StreamSpec normalized{.sample_rate = units::Frequency{2.0}, .num_channels = 1};
+    auto low = response_db(normalized, units::Frequency{});
+    auto high = response_db(normalized, units::Frequency{1.0});
+
+    if (!low || !high)
+        return std::nullopt;
+
+    double peak = std::max(*low, *high);
+    const auto inspect = [&](long double root) {
+        if (!std::isfinite(root) || root <= -1.0L || root >= 1.0L)
+            return;
+
+        const auto value = response_db(normalized,
+            units::Frequency{std::acos(static_cast<double>(root)) / std::numbers::pi});
+
+        if (value)
+            peak = std::max(peak, *value);
+    };
+
+    if (a == 0.0L) {
+        if (b != 0.0L)
+            inspect(-c / b);
+    } else {
+        const long double discriminant = b * b - 4.0L * a * c;
+
+        if (discriminant >= 0.0L) {
+            const long double q = -0.5L * (b + std::copysign(std::sqrt(discriminant), b));
+            inspect(q / a);
+
+            if (q != 0.0L)
+                inspect(c / q);
+        }
+    }
+
+    return peak;
 }
 
 BiquadCoefficients BiquadCoefficients::peaking(pcm::StreamSpec spec, units::Frequency center,
@@ -81,12 +139,84 @@ BiquadCoefficients BiquadCoefficients::peaking(pcm::StreamSpec spec, units::Freq
     const double leading{1.0 + (width / reach)};
 
     return BiquadCoefficients{
-        .b0 = static_cast<float>((1.0 + (width * reach)) / leading),
-        .b1 = static_cast<float>(-2.0 * cosine / leading),
-        .b2 = static_cast<float>((1.0 - (width * reach)) / leading),
-        .a1 = static_cast<float>(-2.0 * cosine / leading),
-        .a2 = static_cast<float>((1.0 - (width / reach)) / leading),
+        .b0 = (1.0 + (width * reach)) / leading,
+        .b1 = -2.0 * cosine / leading,
+        .b2 = (1.0 - (width * reach)) / leading,
+        .a1 = -2.0 * cosine / leading,
+        .a2 = (1.0 - (width / reach)) / leading,
     };
+}
+
+BiquadCoefficients BiquadCoefficients::design(pcm::StreamSpec spec,
+    const EqualizerBand& band) noexcept
+{
+    if (band.kind == FilterKind::bell)
+        return peaking(spec, band.frequency, band.quality, band.gain_db);
+
+    const double rate = spec.sample_rate.hz();
+
+    if (!std::isfinite(rate) || rate <= 0.0 || band.frequency.hz() <= 0.0 ||
+        band.frequency.hz() >= rate / 2.0 || !std::isfinite(band.frequency.hz()) ||
+        !std::isfinite(band.quality) || band.quality <= 0.0)
+        return {};
+
+    if (band.uses_gain() && band.gain_db == 0.0F)
+        return {};
+
+    const double angle = 2.0 * std::numbers::pi * band.frequency.hz() / rate;
+    const double cosine = std::cos(angle);
+    const double alpha = std::sin(angle) / (2.0 * band.quality);
+    double b0{1.0}, b1{0.0}, b2{0.0};
+    double a0{1.0}, a1{-2.0 * cosine}, a2{1.0 - alpha};
+
+    switch (band.kind) {
+    case FilterKind::low_pass:
+        b0 = (1.0 - cosine) / 2.0;
+        b1 = 1.0 - cosine;
+        b2 = b0;
+        a0 = 1.0 + alpha;
+        break;
+    case FilterKind::high_pass:
+        b0 = (1.0 + cosine) / 2.0;
+        b1 = -(1.0 + cosine);
+        b2 = b0;
+        a0 = 1.0 + alpha;
+        break;
+    case FilterKind::notch:
+        b0 = 1.0;
+        b1 = -2.0 * cosine;
+        b2 = 1.0;
+        a0 = 1.0 + alpha;
+        break;
+    case FilterKind::low_shelf:
+    case FilterKind::high_shelf: {
+        const double amplitude = std::pow(10.0, static_cast<double>(band.gain_db) / 40.0);
+        const double root = 2.0 * std::sqrt(amplitude) * alpha;
+        const double sum = amplitude + 1.0;
+        const double difference = amplitude - 1.0;
+
+        if (band.kind == FilterKind::low_shelf) {
+            b0 = amplitude * (sum - difference * cosine + root);
+            b1 = 2.0 * amplitude * (difference - sum * cosine);
+            b2 = amplitude * (sum - difference * cosine - root);
+            a0 = sum + difference * cosine + root;
+            a1 = -2.0 * (difference + sum * cosine);
+            a2 = sum + difference * cosine - root;
+        } else {
+            b0 = amplitude * (sum + difference * cosine + root);
+            b1 = -2.0 * amplitude * (difference + sum * cosine);
+            b2 = amplitude * (sum + difference * cosine - root);
+            a0 = sum - difference * cosine + root;
+            a1 = 2.0 * (difference - sum * cosine);
+            a2 = sum - difference * cosine - root;
+        }
+        break;
+    }
+    default:
+        return {};
+    }
+
+    return {.b0 = b0 / a0, .b1 = b1 / a0, .b2 = b2 / a0, .a1 = a1 / a0, .a2 = a2 / a0};
 }
 
 void Biquad::configure(BiquadCoefficients coefficients, std::size_t num_channels)
@@ -119,16 +249,16 @@ void Biquad::process(std::span<float> samples) noexcept
     // for.
     for (std::size_t frame = 0; frame + num_channels_ <= samples.size(); frame += num_channels_) {
         for (std::size_t channel = 0; channel < num_channels_; ++channel) {
-            float& first{carried_[channel * 2]};
-            float& second{carried_[(channel * 2) + 1]};
+            double& first{carried_[channel * 2]};
+            double& second{carried_[(channel * 2) + 1]};
 
             const float in{samples[frame + channel]};
-            const float out{(used.b0 * in) + first};
+            const double out{(used.b0 * in) + first};
 
             first = (used.b1 * in) - (used.a1 * out) + second;
             second = (used.b2 * in) - (used.a2 * out);
 
-            samples[frame + channel] = out;
+            samples[frame + channel] = static_cast<float>(out);
         }
     }
 }

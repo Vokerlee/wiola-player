@@ -53,6 +53,13 @@ public:
 
     [[nodiscard]] std::size_t num_bands() const noexcept { return num_bands_; }
 
+    [[nodiscard]] const EqualizerProgram& program() const noexcept { return program_; }
+
+    [[nodiscard]] bool apply_program(const EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool band_active(std::size_t index) const noexcept;
+
+    [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept { return spec_; }
+
     [[nodiscard]] units::Frequency band_center(std::size_t index) const noexcept;
 
     void set_band_gain(std::size_t index, float db) noexcept;
@@ -64,7 +71,7 @@ public:
 
     void set_enabled(bool enabled) noexcept;
 
-    [[nodiscard]] bool enabled() const noexcept { return enabled_; }
+    [[nodiscard]] bool enabled() const noexcept { return program_.enabled; }
 
 private:
     void configure(pcm::StreamSpec spec) noexcept;
@@ -74,10 +81,10 @@ private:
     const EqualizerConfig config_;
     pcm::StreamSpec spec_{};
     std::size_t num_bands_{0};
-    std::array<float, BandLayout::max_count> gains_{};
+    EqualizerProgram program_;
     float preamp_db_{0.0F};
-    bool enabled_{true};
 
+    std::uint64_t generation_{0};
     EqualizerPublication publication_;
 
     friend class EqualizerProcessor;

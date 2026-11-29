@@ -6,6 +6,7 @@ foreach(
         output_sanitizer
         volume
         equalizer
+        equalizer_program
         equalizer_parameters
         equalizer_publication
         processing_chain
@@ -30,7 +31,14 @@ endforeach()
 
 target_link_libraries(audio_equalizer_publication_test PRIVATE Threads::Threads)
 
-foreach(target IN ITEMS audio_equalizer_test audio_processing_chain_test)
+foreach(
+    target
+    IN
+    ITEMS
+        audio_equalizer_test
+        audio_equalizer_program_test
+        audio_processing_chain_test
+)
     target_link_libraries(${target} PRIVATE wiola_test_allocation_failure)
 endforeach()
 

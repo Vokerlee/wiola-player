@@ -373,3 +373,124 @@ TEST(Biquad, KeepsWhatItCarriesWhenRetuned)
     // Nothing jumps: the first sample after the change is not far from the last before it.
     EXPECT_LT(std::abs(block.front() - last), 1.0F);
 }
+
+TEST(ParametricFilters, MatchRenderedResponsesForEveryKind)
+{
+    using wiola::audio::EqualizerBand;
+    using wiola::audio::FilterKind;
+
+    for (const auto kind : {FilterKind::bell, FilterKind::low_shelf, FilterKind::high_shelf,
+             FilterKind::high_pass, FilterKind::low_pass, FilterKind::notch}) {
+        for (const Frequency rate : {8_kHz, 44100_Hz, 96_kHz}) {
+            const StreamSpec spec{.sample_rate = rate, .num_channels = 2};
+            const EqualizerBand band{.id = {1},
+                .kind = kind,
+                .frequency = 1_kHz,
+                .gain_db = 6.0F,
+                .quality = 0.7071067811865476};
+            const auto coefficients = BiquadCoefficients::design(spec, band);
+
+            for (const Frequency tone : {100_Hz, 500_Hz, 2_kHz, 3_kHz}) {
+                const auto predicted = coefficients.response_db(spec, tone);
+
+                ASSERT_TRUE(predicted);
+                EXPECT_NEAR(*predicted, response_db(coefficients, spec, tone), 0.1)
+                    << "kind=" << static_cast<int>(kind) << " rate=" << rate.hz()
+                    << " tone=" << tone.hz();
+            }
+        }
+    }
+}
+
+TEST(ParametricFilters, HaveTheSpecifiedPassbandEndpointsAndButterworthCutoff)
+{
+    using wiola::audio::EqualizerBand;
+    using wiola::audio::FilterKind;
+
+    const auto response = [&](FilterKind kind, Frequency frequency) {
+        return BiquadCoefficients::design(stereo,
+            {.id = {1},
+                .kind = kind,
+                .frequency = 1_kHz,
+                .gain_db = 6.0F,
+                .quality = std::sqrt(0.5)})
+            .response_db(stereo, frequency);
+    };
+
+    EXPECT_NEAR(*response(FilterKind::low_shelf, 0_Hz), 6.0, 1e-8);
+    EXPECT_NEAR(*response(FilterKind::low_shelf, 24_kHz), 0.0, 1e-8);
+    EXPECT_NEAR(*response(FilterKind::high_shelf, 0_Hz), 0.0, 1e-8);
+    EXPECT_NEAR(*response(FilterKind::high_shelf, 24_kHz), 6.0, 1e-8);
+    EXPECT_NEAR(*response(FilterKind::low_pass, 1_kHz), -3.0102999566, 1e-8);
+    EXPECT_NEAR(*response(FilterKind::high_pass, 1_kHz), -3.0102999566, 1e-8);
+    EXPECT_LT(*response(FilterKind::notch, 1_kHz), -200.0);
+}
+
+TEST(ParametricFilters, AnalyticSectionMaximaCoverDenseFrequencyMeasurements)
+{
+    using wiola::audio::FilterKind;
+
+    for (const auto kind : {FilterKind::bell, FilterKind::low_shelf, FilterKind::high_shelf,
+             FilterKind::high_pass, FilterKind::low_pass, FilterKind::notch}) {
+        for (const double quality : {0.1, std::sqrt(0.5), 1.0, 20.0}) {
+            for (const float gain : {-12.0F, 0.0F, 12.0F}) {
+                const auto coefficients = BiquadCoefficients::design(stereo,
+                    {.id = {1},
+                        .kind = kind,
+                        .frequency = 1_kHz,
+                        .gain_db = gain,
+                        .quality = quality});
+                const auto peak = coefficients.peak_db();
+                ASSERT_TRUE(peak);
+
+                for (int step = 0; step <= 1024; ++step) {
+                    const auto response =
+                        coefficients.response_db(stereo, Frequency{24000.0 * step / 1024.0});
+                    ASSERT_TRUE(response);
+                    EXPECT_LE(*response, *peak + 1e-5)
+                        << "kind=" << static_cast<int>(kind) << " Q=" << quality << " gain=" << gain
+                        << " frequency=" << 24000.0 * step / 1024.0;
+                }
+            }
+        }
+    }
+}
+
+TEST(ParametricFilters, RejectNonFinitePeakCoefficientsAndUndefinedEndpoints)
+{
+    BiquadCoefficients invalid;
+    invalid.b0 = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_FALSE(invalid.peak_db());
+    EXPECT_FALSE((BiquadCoefficients{.a1 = -1.0}).peak_db());
+
+    using wiola::audio::FilterKind;
+    const auto identity = [&](StreamSpec spec, Frequency frequency, double quality,
+                              FilterKind kind = FilterKind::low_pass, float gain = 6.0F) {
+        return BiquadCoefficients::design(spec,
+            {.id = {1}, .kind = kind, .frequency = frequency, .gain_db = gain, .quality = quality});
+    };
+
+    for (const auto spec :
+        {StreamSpec{.sample_rate = Frequency{}}, StreamSpec{.sample_rate = Frequency{-1.0}},
+            StreamSpec{.sample_rate = Frequency{std::numeric_limits<double>::infinity()}}})
+        EXPECT_DOUBLE_EQ(identity(spec, 1_kHz, 1.0).b0, 1.0);
+
+    for (const Frequency frequency :
+        {0_Hz, 24_kHz, Frequency{std::numeric_limits<double>::quiet_NaN()}})
+        EXPECT_DOUBLE_EQ(identity(stereo, frequency, 1.0).b0, 1.0);
+
+    for (const double quality : {0.0, std::numeric_limits<double>::infinity()})
+        EXPECT_DOUBLE_EQ(identity(stereo, 1_kHz, quality).b0, 1.0);
+
+    EXPECT_DOUBLE_EQ(identity(stereo, 1_kHz, 1.0, static_cast<FilterKind>(999)).b0, 1.0);
+    EXPECT_DOUBLE_EQ(identity(stereo, 1_kHz, 1.0, FilterKind::high_shelf, 0.0F).b0, 1.0);
+}
+
+TEST(ParametricFilters, FindsAnInteriorPeakWhenTheDerivativeIsLinear)
+{
+    const BiquadCoefficients difference{.b0 = 1.0, .b2 = -1.0};
+    const auto peak = difference.peak_db();
+
+    ASSERT_TRUE(peak);
+    EXPECT_NEAR(*peak, 20.0 * std::log10(2.0), 1e-12);
+}
