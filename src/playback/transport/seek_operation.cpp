@@ -77,7 +77,7 @@ SeekOutcome execute_seek(const SeekPlan& plan, media::AudioDecoder& source,
 
     // A blocking seek may have completed after a stop or replacement. Acknowledge only
     // the claimed generation before checking whether its data should still be primed.
-    applier.begin_at(source.position_frames(), output.frames_played(), plan.claim());
+    applier.begin_at(source.position_frames(), output.progress().rendered, plan.claim());
 
     return prime(source, buffer, applier, block, playback, settled);
 }

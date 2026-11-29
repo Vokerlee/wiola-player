@@ -23,6 +23,7 @@
 #include <miniaudio.h>
 
 #include <algorithm>
+#include <chrono>
 #include <span>
 
 namespace wiola::audio {
@@ -55,6 +56,7 @@ void set_channel_map(const pcm::StreamSpec& spec, ma_channel* map) noexcept
 struct Device::Backend {
     ma_device handle{};
     bool initialized{false};
+    RenderClock::Duration buffering{};
 };
 
 Device::Device(Source& source)
@@ -76,13 +78,16 @@ void Device::render(std::span<float> output) noexcept
 {
     const std::size_t num_rendered{std::min(source_.render(output), output.size())};
 
-    frames_played_.fetch_add(spec_.frames_per(num_rendered).count(), std::memory_order_relaxed);
+    const auto block_time = std::chrono::duration_cast<RenderClock::Duration>(
+        std::chrono::duration<double>{spec_.time_per(spec_.frames_per(output.size())).seconds()}
+    );
+    clock_.record(spec_.frames_per(num_rendered), RenderClock::Clock::now(),
+        std::max(backend_->buffering, block_time));
 
     if (num_rendered < output.size()) {
-        // Heard, but not counted above: the count follows the track rather than the clock, so a
-        // starved source leaves the position where it was instead of running past it.
+        // Padding advances device time without advancing the material coordinate.
         std::ranges::fill(output.subspan(num_rendered), 0.0F);
-        num_underruns_.fetch_add(1, std::memory_order_relaxed);
+        num_padded_callbacks_.fetch_add(1, std::memory_order_relaxed);
     }
 }
 
@@ -108,6 +113,20 @@ bool Device::start() noexcept
 
     if (ma_device_init(nullptr, &config, &backend_->handle) != MA_SUCCESS)
         return false;
+
+    const auto& playback = backend_->handle.playback;
+    // Include all negotiated backend periods and the callback currently being filled.
+    // This is a portable estimate, not a hardware presentation measurement.
+    if (playback.internalSampleRate != 0) {
+        const double frames = static_cast<double>(playback.internalPeriodSizeInFrames) *
+                (static_cast<double>(playback.internalPeriods) + 1.0) +
+            static_cast<double>(
+                ma_data_converter_get_output_latency(&backend_->handle.playback.converter)
+            );
+        backend_->buffering = std::chrono::duration_cast<RenderClock::Duration>(
+            std::chrono::duration<double>{frames / playback.internalSampleRate}
+        );
+    }
 
     if (ma_device_start(&backend_->handle) != MA_SUCCESS) {
         ma_device_uninit(&backend_->handle);
@@ -141,14 +160,14 @@ bool Device::running() const noexcept
     return state() == DeviceState::running;
 }
 
-pcm::Frames Device::frames_played() const noexcept
+OutputProgress Device::progress() const noexcept
 {
-    return pcm::Frames{frames_played_.load(std::memory_order_relaxed)};
+    return clock_.progress(RenderClock::Clock::now());
 }
 
-std::size_t Device::num_underruns() const noexcept
+std::size_t Device::num_padded_callbacks() const noexcept
 {
-    return num_underruns_.load(std::memory_order_relaxed);
+    return num_padded_callbacks_.load(std::memory_order_relaxed);
 }
 
 pcm::StreamSpec Device::spec() const noexcept

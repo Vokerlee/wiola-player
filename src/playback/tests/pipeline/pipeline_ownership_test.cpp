@@ -104,7 +104,7 @@ public:
 
     bool running() const noexcept override { return device_->running(); }
 
-    Frames frames_played() const noexcept override { return device_->frames_played(); }
+    wiola::audio::OutputProgress progress() const noexcept override { return device_->progress(); }
 
 private:
     bool start() noexcept override

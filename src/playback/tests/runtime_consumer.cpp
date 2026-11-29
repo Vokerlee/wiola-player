@@ -135,7 +135,10 @@ public:
 
     bool running() const noexcept override { return running_.load(); }
 
-    pcm::Frames frames_played() const noexcept override { return pcm::Frames{frames_.load()}; }
+    audio::OutputProgress progress() const noexcept override
+    {
+        return audio::OutputProgress::immediate(pcm::Frames{frames_.load()});
+    }
 
     std::size_t consume(std::span<float> samples)
     {

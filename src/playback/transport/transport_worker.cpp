@@ -138,9 +138,9 @@ bool TransportWorker::finished() const noexcept
     return playback_.finished();
 }
 
-pcm::Frames TransportWorker::position(pcm::Frames frames_played) const noexcept
+pcm::Frames TransportWorker::position(pcm::Frames output_frames) const noexcept
 {
-    return head_.position(frames_played);
+    return head_.position(output_frames);
 }
 
 std::optional<audio::Output::Quiescence> TransportWorker::quiesce_output() noexcept

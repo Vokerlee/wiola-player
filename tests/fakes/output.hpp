@@ -69,8 +69,13 @@ public:
             thread_.join();
     }
 
-    /// Says that `num_frames` more have been heard. For an output that pulls nothing.
+    /// Accepts material for a nonpulling output; presentation is immediate unless deferred.
     void play(pcm::Frames num_frames) noexcept { frames_.fetch_add(num_frames.count()); }
+
+    /// Controlled presentation acknowledgement, independent of callback consumption.
+    void defer_presentation() noexcept { deferred_.store(true); }
+
+    void present(pcm::Frames frames) noexcept { presented_.fetch_add(frames.count()); }
 
     /// Every start from here on fails, the way a device that has gone away does.
     void refuse_starts() noexcept { refusing_.store(true); }
@@ -94,9 +99,15 @@ public:
 
     [[nodiscard]] bool running() const noexcept override { return running_.load(); }
 
-    [[nodiscard]] pcm::Frames frames_played() const noexcept override
+    [[nodiscard]] audio::OutputProgress progress() const noexcept override
     {
-        return pcm::Frames{frames_.load()};
+        const auto rendered = pcm::Frames{frames_.load()};
+        const auto presented =
+            deferred_.load() ? std::min(pcm::Frames{presented_.load()}, rendered) : rendered;
+        return {
+            rendered, audio::PresentationPosition{presented, audio::TimingAccuracy::measured},
+            presented < rendered ? audio::DrainStatus::pending : audio::DrainStatus::confirmed
+        };
     }
 
 private:
@@ -164,6 +175,8 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<bool> refusing_{false};
     std::atomic<std::size_t> frames_{0};
+    std::atomic<std::size_t> presented_{0};
+    std::atomic<bool> deferred_{false};
     std::atomic<int> num_starts_{0};
     std::atomic<int> num_stops_{0};
 

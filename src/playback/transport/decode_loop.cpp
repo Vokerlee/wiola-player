@@ -206,7 +206,8 @@ bool DecodeLoop::played_out() const noexcept
     if (!output_started_)
         return false;
 
-    return applier_.drained(output_.frames_played());
+    const auto progress = output_.progress();
+    return applier_.drained(progress.rendered) && progress.drained();
 }
 
 } // namespace wiola::engine

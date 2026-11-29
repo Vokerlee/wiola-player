@@ -392,7 +392,10 @@ TEST(OutputControl, ActiveCallsRetainTheDeviceThroughReentrantControlDisposal)
 
         bool running() const noexcept override { return false; }
 
-        wiola::pcm::Frames frames_played() const noexcept override { return {}; }
+        wiola::audio::OutputProgress progress() const noexcept override
+        {
+            return wiola::audio::OutputProgress::immediate({});
+        }
 
     private:
         bool start() noexcept override
@@ -555,7 +558,10 @@ TEST(OutputQuiescence, ReentrantConnectionDisposalCannotInvalidateTheActiveStop)
 
         bool running() const noexcept override { return false; }
 
-        wiola::pcm::Frames frames_played() const noexcept override { return {}; }
+        wiola::audio::OutputProgress progress() const noexcept override
+        {
+            return wiola::audio::OutputProgress::immediate({});
+        }
 
     private:
         bool start() noexcept override { return true; }

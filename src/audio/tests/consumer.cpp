@@ -48,7 +48,10 @@ public:
 
     bool running() const noexcept override { return running_; }
 
-    wiola::pcm::Frames frames_played() const noexcept override { return frames_; }
+    wiola::audio::OutputProgress progress() const noexcept override
+    {
+        return wiola::audio::OutputProgress::immediate(frames_);
+    }
 
 private:
     bool start() noexcept override
@@ -84,7 +87,7 @@ int main()
         if (!connection.try_acquire())
             return 4;
 
-        if (!connection.control().start() || output->frames_played() != wiola::pcm::Frames{1})
+        if (!connection.control().start() || output->progress().rendered != wiola::pcm::Frames{1})
             return 1;
 
         if (wiola::audio::Output::acquire(output).start())

@@ -87,7 +87,7 @@ TEST(Device, ReportsItsSpecBeforeStarting)
     EXPECT_EQ(device->spec(), stereo);
     EXPECT_EQ(device->state(), DeviceState::closed);
     EXPECT_FALSE(device->running());
-    EXPECT_EQ(device->num_underruns(), 0u);
+    EXPECT_EQ(device->num_padded_callbacks(), 0u);
 }
 
 /// Stopping gives back the callback, not the output, so starting again does not reopen anything.
@@ -129,8 +129,8 @@ TEST(Device, AsksItsSourceForFramesWhileRunning)
 
     EXPECT_FALSE(device->running());
     EXPECT_GT(source.num_asked(), 0u);
-    EXPECT_GT(device->frames_played(), wiola::pcm::Frames{});
-    EXPECT_EQ(device->num_underruns(), 0u);
+    EXPECT_GT(device->progress().rendered, wiola::pcm::Frames{});
+    EXPECT_EQ(device->num_padded_callbacks(), 0u);
 }
 
 TEST(Device, CountsACallbackTheSourceCouldNotFill)
@@ -145,8 +145,8 @@ TEST(Device, CountsACallbackTheSourceCouldNotFill)
     std::this_thread::sleep_for(std::chrono::milliseconds{120});
     control.stop();
 
-    EXPECT_GT(device->num_underruns(), 0u);
-    EXPECT_LT(device->frames_played(), stereo.frames_per(source.num_asked()));
+    EXPECT_GT(device->num_padded_callbacks(), 0u);
+    EXPECT_LT(device->progress().rendered, stereo.frames_per(source.num_asked()));
 }
 
 } // namespace

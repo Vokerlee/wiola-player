@@ -42,10 +42,10 @@ Playhead::Claim Playhead::claim() const noexcept
     return seeks_.claim();
 }
 
-void Playhead::begin_at(pcm::Frames frame_index, pcm::Frames frames_played,
+void Playhead::begin_at(pcm::Frames frame_index, pcm::Frames output_frames,
     const Claim& claim) noexcept
 {
-    seeks_.begin(frame_index, frames_played, claim);
+    seeks_.begin(frame_index, output_frames, claim);
 }
 
 void Playhead::push(std::size_t num_samples) noexcept
@@ -58,14 +58,14 @@ std::size_t Playhead::num_pushed() const noexcept
     return seeks_.num_pushed();
 }
 
-bool Playhead::drained(pcm::Frames frames_played) const noexcept
+bool Playhead::drained(pcm::Frames output_frames) const noexcept
 {
-    return seeks_.drained(frames_played);
+    return seeks_.drained(output_frames);
 }
 
-pcm::Frames Playhead::position(pcm::Frames frames_played) const noexcept
+pcm::Frames Playhead::position(pcm::Frames output_frames) const noexcept
 {
-    return seeks_.position(frames_played);
+    return seeks_.position(output_frames);
 }
 
 } // namespace wiola::engine

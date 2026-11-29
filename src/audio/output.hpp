@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "output_progress.hpp"
+
 #include <wiola/foundation/handle.hpp>
 #include <wiola/foundation/lease_handle.hpp>
 #include <wiola/media/stream_spec.hpp>
@@ -150,10 +152,10 @@ public:
 
     [[nodiscard]] virtual bool running() const noexcept = 0;
 
-    /// Frames of the source that have been played. Silence emitted because the source had nothing
-    /// to give does not count: this measures material, not elapsed time, so a position taken from
-    /// it stands still while a source is starved instead of running on without it.
-    [[nodiscard]] virtual pcm::Frames frames_played() const noexcept = 0;
+    /// One nonblocking progress snapshot. Rendered frames are not a speaker clock. Drivers
+    /// report presentation and completion precision explicitly; drain covers already-rendered
+    /// material only, so the transport must separately account for its upstream queue.
+    [[nodiscard]] virtual OutputProgress progress() const noexcept = 0;
 
 protected:
     Output() = default;
