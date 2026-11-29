@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace wiola::app {
@@ -45,6 +46,8 @@ public:
         const std::string& name);
     [[nodiscard]] PlaylistCreation duplicate(const library::PlaylistId& id);
     [[nodiscard]] library::CommitResult remove(const library::PlaylistId& id);
+    [[nodiscard]] library::CommitResult remove_entries(const library::PlaylistId& id,
+        std::span<const library::PlaylistEntryId> entries);
 
 private:
     [[nodiscard]] Persist persistence() const;

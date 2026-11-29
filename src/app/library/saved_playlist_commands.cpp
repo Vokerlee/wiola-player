@@ -21,6 +21,7 @@
 #include "playlist_name.hpp"
 #include "saved_playlist_commands.hpp"
 
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -106,6 +107,22 @@ library::CommitResult SavedPlaylistCommands::remove(const library::PlaylistId& i
 
     if (!repository_.delete_playlist(id))
         return false;
+
+    return transaction.commit();
+}
+
+library::CommitResult SavedPlaylistCommands::remove_entries(const library::PlaylistId& id,
+    std::span<const library::PlaylistEntryId> entries)
+{
+    if (entries.empty() || !repository_.playlist(id))
+        return false;
+
+    library::RepositoryTransaction transaction{repository_, persistence()};
+    std::set<library::PlaylistEntryId> removed;
+
+    for (const auto& entry : entries)
+        if (removed.insert(entry).second && !repository_.remove_entry(id, entry))
+            return false;
 
     return transaction.commit();
 }

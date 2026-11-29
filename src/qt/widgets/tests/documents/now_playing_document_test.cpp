@@ -102,7 +102,7 @@ TEST(NowPlayingDocument, ForwardsIdentityBasedCommandsFromItsTable)
 
     EXPECT_EQ(action(*table, "Play selected track"), nullptr);
 
-    QAction* remove = action(*table, "Remove selected tracks");
+    QAction* remove = action(*table, "Remove from play queue");
 
     ASSERT_NE(remove, nullptr);
 

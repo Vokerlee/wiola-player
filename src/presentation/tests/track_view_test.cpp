@@ -277,7 +277,7 @@ TEST(TrackCapabilities, RestrictsCommandsToTheOwningDocument)
         EXPECT_TRUE(TrackCapabilities::all().supports(command));
         EXPECT_EQ(TrackCapabilities::queue().supports(command),
             command != TrackCommand::move && command != TrackCommand::append);
-        EXPECT_EQ(TrackCapabilities::playlist().supports(command), command != TrackCommand::remove);
+        EXPECT_TRUE(TrackCapabilities::playlist().supports(command));
         EXPECT_EQ(TrackCapabilities::workspace().supports(command),
             command != TrackCommand::remove && command != TrackCommand::move);
     }
