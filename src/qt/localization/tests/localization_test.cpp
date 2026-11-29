@@ -28,6 +28,7 @@
 #include <QLabel>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -284,10 +285,13 @@ TEST(TranslationCatalogs, EveryMessageIsCompleteAndPreservesSubstitutionArgument
     ASSERT_GE(catalogs.size(), 2);
 
     for (const auto& name : catalogs) {
+        SCOPED_TRACE(name.toStdString());
         QFile file{directory.filePath(name)};
         ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+        QTranslator compiled;
+        ASSERT_TRUE(compiled.load(":/wiola/i18n/" + QFileInfo{name}.completeBaseName() + ".qm"));
         QXmlStreamReader xml{&file};
-        QString source, language;
+        QString source, language, context;
         QStringList forms;
         bool numerus{};
 
@@ -297,6 +301,8 @@ TEST(TranslationCatalogs, EveryMessageIsCompleteAndPreservesSubstitutionArgument
             if (xml.isStartElement()) {
                 if (xml.name() == u"TS")
                     language = xml.attributes().value("language").toString();
+                else if (xml.name() == u"name")
+                    context = xml.readElementText();
                 else if (xml.name() == u"message") {
                     numerus = xml.attributes().value("numerus") == u"yes";
                     source.clear();
@@ -322,6 +328,23 @@ TEST(TranslationCatalogs, EveryMessageIsCompleteAndPreservesSubstitutionArgument
                 for (const auto& form : forms) {
                     EXPECT_FALSE(form.isEmpty()) << source.toStdString();
                     EXPECT_EQ(placeholders(form), placeholders(source)) << source.toStdString();
+                }
+
+                if (numerus) {
+                    QSet<QString> used;
+                    const auto category = context.toUtf8();
+                    const auto key = source.toUtf8();
+
+                    for (int count = 0; count <= 200; ++count) {
+                        const auto translated = compiled.translate(category.constData(),
+                            key.constData(), nullptr, count);
+                        EXPECT_TRUE(forms.contains(translated))
+                            << name.toStdString() << ": " << source.toStdString() << ": " << count;
+                        used.insert(translated);
+                    }
+
+                    EXPECT_EQ(used, QSet<QString>(forms.begin(), forms.end()))
+                        << name.toStdString() << ": " << source.toStdString();
                 }
             }
         }

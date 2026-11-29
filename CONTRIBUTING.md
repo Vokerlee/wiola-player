@@ -112,6 +112,27 @@ Choose **View → Language** to switch immediately. Wiola preserves playback, op
 selection, layouts and unsaved editor drafts. Language packs are ordinary Qt `.qm` translation
 files: users can create and install one without compiling Wiola, changing C++ or editing a registry.
 
+### Bundled languages and translation review
+
+Wiola bundles English, Russian, German, French, Spanish, Polish, Czech, European Portuguese,
+Brazilian Portuguese, Italian, Turkish, Dutch, Simplified Chinese, Traditional Chinese, Japanese,
+Korean, Arabic and Hebrew. Ukrainian application and standard Qt catalogs are not bundled.
+
+The sixteen additions beyond English and Russian are initial machine-assisted translations.
+Playback/menu controls and count messages received additional checks; native-speaker review of
+the complete catalogs is still needed. Please review terminology, grammar, shortcuts and text
+length in the running player when contributing corrections. A populated TS entry means a
+translation is available; it does not mean a native speaker has approved it.
+
+Catalog discovery and tests do not require a per-language C++ registry. Qt supplies plural-form
+selection and layout direction. Catalog checks validate every substitution argument and exercise
+plural forms through the compiled translations. Live switching is tested across all bundled
+catalogs while retaining playback, selection and editor drafts.
+
+Tracked catalogs omit source-file locations to avoid changing translations when C++ files move.
+Message source text and context remain the translation identity. The exported template remains
+complete and editable in Qt Linguist.
+
 ### Create and share a language pack
 
 1. In Wiola, choose **View → Language → Export translation template…** and save the `.ts` file.
