@@ -156,14 +156,6 @@
         <translation>Povolit ekvalizér</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 zisk ekvalizéru</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12,0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Pozice přehrávání</translation>
     </message>
@@ -1869,6 +1861,138 @@ Tlačítko</translation>
     <message>
         <source>Length</source>
         <translation>Délka</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Zvonek</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Dolní police</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Horní police</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Horní propust</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Dolní propust</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Pásmová zádrž</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Neznámý filtr</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Pásmo zapnuto</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Typ filtru</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Frekvence (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Zesílení (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (šířka)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>Toto pásmo je při aktuální vzorkovací frekvenci neaktivní. Jeho nastavení zůstává zachováno.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Živé spektrum</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Zmrazit spektrum</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Přidat pásmo</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Odebrat pásmo</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Pásma ekvalizéru</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Pásma</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Tažením bodů upravíte zvuk · Kolečko: šířka · Šipky: frekvence/zesílení · Delete: odebrat</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Tato nastavení filtru se nepodařilo použít.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Automatické předzesílení: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>Ekvalizér přemostěn</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Živé spektrum není dostupné. Vypněte je a znovu zapněte pro další pokus.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Spektrum je zmrazené. Přehrávání a úpravy ekvalizéru pokračují.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Čekání na zvuk…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>Před EQ: šedá · Po EQ: barva zvýraznění · Body ukazují zesílení před automatickým předzesílením.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Body ukazují zesílení před automatickým předzesílením.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Živé spektrum se nepodařilo spustit.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>Graf frekvenční odezvy ekvalizéru</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Tažením bodu změníte frekvenci a zesílení. Kolečko: šířka. Dvojklik: přidat pásmo.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>Odezva EQ (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Spektrum (dBFS)</translation>
     </message>
 </context>
 </TS>

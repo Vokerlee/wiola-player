@@ -154,14 +154,6 @@
         <translation>Ekolayzırı etkinleştir</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 ekolayzır kazancı</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Oynatma konumu</translation>
     </message>
@@ -1838,6 +1830,138 @@
     <message>
         <source>Length</source>
         <translation>Süre</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Çan</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Alçak raf</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Yüksek raf</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Yüksek geçiren</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Alçak geçiren</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Çentik</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Bilinmeyen filtre</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Bant etkin</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Filtre türü</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Frekans (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Kazanç (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (genişlik)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>Bu bant geçerli örnekleme hızında etkin değil. Ayarları korunur.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Canlı spektrum</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Spektrumu dondur</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Bant ekle</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Bandı kaldır</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Ekolayzır bantları</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Bantlar</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Sesi şekillendirmek için noktaları sürükleyin · Tekerlek: genişlik · Ok tuşları: frekans/kazanç · Delete: kaldır</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Bu filtre ayarları uygulanamadı.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Otomatik ön kazanç: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>EQ devre dışı</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Canlı spektrum kullanılamıyor. Yeniden denemek için kapatıp tekrar açın.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Spektrum donduruldu. Çalma ve EQ düzenleme devam eder.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Ses bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>EQ öncesi: gri · EQ sonrası: vurgu rengi · Bant noktaları otomatik ön kazançtan önceki kazancı gösterir.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Bant noktaları otomatik ön kazançtan önceki kazancı gösterir.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Canlı spektrum başlatılamadı.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>Ekolayzır frekans yanıtı grafiği</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Frekans ve kazancı değiştirmek için bir noktayı sürükleyin. Tekerlek: genişlik. Çift tıklama: bant ekle.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>EQ yanıtı (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Spektrum (dBFS)</translation>
     </message>
 </context>
 </TS>

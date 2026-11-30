@@ -156,14 +156,6 @@
         <translation>Włącz korektor</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 wzmocnienie korektora</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12,0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Pozycja odtwarzania</translation>
     </message>
@@ -1869,6 +1861,138 @@ Przycisk</translation>
     <message>
         <source>Length</source>
         <translation>Czas trwania</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Dzwon</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Półka niskich tonów</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Półka wysokich tonów</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Górnoprzepustowy</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Dolnoprzepustowy</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Zaporowy</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Nieznany filtr</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Pasmo włączone</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Typ filtra</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Częstotliwość (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Wzmocnienie (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (szerokość)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>To pasmo jest nieaktywne przy bieżącej częstotliwości próbkowania. Jego ustawienia są zachowane.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Widmo na żywo</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Zatrzymaj widmo</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Dodaj pasmo</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Usuń pasmo</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Pasma korektora</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Pasma</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Przeciągaj punkty, aby kształtować dźwięk · Kółko: szerokość · Strzałki: częstotliwość/wzmocnienie · Delete: usuń</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Nie udało się zastosować tych ustawień filtra.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Automatyczne wzmocnienie wstępne: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>Korektor pominięty</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Widmo na żywo jest niedostępne. Wyłącz je i włącz ponownie, aby spróbować jeszcze raz.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Widmo zatrzymane. Odtwarzanie i edycja korektora działają dalej.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Oczekiwanie na dźwięk…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>Przed EQ: szary · Po EQ: kolor akcentu · Punkty pokazują wzmocnienie przed automatycznym wzmocnieniem wstępnym.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Punkty pokazują wzmocnienie przed automatycznym wzmocnieniem wstępnym.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Nie udało się uruchomić widma na żywo.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>Wykres charakterystyki korektora</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Przeciągnij punkt, aby zmienić częstotliwość i wzmocnienie. Kółko: szerokość. Dwuklik: dodaj pasmo.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>Charakterystyka EQ (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Widmo (dBFS)</translation>
     </message>
 </context>
 </TS>

@@ -413,7 +413,7 @@ TEST_F(PlaybackPreferencesPolicy, CompleteProgramsArePersistedAndRejectedAfterSh
     playback.stop_accepting();
     EXPECT_FALSE(control.apply_program(program));
     EXPECT_EQ(store.writes, writes);
-    control.set_spectrum_enabled(true);
+    EXPECT_FALSE(control.set_spectrum_enabled(true));
     EXPECT_FALSE(control.spectrum());
 }
 
@@ -538,5 +538,19 @@ TEST(SpectrumMonitor, FailedWorkerStartRestoresTheUnsubscribedState)
     EXPECT_TRUE(monitor.snapshot()->unavailable);
     monitor.set_enabled(false);
     EXPECT_FALSE(monitor.snapshot());
+}
+#endif
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST_F(PlaybackPreferencesPolicy, SpectrumStartupFailureBecomesARejectedApplicationCommand)
+{
+    app::EqualizerControl control{playback, store};
+    bool accepted{true};
+    {
+        wiola::testing::AllocationFailure fail{0, wiola::testing::AllocationFailure::Mode::once};
+        accepted = control.set_spectrum_enabled(true);
+    }
+    EXPECT_FALSE(accepted);
+    EXPECT_TRUE(control.set_spectrum_enabled(false));
 }
 #endif

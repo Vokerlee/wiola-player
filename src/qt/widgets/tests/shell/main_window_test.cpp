@@ -24,7 +24,7 @@
 #include <fixtures/wav.hpp>
 #include <qt/application/library/library_session.hpp>
 #include <qt/application/playback/playback_preferences.hpp>
-#include <qt/widgets/controls/equalizer_panel.hpp>
+#include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/seek_bar.hpp>
 #include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
@@ -43,12 +43,14 @@
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMouseEvent>
@@ -107,18 +109,6 @@ QSlider* volume_slider(QWidget& window)
         [](const QSlider* slider) { return slider->orientation() == Qt::Horizontal; });
 
     return found == sliders.end() ? nullptr : *found;
-}
-
-QList<QSlider*> equalizer_sliders(QWidget& window)
-{
-    QList<QSlider*> bands;
-
-    for (QSlider* slider : window.findChildren<QSlider*>()) {
-        if (slider->orientation() == Qt::Vertical)
-            bands.push_back(slider);
-    }
-
-    return bands;
 }
 
 template<typename Predicate>
@@ -413,17 +403,21 @@ TEST_F(MainWindowTest, RestoresEqualizerStateAndBandGainsFromThePreviousWindow)
         QCoreApplication::processEvents();
 
         QCheckBox* enabled = with_text<QCheckBox>(window, "Equalizer");
-        const QList<QSlider*> bands = equalizer_sliders(window);
+        auto* bands = window.findChild<QListWidget*>("equalizerBands");
+        auto* gain = window.findChild<QDoubleSpinBox*>("equalizerBandGain");
 
         ASSERT_NE(enabled, nullptr);
-        ASSERT_GT(bands.size(), 2);
+        ASSERT_NE(bands, nullptr);
+        ASSERT_NE(gain, nullptr);
+        ASSERT_GT(bands->count(), 2);
         EXPECT_TRUE(enabled->isChecked());
 
         enabled->click();
-        bands[2]->setValue(60);
+        bands->setCurrentRow(2);
+        gain->setValue(6.0);
 
         EXPECT_FALSE(enabled->isChecked());
-        EXPECT_EQ(bands[2]->value(), 60);
+        EXPECT_DOUBLE_EQ(gain->value(), 6.0);
     }
 
     wiola::app::PlaybackService restored_playback{wiola::testing::passive_output,
@@ -440,12 +434,16 @@ TEST_F(MainWindowTest, RestoresEqualizerStateAndBandGainsFromThePreviousWindow)
     QCoreApplication::processEvents();
 
     const QCheckBox* enabled = with_text<QCheckBox>(restored, "Equalizer");
-    const QList<QSlider*> bands = equalizer_sliders(restored);
+    auto* bands = restored.findChild<QListWidget*>("equalizerBands");
+    auto* gain = restored.findChild<QDoubleSpinBox*>("equalizerBandGain");
 
     ASSERT_NE(enabled, nullptr);
-    ASSERT_GT(bands.size(), 2);
+    ASSERT_NE(bands, nullptr);
+    ASSERT_NE(gain, nullptr);
+    ASSERT_GT(bands->count(), 2);
     EXPECT_FALSE(enabled->isChecked());
-    EXPECT_EQ(bands[2]->value(), 60);
+    bands->setCurrentRow(2);
+    EXPECT_DOUBLE_EQ(gain->value(), 6.0);
 }
 
 TEST_F(MainWindowTest, ExplainsOutputSetupFailureWithoutBlamingTheTrack)

@@ -319,6 +319,12 @@ wiola_add_test(
     LIBS wiola::qt_widgets wiola::qt_settings Qt6::Test wiola::ffmpeg
 )
 
+wiola_add_test(
+    gui_equalizer_test
+    SOURCES controls/equalizer_test.cpp
+    LIBS wiola::qt_widgets wiola::qt_settings Qt6::Test
+)
+
 target_link_libraries(
     gui_painting_contract_test
     PRIVATE wiola::local_media wiola::qt_paths

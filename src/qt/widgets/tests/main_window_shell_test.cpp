@@ -28,7 +28,7 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
 #include <qt/widgets/appearance/theme_manager.hpp>
-#include <qt/widgets/controls/equalizer_panel.hpp>
+#include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
 #include <qt/widgets/documents/workspace_document.hpp>

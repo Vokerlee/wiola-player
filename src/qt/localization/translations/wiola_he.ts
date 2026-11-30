@@ -155,14 +155,6 @@
         <translation>אפשר אקולייזר</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 רווח אקולייזר</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>עמדת השמעה</translation>
     </message>
@@ -1854,6 +1846,138 @@
     <message>
         <source>Length</source>
         <translation>משך</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>פעמון</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>מדף נמוך</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>מדף גבוה</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>מעביר גבוהים</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>מעביר נמוכים</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>חריץ</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>מסנן לא מוכר</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>הפעלת הרצועה</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>סוג המסנן</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>תדר (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>הגבר (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (רוחב פס)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>הרצועה אינה פעילה בקצב הדגימה הנוכחי. ההגדרות שלה נשמרות.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>ספקטרום בזמן אמת</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>הקפאת הספקטרום</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>הוספת רצועה</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>הסרת רצועה</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>רצועות האקולייזר</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>רצועות</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>גררו נקודות לעיצוב הצליל · גלגלת: רוחב פס · חצים: תדר/הגבר · Delete: הסרה</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>לא ניתן להחיל את הגדרות המסנן האלה.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>קדם־הגבר אוטומטי: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>האקולייזר במעקף</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>הספקטרום בזמן אמת אינו זמין. כבו והפעילו אותו מחדש כדי לנסות שוב.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>הספקטרום מוקפא. הנגינה ועריכת האקולייזר ממשיכות.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>ממתין לשמע…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>לפני EQ: אפור · אחרי EQ: צבע ההדגשה · הנקודות מציגות את ההגבר לפני קדם־ההגבר האוטומטי.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>הנקודות מציגות את ההגבר לפני קדם־ההגבר האוטומטי.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>לא ניתן להפעיל את הספקטרום בזמן אמת.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>גרף תגובת האקולייזר</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>גררו נקודה לשינוי התדר וההגבר. הגלגלת משנה את רוחב הפס. לחיצה כפולה מוסיפה רצועה.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>תגובת EQ (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>ספקטרום (dBFS)</translation>
     </message>
 </context>
 </TS>

@@ -154,14 +154,6 @@
         <translation>イコライザーを有効にする</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 イコライザーゲイン</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>再生位置</translation>
     </message>
@@ -1838,6 +1830,138 @@
     <message>
         <source>Length</source>
         <translation>再生時間</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>ベル</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>ローシェルフ</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>ハイシェルフ</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>ハイパス</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>ローパス</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>ノッチ</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>不明なフィルター</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>バンドを有効にする</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>フィルターの種類</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>周波数 (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>ゲイン (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q（帯域幅）</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>現在のサンプルレートではこのバンドは無効です。設定は保持されます。</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>ライブスペクトル</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>スペクトルを固定</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>バンドを追加</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>バンドを削除</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>イコライザーのバンド</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>バンド</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>点をドラッグして音を調整 · ホイール：帯域幅 · 矢印キー：周波数/ゲイン · Delete：削除</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>このフィルター設定を適用できませんでした。</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>自動プリアンプ：%1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>EQをバイパス中</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>ライブスペクトルを利用できません。一度オフにしてからオンにして再試行してください。</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>スペクトルを固定しました。再生とEQの編集は継続します。</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>音声を待機中…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>EQ前：グレー · EQ後：アクセントカラー · 点は自動プリアンプ適用前のバンドゲインを示します。</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>点は自動プリアンプ適用前のバンドゲインを示します。</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>ライブスペクトルを開始できませんでした。</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>イコライザーの周波数特性</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>点をドラッグして周波数とゲインを変更します。ホイールで帯域幅を調整し、ダブルクリックでバンドを追加します。</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>EQ特性 (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>スペクトル (dBFS)</translation>
     </message>
 </context>
 </TS>

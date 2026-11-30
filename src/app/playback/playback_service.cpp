@@ -32,8 +32,10 @@
 namespace wiola::app {
 
 struct PlaybackService::Impl {
-    Impl(engine::OutputFactory output, std::shared_ptr<media::MediaProvider> provider)
+    Impl(engine::OutputFactory output, std::shared_ptr<media::MediaProvider> provider,
+        SpectrumMonitor::Analyze analyze)
         : session{processing, std::move(output), std::move(provider)}
+        , spectrum{before, after, std::move(analyze)}
     {
     }
 
@@ -46,16 +48,16 @@ struct PlaybackService::Impl {
         std::initializer_list<core::Lease<audio::Stage>>{before, equalizer, after, volume}
     );
     engine::Session session;
-    SpectrumMonitor spectrum{before, after};
+    SpectrumMonitor spectrum;
     bool accepting{true};
 };
 
 PlaybackService::PlaybackService(engine::OutputFactory output,
-    std::shared_ptr<media::MediaProvider> provider)
+    std::shared_ptr<media::MediaProvider> provider, SpectrumMonitor::Analyze analyze)
 {
     if (!output)
         throw std::invalid_argument{"playback application requires an output factory"};
-    impl_ = std::make_unique<Impl>(std::move(output), std::move(provider));
+    impl_ = std::make_unique<Impl>(std::move(output), std::move(provider), std::move(analyze));
 }
 
 PlaybackService::~PlaybackService() = default;
@@ -258,9 +260,17 @@ PlaybackService::equalizer_response_db(units::Frequency frequency) const noexcep
     return impl_->equalizer->response_db(frequency);
 }
 
-void PlaybackService::set_spectrum_enabled(bool enabled)
+bool PlaybackService::set_spectrum_enabled(bool enabled) noexcept
 {
-    impl_->spectrum.set_enabled(enabled && impl_->accepting);
+    if (enabled && !impl_->accepting)
+        return false;
+
+    try {
+        impl_->spectrum.set_enabled(enabled);
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 std::shared_ptr<const SpectrumSnapshot> PlaybackService::spectrum() const noexcept

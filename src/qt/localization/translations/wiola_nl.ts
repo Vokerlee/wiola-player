@@ -155,14 +155,6 @@
         <translation>Equalizer inschakelen</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 equalizerversterking</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12,0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Afspeelpositie</translation>
     </message>
@@ -1852,6 +1844,138 @@
     <message>
         <source>Length</source>
         <translation>Duur</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Klokfilter</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Lage plank</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Hoge plank</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Hoogdoorlaat</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Laagdoorlaat</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Sperfilter</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Onbekend filter</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Band ingeschakeld</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Filtertype</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Frequentie (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Versterking (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (breedte)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>Deze band is niet actief bij de huidige samplefrequentie. De instellingen blijven bewaard.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Live spectrum</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Spectrum bevriezen</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Band toevoegen</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Band verwijderen</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Equalizerbanden</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Banden</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Sleep punten om de klank te vormen · Muiswiel: breedte · Pijltjes: frequentie/versterking · Delete: verwijderen</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Deze filterinstellingen konden niet worden toegepast.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Automatische voorversterking: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>EQ overbrugd</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Het live spectrum is niet beschikbaar. Schakel het uit en weer in om opnieuw te proberen.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Spectrum bevroren. Afspelen en EQ-bewerking gaan door.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Wachten op audio…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>Vóór EQ: grijs · Na EQ: accentkleur · Bandpunten tonen de versterking vóór de automatische voorversterking.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Bandpunten tonen de versterking vóór de automatische voorversterking.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Het live spectrum kon niet worden gestart.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>Frequentierespons van de equalizer</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Sleep een punt om frequentie en versterking te wijzigen. Muiswiel: breedte. Dubbelklik: band toevoegen.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>EQ-respons (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Spectrum (dBFS)</translation>
     </message>
 </context>
 </TS>

@@ -53,10 +53,9 @@ struct PlaylistPresentationTokens {
 };
 
 struct EqualizerPresentationTokens {
-    int band_slider_height{110};
-    int band_column_width{42};
-    int gain_steps_per_db{10};
-    int gain_step{5};
+    std::chrono::milliseconds refresh_interval{33};
+    std::chrono::milliseconds stale_spectrum_after{250};
+    int response_points{768};
 };
 
 struct SeekPresentationTokens {

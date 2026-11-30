@@ -156,14 +156,6 @@
         <translation>Включить эквалайзер</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>Усиление эквалайзера: %1</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>−12,0 дБ</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Позиция воспроизведения</translation>
     </message>
@@ -1866,6 +1858,138 @@
     <message>
         <source>Length</source>
         <translation>Длина</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Пиковый фильтр</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>НЧ-полка</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>ВЧ-полка</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Фильтр высоких частот</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Фильтр низких частот</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Режекторный фильтр</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Неизвестный фильтр</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Полоса включена</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Тип фильтра</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Частота (Гц)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Усиление (дБ)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (ширина полосы)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>Эта полоса недоступна при текущей частоте дискретизации. Её настройки сохранены.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Спектр в реальном времени</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Зафиксировать спектр</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Добавить полосу</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Удалить полосу</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Полосы эквалайзера</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Полосы</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Перетаскивайте точки для настройки звука · Колесо: ширина · Стрелки: частота/усиление · Delete: удалить</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Не удалось применить настройки фильтра.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Автоматическое предусиление: %1 дБ</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>Эквалайзер отключён</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Спектр недоступен. Выключите и снова включите его, чтобы повторить попытку.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Спектр зафиксирован. Воспроизведение и настройка эквалайзера продолжаются.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Ожидание звука…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>До эквалайзера: серый · После: цвет темы · Точки показывают усиление до автоматического предусиления.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Точки полос показывают усиление до автоматического предусиления.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Не удалось запустить отображение спектра.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>График АЧХ эквалайзера</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Перетащите точку для изменения частоты и усиления. Колесо меняет ширину полосы. Двойной щелчок добавляет полосу.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>АЧХ эквалайзера (дБ)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Спектр (dBFS)</translation>
     </message>
 </context>
 </TS>
