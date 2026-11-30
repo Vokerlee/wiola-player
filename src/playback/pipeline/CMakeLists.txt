@@ -1,9 +1,4 @@
-add_library(
-    wiola_playback_pipeline
-    STATIC
-    output_session.cpp
-    playback_pipeline.cpp
-)
+add_library(wiola_playback_pipeline output_session.cpp playback_pipeline.cpp)
 
 target_compile_features(wiola_playback_pipeline PUBLIC cxx_std_23)
 

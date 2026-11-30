@@ -198,6 +198,7 @@ if(WIOLA_BUILD_TESTS)
         LIBS
             wiola::qt_widgets
             wiola_playback_preferences
+            wiola_workspace_watcher
             wiola::ffmpeg
             wiola::local_media
             wiola::qt_paths

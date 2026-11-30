@@ -25,6 +25,14 @@ Builds are `RelWithDebInfo` unless a type is named. That is deliberate rather th
 decoder feeds a device callback that has to answer within a period, and unoptimized it runs several
 times slower than the deadline allows.
 
+Native test builds use shared project libraries and shared GoogleTest. CMake's standard
+`BUILD_SHARED_LIBS` option controls the library type; the native Debug/ASan/TSan/coverage presets
+enable it explicitly, including when reconfiguring an older build tree. CMake supplies build-tree
+runtime paths, so tests run directly through CTest without an installation or custom library path.
+Debug symbols remain available in the shared libraries. A build tree can retain obsolete static
+artifacts from earlier configurations; use a fresh directory when comparing total disk usage.
+The current Windows SDK uses static Qt and requires its own separate test-packaging transition.
+
 `-DENABLE_UNIT_TESTS=OFF` skips the tests and GoogleTest with them. In-source builds are refused,
 so configure from the repository root as above.
 

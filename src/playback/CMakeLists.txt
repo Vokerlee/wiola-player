@@ -34,7 +34,6 @@ target_link_libraries(
 # PCM transport storage and its render bridge are private playback implementation.
 add_library(
     wiola_playback_buffer
-    STATIC
     buffering/buffer_source.cpp
     buffering/relay.cpp
     buffering/shaped_source.cpp
@@ -68,7 +67,7 @@ add_subdirectory(metadata)
 
 add_subdirectory(pipeline)
 
-add_library(wiola_playback STATIC session.cpp session_impl.cpp)
+add_library(wiola_playback session.cpp session_impl.cpp)
 
 add_library(wiola::playback ALIAS wiola_playback)
 

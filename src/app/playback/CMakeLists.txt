@@ -29,7 +29,6 @@ wiola_target_headers(
 
 add_library(
     wiola_playback_service
-    STATIC
     playback_service.cpp
     volume_control.cpp
     equalizer_control.cpp

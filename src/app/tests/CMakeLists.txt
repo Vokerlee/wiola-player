@@ -182,7 +182,7 @@ wiola_add_test(
 wiola_add_test(
     app_media_replacement_test
     SOURCES metadata/media_replacement_test.cpp
-    LIBS wiola_app wiola::ffmpeg
+    LIBS wiola_app wiola::ffmpeg wiola_codec_ffmpeg
     DATA "${PROJECT_SOURCE_DIR}/src/media/codecs/tests/data"
 )
 

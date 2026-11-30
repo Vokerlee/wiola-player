@@ -1,6 +1,6 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/headers.cmake")
 
-add_library(wiola_media_core STATIC audio_decoder.cpp byte_stream.cpp)
+add_library(wiola_media_core audio_decoder.cpp byte_stream.cpp)
 
 add_library(wiola::media ALIAS wiola_media_core)
 

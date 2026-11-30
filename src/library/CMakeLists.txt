@@ -4,7 +4,6 @@ find_package(Threads REQUIRED)
 
 add_library(
     wiola_library
-    STATIC
     commit_receipt.cpp
     in_memory_repository.cpp
     in_memory_transaction.cpp

@@ -53,6 +53,19 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND ENABLE_UNIT_TESTS)
     set(WIOLA_BUILD_TESTS ON)
 endif()
 
+# Native tests load one copy of each implementation instead of embedding it in every runner.
+set(default_shared_libraries OFF)
+
+if(WIOLA_BUILD_TESTS AND NOT WIN32)
+    set(default_shared_libraries ON)
+endif()
+
+option(
+    BUILD_SHARED_LIBS
+    "Build implementation libraries dynamically"
+    ${default_shared_libraries}
+)
+
 include(build)
 
 include(dependencies)

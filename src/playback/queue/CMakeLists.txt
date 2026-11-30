@@ -1,5 +1,5 @@
 # Queue ordering and metadata are independent of decoding, devices and worker scheduling.
-add_library(wiola_playback_queue STATIC playback_order.cpp playlist.cpp)
+add_library(wiola_playback_queue playback_order.cpp playlist.cpp)
 
 target_compile_features(wiola_playback_queue PUBLIC cxx_std_23)
 

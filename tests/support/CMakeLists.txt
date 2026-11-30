@@ -8,7 +8,8 @@ if(ENABLE_TSAN)
         INTERFACE WIOLA_TEST_ALLOCATOR_REPLACEMENT=0
     )
 else()
-    add_library(wiola_test_allocation_failure STATIC allocation_failure.cpp)
+    # Replacement operators must be defined by each test process, not hidden behind a DSO.
+    add_library(wiola_test_allocation_failure OBJECT allocation_failure.cpp)
 
     wiola_apply_build_controls(wiola_test_allocation_failure)
 
