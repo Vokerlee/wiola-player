@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
-from scripts.cmake import target_artifact
+from scripts.cmake import shared_library_artifacts, target_artifact
 
 
 def main():
@@ -54,7 +54,11 @@ def main():
         if any(not path.is_file() for path in objects):
             parser.error("Build the selected executable targets before collecting coverage")
 
-        mappings = [str(objects[0]), *["-object=" + str(path) for path in objects[1:]]]
+        libraries = shared_library_artifacts(args.build_dir, args.target)
+        if any(not path.is_file() for path in libraries):
+            parser.error("Build shared dependencies of the selected targets before collecting coverage")
+        measured = sorted(set(objects) | libraries)
+        mappings = [str(measured[0]), *["-object=" + str(path) for path in measured[1:]]]
         discovered = json.loads(
             subprocess.check_output(
                 [

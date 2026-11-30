@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.cmake import target_artifact
+from scripts.cmake import shared_library_artifacts, target_artifact
 
 
 class CMakeArtifactTest(unittest.TestCase):
@@ -71,3 +71,22 @@ class CMakeArtifactTest(unittest.TestCase):
         self.write("model.json", self.model)
         with self.assertRaises(ValueError):
             target_artifact(self.build, "client", "EXECUTABLE")
+
+    def test_shared_dependencies_follow_transitive_cycles_without_unrelated_libraries(self):
+        for name in ("first", "second", "unrelated"):
+            self.model["configurations"][0]["targets"].append(
+                {"name": name, "id": name, "jsonFile": name + ".json"}
+            )
+            target = {"type": "SHARED_LIBRARY", "artifacts": [{"path": "libs/" + name}],
+                      "dependencies": []}
+            if name != "unrelated":
+                target["dependencies"] = [{"id": "second" if name == "first" else "first"}]
+            self.write(name + ".json", target)
+        self.target["dependencies"] = [{"id": "first"}]
+        self.write("target.json", self.target)
+        self.write("model.json", self.model)
+
+        self.assertEqual(shared_library_artifacts(self.build, ["client"]),
+                         {self.build / "libs/first", self.build / "libs/second"})
+        with self.assertRaises(ValueError):
+            shared_library_artifacts(self.build, ["missing"])
