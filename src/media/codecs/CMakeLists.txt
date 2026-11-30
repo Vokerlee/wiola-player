@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_codec_registry STATIC format.cpp registry.cpp)
+add_library(wiola_codec_registry format.cpp registry.cpp)
 
 add_library(wiola::codec_registry ALIAS wiola_codec_registry)
 

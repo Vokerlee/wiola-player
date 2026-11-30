@@ -22,11 +22,7 @@ if(
         HEADERS library/snapshot_writer.hpp
     )
 
-    add_library(
-        wiola_library_persistence
-        STATIC
-        library/library_persistence.cpp
-    )
+    add_library(wiola_library_persistence library/library_persistence.cpp)
 
     add_library(wiola::library_persistence ALIAS wiola_library_persistence)
 
@@ -57,7 +53,6 @@ if(
 )
     add_library(
         wiola_saved_playlists
-        STATIC
         library/saved_playlist_commands.cpp
         library/playlist_name.cpp
         library/playlist_order.cpp
@@ -91,7 +86,6 @@ if(
 )
     add_library(
         wiola_metadata_edits
-        STATIC
         metadata/metadata_edit_service.cpp
         metadata/metadata_edit_session.cpp
         metadata/metadata_conflicts.cpp
@@ -118,7 +112,7 @@ if(
 endif()
 
 if(NOT WIOLA_COMPONENT_BUILD OR workspace IN_LIST WIOLA_SELECTED_COMPONENTS)
-    add_library(wiola_local_identity STATIC library/local_identity.cpp)
+    add_library(wiola_local_identity library/local_identity.cpp)
 
     add_library(wiola::local_identity ALIAS wiola_local_identity)
 
@@ -136,7 +130,6 @@ if(NOT WIOLA_COMPONENT_BUILD OR workspace IN_LIST WIOLA_SELECTED_COMPONENTS)
 
     add_library(
         wiola_workspace
-        STATIC
         workspace/workspace_discovery.cpp
         workspace/workspace_reconciliation.cpp
     )

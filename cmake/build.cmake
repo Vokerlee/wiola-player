@@ -136,7 +136,7 @@ endfunction()
 function(wiola_add_library name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBS")
 
-    add_library(${name} STATIC ${arg_SOURCES})
+    add_library(${name} ${arg_SOURCES})
 
     wiola_apply_build_controls(${name})
 

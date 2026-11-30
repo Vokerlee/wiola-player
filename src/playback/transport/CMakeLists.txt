@@ -2,7 +2,6 @@
 
 add_library(
     wiola_playback_transport
-    STATIC
     decode_loop.cpp
     playback.cpp
     playback_epoch.cpp

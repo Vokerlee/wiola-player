@@ -4,7 +4,10 @@
         {
             "name": "linux",
             "displayName": "Linux",
-            "binaryDir": "${sourceDir}/build"
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "BUILD_SHARED_LIBS": "ON"
+            }
         },
         {
             "name": "linux-headless",
@@ -13,7 +16,8 @@
             "binaryDir": "${sourceDir}/build-headless",
             "cacheVariables": {
                 "WIOLA_BUILD_GUI": "OFF",
-                "ENABLE_UNIT_TESTS": "OFF"
+                "ENABLE_UNIT_TESTS": "OFF",
+                "BUILD_SHARED_LIBS": "OFF"
             }
         },
         {
@@ -42,7 +46,8 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_EXE_LINKER_FLAGS_RELEASE": "-s",
-                "ENABLE_UNIT_TESTS": "OFF"
+                "ENABLE_UNIT_TESTS": "OFF",
+                "BUILD_SHARED_LIBS": "OFF"
             }
         },
         {

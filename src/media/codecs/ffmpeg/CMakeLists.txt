@@ -16,7 +16,7 @@ wiola_add_library(
 
 target_link_libraries(wiola_codec_ffmpeg PUBLIC wiola::media)
 
-add_library(wiola_ffmpeg_provider STATIC composition.cpp provider.cpp)
+add_library(wiola_ffmpeg_provider composition.cpp provider.cpp)
 
 add_library(wiola::ffmpeg ALIAS wiola_ffmpeg_provider)
 

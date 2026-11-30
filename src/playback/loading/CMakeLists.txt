@@ -1,4 +1,4 @@
-add_library(wiola_playback_loading STATIC loader.cpp)
+add_library(wiola_playback_loading loader.cpp)
 
 target_compile_features(wiola_playback_loading PUBLIC cxx_std_23)
 

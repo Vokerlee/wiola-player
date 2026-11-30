@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_file_fingerprint STATIC fingerprint.cpp)
+add_library(wiola_file_fingerprint fingerprint.cpp)
 
 add_library(wiola::file_fingerprint ALIAS wiola_file_fingerprint)
 

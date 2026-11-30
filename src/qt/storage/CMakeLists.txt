@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_qt_settings STATIC settings.cpp)
+add_library(wiola_qt_settings settings.cpp)
 
 add_library(wiola::qt_settings ALIAS wiola_qt_settings)
 

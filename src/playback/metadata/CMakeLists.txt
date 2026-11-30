@@ -1,9 +1,4 @@
-add_library(
-    wiola_playback_metadata
-    STATIC
-    tag_reader.cpp
-    metadata_coordinator.cpp
-)
+add_library(wiola_playback_metadata tag_reader.cpp metadata_coordinator.cpp)
 
 target_compile_features(wiola_playback_metadata PUBLIC cxx_std_23)
 

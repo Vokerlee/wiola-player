@@ -43,12 +43,19 @@ if(WIOLA_BUILD_TESTS)
         find_package(Qt6 REQUIRED COMPONENTS Test)
     endif()
 
+    # An installed static GoogleTest must not override a shared test build.
+    set(googletest_find_package)
+
+    if(NOT BUILD_SHARED_LIBS)
+        set(googletest_find_package FIND_PACKAGE_ARGS NAMES GTest)
+    endif()
+
     FetchContent_Declare(
         googletest
         GIT_REPOSITORY https://github.com/google/googletest.git
         GIT_TAG v1.17.0
         GIT_SHALLOW TRUE
-        FIND_PACKAGE_ARGS NAMES GTest
+        ${googletest_find_package}
     )
 
     FetchContent_MakeAvailable(googletest)

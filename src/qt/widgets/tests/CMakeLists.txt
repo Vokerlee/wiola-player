@@ -178,7 +178,7 @@ wiola_add_test(
 
 target_link_libraries(
     gui_document_host_test
-    PRIVATE wiola::local_media wiola::qt_paths
+    PRIVATE wiola::local_media wiola::qt_paths wiola_session_preferences
 )
 
 wiola_add_test(
@@ -237,7 +237,7 @@ wiola_add_test(
 
 target_link_libraries(
     gui_document_command_router_test
-    PRIVATE wiola::local_media wiola::qt_paths
+    PRIVATE wiola::local_media wiola::qt_paths wiola_library_documents
 )
 
 wiola_add_test(
@@ -366,7 +366,11 @@ wiola_add_test(
 wiola_add_test(
     gui_metadata_inspector_binding_test
     SOURCES metadata/metadata_inspector_binding_test.cpp
-    LIBS wiola::qt_widgets wiola::ffmpeg wiola::qt_paths
+    LIBS
+        wiola::qt_widgets
+        wiola::ffmpeg
+        wiola::qt_paths
+        wiola_session_preferences
 )
 
 if(ENABLE_TSAN)

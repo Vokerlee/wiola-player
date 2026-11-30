@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_audio_miniaudio STATIC device.cpp)
+add_library(wiola_audio_miniaudio device.cpp)
 
 add_library(wiola::audio_miniaudio ALIAS wiola_audio_miniaudio)
 

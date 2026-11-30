@@ -25,7 +25,6 @@ target_link_libraries(
 
 add_library(
     wiola_audio_dsp
-    STATIC
     processing/biquad.cpp
     processing/equalizer.cpp
     processing/equalizer_program.cpp
@@ -63,7 +62,6 @@ target_link_libraries(wiola_audio_dsp PUBLIC wiola::audio_output)
 
 add_library(
     wiola_audio_analysis
-    STATIC
     processing/spectrum_analyzer.cpp
     processing/spectrum_capture.cpp
 )
