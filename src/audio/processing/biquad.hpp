@@ -53,11 +53,14 @@ struct BiquadCoefficients {
     /// Steady-state magnitude of the stored coefficients, evaluated in double precision.
     /// Accepts DC through Nyquist. Invalid rates, frequencies, coefficients or poles return
     /// nullopt; an exact response zero is negative infinity dB. Does not inspect filter history.
-    /// Maximum section magnitude over the unit circle; used for a conservative cascade budget.
-    [[nodiscard]] std::optional<double> peak_db() const noexcept;
-
     [[nodiscard]] std::optional<double> response_db(pcm::StreamSpec spec,
         units::Frequency frequency) const noexcept;
+
+    /// Maximum magnitude on the whole unit circle or a closed frequency interval.
+    /// Interval extrema let headroom account for where sections actually overlap.
+    [[nodiscard]] std::optional<double> peak_db() const noexcept;
+    [[nodiscard]] std::optional<double> peak_db(pcm::StreamSpec spec, units::Frequency first,
+        units::Frequency last) const noexcept;
 };
 
 /**

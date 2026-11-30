@@ -65,6 +65,18 @@ std::optional<double> BiquadCoefficients::response_db(pcm::StreamSpec spec,
 
 std::optional<double> BiquadCoefficients::peak_db() const noexcept
 {
+    return peak_db({.sample_rate = units::Frequency{2.0}, .num_channels = 1}, units::Frequency{},
+        units::Frequency{1.0});
+}
+
+std::optional<double> BiquadCoefficients::peak_db(pcm::StreamSpec spec, units::Frequency first,
+    units::Frequency last) const noexcept
+{
+    if (!std::isfinite(spec.sample_rate.hz()) || spec.sample_rate.hz() <= 0.0 ||
+        !std::isfinite(first.hz()) || !std::isfinite(last.hz()) || first.hz() < 0.0 ||
+        last > spec.sample_rate / 2.0 || first > last)
+        return std::nullopt;
+
     for (const double coefficient : {b0, b1, b2, a1, a2}) {
         if (!std::isfinite(coefficient))
             return std::nullopt;
@@ -72,6 +84,11 @@ std::optional<double> BiquadCoefficients::peak_db() const noexcept
 
     if (b0 == 1.0 && b1 == a1 && b2 == a2)
         return 0.0;
+
+    const auto low = response_db(spec, first);
+    const auto high = response_db(spec, last);
+    if (!low || !high)
+        return std::nullopt;
 
     // |b0+b1 z^-1+b2 z^-2|^2 = A x^2+B x+C, with x=cos(w).
     const auto polynomial = [](long double first, long double middle, long double last) {
@@ -83,20 +100,17 @@ std::optional<double> BiquadCoefficients::peak_db() const noexcept
     const long double a = n[0] * d[1] - n[1] * d[0];
     const long double b = 2.0L * (n[0] * d[2] - n[2] * d[0]);
     const long double c = n[1] * d[2] - n[2] * d[1];
-    const pcm::StreamSpec normalized{.sample_rate = units::Frequency{2.0}, .num_channels = 1};
-    auto low = response_db(normalized, units::Frequency{});
-    auto high = response_db(normalized, units::Frequency{1.0});
-
-    if (!low || !high)
-        return std::nullopt;
-
     double peak = std::max(*low, *high);
     const auto inspect = [&](long double root) {
         if (!std::isfinite(root) || root <= -1.0L || root >= 1.0L)
             return;
 
-        const auto value = response_db(normalized,
-            units::Frequency{std::acos(static_cast<double>(root)) / std::numbers::pi});
+        const units::Frequency frequency{std::acos(static_cast<double>(root)) *
+            spec.sample_rate.hz() / (2.0 * std::numbers::pi)};
+        if (frequency < first || frequency > last)
+            return;
+
+        const auto value = response_db(spec, frequency);
 
         if (value)
             peak = std::max(peak, *value);
