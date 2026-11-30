@@ -22,7 +22,7 @@ jobs:
         with:
           name: ${{ matrix.preset }}
       - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }} -j
+      - run: cmake --build --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --target wiola_core_adapter_boundary
       - name: Run offscreen GUI command journeys
         run: ctest --preset ${{ matrix.preset }} --no-tests=error --timeout 120 --output-on-failure -R '^(MainWindowTest|DesktopJourney)\.'
@@ -52,7 +52,7 @@ jobs:
           qt: "false"
           build-dir: build-headless
       - run: cmake --preset linux-headless
-      - run: cmake --build --preset linux-headless -j
+      - run: cmake --build --preset linux-headless
       - run: ctest --preset linux-headless --no-tests=error
 
   release:
@@ -65,4 +65,4 @@ jobs:
           name: linux-release
           build-dir: build-release
       - run: cmake --preset linux-release
-      - run: cmake --build --preset linux-release -j
+      - run: cmake --build --preset linux-release
