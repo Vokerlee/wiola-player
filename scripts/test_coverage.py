@@ -16,11 +16,17 @@ TOOLS = ("cmake", "clang++-18", "llvm-profdata-18", "llvm-cov-18")
 @unittest.skipUnless(all(shutil.which(tool) for tool in TOOLS), "LLVM 18 is required")
 class CoverageTest(unittest.TestCase):
     def test_native_target_retains_unlinked_code_and_focused_report_selects_tests(self):
+        for shared in ("OFF", "ON"):
+            with self.subTest(shared=shared):
+                self._run_fixture(shared)
+
+    def _run_fixture(self, shared):
         with tempfile.TemporaryDirectory(prefix="wiola coverage ") as temporary:
             source = Path(temporary) / "source with spaces"
             build = Path(temporary) / "build with spaces"
             (source / "src").mkdir(parents=True)
-            (source / "src/used.cpp").write_text("int used() { return 42; }\n")
+            (source / "src/used.cpp").write_text("int helper(); int used() { return 42 + helper(); }\n")
+            (source / "src/helper.cpp").write_text("int helper() { return 0; }\n")
             (source / "src/unlinked.cpp").write_text("int unlinked() { return 7; }\n")
             (source / "src/main.cpp").write_text(
                 "int used();\nint main() { return used() == 42 ? 0 : 1; }\n"
@@ -33,9 +39,11 @@ cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
 add_library(wiola_coverage INTERFACE)
 target_compile_options(wiola_coverage INTERFACE -fprofile-instr-generate -fcoverage-mapping)
 target_link_options(wiola_coverage INTERFACE -fprofile-instr-generate)
-add_library(ordinary_name STATIC src/used.cpp)
+add_library(runtime_dependency SHARED src/helper.cpp)
+add_library(ordinary_name src/used.cpp)
+target_link_libraries(ordinary_name PRIVATE runtime_dependency)
 target_link_libraries(ordinary_name PRIVATE wiola_coverage)
-add_library(unlinked_library STATIC src/unlinked.cpp)
+add_library(unlinked_library src/unlinked.cpp)
 target_link_libraries(unlinked_library PRIVATE wiola_coverage)
 add_executable(client src/main.cpp)
 target_link_libraries(client PRIVATE ordinary_name wiola_coverage)
@@ -59,6 +67,7 @@ include("{ROOT / 'cmake/coverage.cmake'}")
             run(
                 "cmake", "-S", str(source), "-B", str(build),
                 "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_COMPILER=clang++-18",
+                "-DBUILD_SHARED_LIBS=" + shared,
             )
             run("cmake", "--build", str(build), "--target", "coverage", "--parallel", "2")
             full = json.loads((build / "coverage/summary.json").read_text())["data"][0]
