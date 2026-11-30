@@ -1,0 +1,78 @@
+# Parametric equalizer views
+
+This module owns the Qt equalizer interface. `EqualizerPanel` adapts application commands and
+owned observations; `EqualizerBandEditor` edits one band value precisely; `EqualizerGraph`
+paints values and emits editing intents. The latter two have no playback-service, settings-key,
+coefficient or filter-history dependency. Audio/filter/FFT equations and render ownership are
+in the [processing README](../../../../audio/processing/README.md). Persistence and analysis-worker
+policy belong to [application playback](../../../../app/playback/README.md).
+
+```mermaid
+flowchart LR
+    Graph[Response graph: value input / edit intents] --> Panel[Panel coordinator]
+    Editor[Band editor: value input / edit intents] --> Panel
+    Panel --> Control[Portable EqualizerControl]
+    Control --> Program[Validated complete program]
+    Control --> Response[Settled response values]
+    Control --> Spectra[Owned before/after spectrum snapshots]
+    Response --> Graph
+    Spectra --> Graph
+```
+
+## Coordinates, units and meaning
+
+The displayed music range is 20 Hz through 20 kHz. Frequency is logarithmic:
+
+```math
+u = ln(f/f_min) / ln(f_max/f_min)
+x = x_left + u * width
+f = f_min * (f_max/f_min)^u.
+```
+
+EQ response uses the left dB scale, centered on zero. With visible half-range `R`,
+`y = y_center - (G/R)*height/2`. The current range includes the configured band-gain bounds.
+Dragging converts coordinates back to hertz and decibels and clamps authored gain to its domain
+policy. Numeric editing can retain frequencies outside the displayed viewport. A band outside
+its stream's processing range stays authored and is marked inactive; it is not deleted.
+
+The response line includes the current automatic preamp. Handles represent authored band gain
+before that preamp, and pass/notch handles sit at zero because those filters have no gain control.
+Overlapping filters mean handles are not interpolation points on the total curve. The preamp
+readout and status explain this distinction. The line describes the settled target response,
+not a measurement of the brief crossfade between programs.
+
+Spectra use the separate right dBFS amplitude scale, from -120 through 0 dBFS:
+`y = y_bottom - clamp((A_dBFS+120)/120,0,1)*height`. Gray is before EQ; the accent color is after
+EQ, both before user volume. The processing README specifies Hann coherent-amplitude calibration
+and channel-power averaging. Response and spectrum values have different references and must not
+be added or fitted together just because they share a plot. Their labels/scales remain separate.
+
+Sampling the response adds frequency points near each authored band to the log-frequency grid,
+so narrow curves receive additional detail. Painting only consumes cached values; it does not
+query the audio engine or calculate filters. Themes use the widget palette for the background,
+curve, spectrum and enabled/disabled handles. The frequency axis retains its physical ascending
+order in RTL locales; translated controls follow the application's layout direction.
+
+## Editing and view lifetime
+
+A click selects without changing a band's values. Dragging changes frequency and, where
+applicable, gain. The wheel changes Q multiplicatively; arrow keys adjust frequency/gain or Q,
+and Delete removes the selected band. Double-clicking empty plot space adds a bell. The list and
+numeric form provide the same operations with ordinary keyboard-accessible Qt controls.
+
+The editor emits only the field that changed in a copied band value. Other fields retain their
+full authored precision, even when a spinbox displays fewer decimals. Signal blockers separate
+presentation synchronization from user edits. Stable IDs preserve selection independently of row
+order. Invalid/stale intents are rejected, and refused edits restore accepted values.
+
+The panel retains no callback-facing state. It polls owned snapshots on the GUI thread, subscribes
+only while visible/requested, and unsubscribes when hidden/destroyed. Freeze pins the display,
+while playback, analysis and editing continue; it changes no DSP parameters. An unfrozen spectrum
+clears after 250 ms without fresh measurements, so paused/stopped audio does not leave a misleading
+permanently active display. Hiding clears the frozen view; reopening starts fresh display state.
+
+Resizable splitters divide graph, band list and editor. The numeric form can wrap rows and scroll
+at large fonts/small sizes. A window-level scroll area preserves font-derived plot/list minimum
+sizes when the display cannot fit the complete interface, rather than compressing labels or commands. Translation bindings update labels and filter names without replacing
+the widgets or resetting numeric drafts. Adding a native filter or another frontend does not
+require editing this module's rendering or the playback kernel.

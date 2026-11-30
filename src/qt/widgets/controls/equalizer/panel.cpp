@@ -1,0 +1,403 @@
+/**
+ * @file
+ * @brief The window a listener shapes the sound from.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "band_editor.hpp"
+#include "panel.hpp"
+#include "response_graph.hpp"
+
+#include <qt/localization/text.hpp>
+#include <qt/widgets/appearance/presentation_tokens.hpp>
+
+#include <QCheckBox>
+#include <QGridLayout>
+#include <QHideEvent>
+#include <QLabel>
+#include <QListWidget>
+#include <QLocale>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QShortcut>
+#include <QShowEvent>
+#include <QSignalBlocker>
+#include <QSplitter>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
+#include <exception>
+#include <limits>
+
+namespace wiola::gui {
+
+EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent)
+    : QWidget{parent, Qt::Window}
+    , equalizer_{equalizer}
+    , graph_{new EqualizerGraph{this}}
+    , editor_{new EqualizerBandEditor{this}}
+    , bands_{new QListWidget{this}}
+    , enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); })}
+    , spectrum_enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Live spectrum"); })}
+    , freeze_{Text::make<QCheckBox>(this, [] { return Text::tr("Freeze spectrum"); })}
+    , add_{Text::make<QPushButton>(this, [] { return Text::tr("Add band"); })}
+    , remove_{Text::make<QPushButton>(this, [] { return Text::tr("Remove band"); })}
+    , preamp_{new QLabel{this}}
+    , status_{new QLabel{this}}
+    , timer_{new QTimer{this}}
+{
+    setObjectName("equalizerPanel");
+    Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Equalizer"); });
+    Text::bind(*enabled_, &QWidget::setAccessibleName, [] { return Text::tr("Enable equalizer"); });
+    Text::bind(*bands_, &QWidget::setAccessibleName, [] { return Text::tr("Equalizer bands"); });
+    enabled_->setObjectName("equalizerEnabled");
+    spectrum_enabled_->setObjectName("equalizerSpectrumEnabled");
+    freeze_->setObjectName("equalizerSpectrumFreeze");
+    bands_->setObjectName("equalizerBands");
+    add_->setObjectName("equalizerAddBand");
+    remove_->setObjectName("equalizerRemoveBand");
+    preamp_->setObjectName("equalizerPreamp");
+    status_->setObjectName("equalizerStatus");
+    preamp_->setWordWrap(true);
+    status_->setWordWrap(true);
+    spectrum_enabled_->setChecked(true);
+    bands_->setTextElideMode(Qt::ElideRight);
+    bands_->setMinimumWidth(fontMetrics().averageCharWidth() * 14);
+
+    constexpr PresentationTokens tokens;
+    auto* window_layout = new QVBoxLayout{this};
+    window_layout->setContentsMargins(0, 0, 0, 0);
+    auto* viewport = new QScrollArea{this};
+    viewport->setObjectName("equalizerWindowScroll");
+    viewport->setWidgetResizable(true);
+    viewport->setFrameShape(QFrame::NoFrame);
+    auto* content = new QWidget{viewport};
+    auto* layout = new QVBoxLayout{content};
+    layout->setSizeConstraint(QLayout::SetMinimumSize);
+    viewport->setWidget(content);
+    window_layout->addWidget(viewport);
+    bands_->setMinimumHeight(fontMetrics().height() * 4);
+    layout->setSpacing(tokens.player.section_spacing);
+    auto* toolbar = new QGridLayout;
+    toolbar->addWidget(enabled_, 0, 0);
+    toolbar->addWidget(preamp_, 0, 1);
+    toolbar->addWidget(spectrum_enabled_, 1, 0);
+    toolbar->addWidget(freeze_, 1, 1);
+    toolbar->setColumnStretch(1, 1);
+    layout->addLayout(toolbar);
+
+    auto* panes = new QSplitter{Qt::Vertical, this};
+    panes->setObjectName("equalizerVerticalSplitter");
+    panes->setChildrenCollapsible(false);
+    panes->addWidget(graph_);
+    auto* lower = new QSplitter{Qt::Horizontal, panes};
+    lower->setObjectName("equalizerBandSplitter");
+    lower->setChildrenCollapsible(false);
+    auto* list_pane = new QWidget{lower};
+    auto* list_layout = new QVBoxLayout{list_pane};
+    list_layout->setContentsMargins(0, 0, 0, 0);
+    list_layout->addWidget(Text::make<QLabel>(list_pane, [] { return Text::tr("Bands"); }));
+    list_layout->addWidget(bands_, 1);
+    auto* buttons = new QVBoxLayout;
+    buttons->addWidget(add_);
+    buttons->addWidget(remove_);
+    list_layout->addLayout(buttons);
+    auto* inspector = new QScrollArea{lower};
+    inspector->setObjectName("equalizerBandScroll");
+    inspector->setWidgetResizable(true);
+    inspector->setFrameShape(QFrame::NoFrame);
+    inspector->setWidget(editor_);
+    lower->addWidget(list_pane);
+    lower->addWidget(inspector);
+    lower->setStretchFactor(0, 1);
+    lower->setStretchFactor(1, 1);
+    panes->addWidget(lower);
+    panes->setStretchFactor(0, 3);
+    panes->setStretchFactor(1, 2);
+    layout->addWidget(panes, 1);
+    auto* help = Text::make<QLabel>(this, [] {
+        return Text::tr("Drag points to shape the sound · Wheel: width · Arrow keys: "
+                        "frequency/gain · Delete: remove");
+    });
+    help->setWordWrap(true);
+    layout->addWidget(help);
+    layout->addWidget(status_);
+
+    connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
+        equalizer_.set_enabled(enabled);
+        synchronize();
+    });
+    connect(add_, &QPushButton::clicked, this, [this] { add_band(1000.0, 0.0F); });
+    connect(remove_, &QPushButton::clicked, this, [this] { remove_band(selected_); });
+    connect(bands_, &QListWidget::currentRowChanged, this, [this](int row) {
+        select_band(row >= 0 && row < static_cast<int>(program_.count)
+                ? program_.bands[static_cast<std::size_t>(row)].id
+                : audio::EqualizerBandId{});
+    });
+    auto* remove_shortcut = new QShortcut{QKeySequence::Delete, bands_};
+    remove_shortcut->setContext(Qt::WidgetShortcut);
+    connect(remove_shortcut, &QShortcut::activated, this, [this] { remove_band(selected_); });
+    connect(graph_, &EqualizerGraph::band_selected, this,
+        [this](qulonglong id) { select_band({id}); });
+    connect(graph_, &EqualizerGraph::band_edited, this, &EqualizerPanel::edit_band);
+    connect(graph_, &EqualizerGraph::band_added, this, &EqualizerPanel::add_band);
+    connect(graph_, &EqualizerGraph::remove_requested, this,
+        [this](qulonglong id) { remove_band({id}); });
+    connect(editor_, &EqualizerBandEditor::band_edited, this, &EqualizerPanel::edit_band);
+    connect(spectrum_enabled_, &QCheckBox::toggled, this, [this] { spectrum_subscription(); });
+    connect(freeze_, &QCheckBox::toggled, this, [this] {
+        refresh_status();
+        poll();
+    });
+    timer_->setInterval(static_cast<int>(tokens.equalizer.refresh_interval.count()));
+    connect(timer_, &QTimer::timeout, this, &EqualizerPanel::poll);
+    Text::on_change(*this, [this] {
+        rebuild_rows();
+        refresh_status();
+    });
+    synchronize();
+    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 110),
+        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 44));
+}
+
+EqualizerPanel::~EqualizerPanel()
+{
+    static_cast<void>(equalizer_.set_spectrum_enabled(false));
+}
+
+void EqualizerPanel::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+        bands_->setMinimumHeight(fontMetrics().height() * 4);
+}
+
+void EqualizerPanel::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    synchronize();
+    spectrum_subscription();
+    timer_->start();
+}
+
+void EqualizerPanel::hideEvent(QHideEvent* event)
+{
+    timer_->stop();
+    static_cast<void>(equalizer_.set_spectrum_enabled(false));
+    spectrum_.reset();
+    spectrum_stale_ = true;
+    graph_->set_spectrum({}, {});
+    const QSignalBlocker freeze_block{freeze_};
+    freeze_->setChecked(false);
+    QWidget::hideEvent(event);
+}
+
+void EqualizerPanel::rebuild_rows()
+{
+    const QSignalBlocker block{bands_};
+    bands_->clear();
+    for (std::size_t index = 0; index < program_.count; ++index) {
+        const auto& band = program_.bands[index];
+        const auto name = QString{"%1. %2 · %3 Hz"}
+                              .arg(index + 1)
+                              .arg(EqualizerBandEditor::filter_name(band.kind))
+                              .arg(locale().toString(band.frequency.hz(), 'g', 5));
+        auto* item = new QListWidgetItem{name, bands_};
+        item->setData(Qt::UserRole, QVariant::fromValue<qulonglong>(band.id.value));
+        item->setToolTip(name);
+        if (!band.enabled || !equalizer_.band_active(index))
+            item->setForeground(palette().brush(QPalette::Disabled, QPalette::Text));
+        if (band.id == selected_)
+            bands_->setCurrentItem(item);
+    }
+}
+
+void EqualizerPanel::select_band(audio::EqualizerBandId id)
+{
+    const auto found = std::ranges::find(program_.view(), id, &audio::EqualizerBand::id);
+    selected_ = found == program_.view().end() ? audio::EqualizerBandId{} : id;
+    graph_->select_band(selected_);
+    const auto index = static_cast<std::size_t>(found - program_.view().begin());
+    editor_->set_band(found == program_.view().end() ? std::nullopt : std::optional{*found},
+        equalizer_.max_band_gain(), equalizer_.band_active(index),
+        std::max(EqualizerGraph::maximum_frequency, spec_.sample_rate.hz() / 2.0));
+    remove_->setEnabled(selected_.value != 0);
+    const QSignalBlocker block{bands_};
+    bands_->setCurrentRow(selected_.value ? static_cast<int>(index) : -1);
+}
+
+void EqualizerPanel::synchronize()
+{
+    program_ = equalizer_.program();
+    spec_ = equalizer_.stream_spec();
+    if (std::ranges::find(program_.view(), selected_, &audio::EqualizerBand::id) ==
+        program_.view().end())
+        selected_ = program_.count ? program_.bands[0].id : audio::EqualizerBandId{};
+    const QSignalBlocker enabled_block{enabled_};
+    enabled_->setChecked(program_.enabled);
+    std::array<bool, audio::EqualizerProgram::capacity> active{};
+    for (std::size_t index = 0; index < program_.count; ++index)
+        active[index] = equalizer_.band_active(index);
+    graph_->set_program(program_, active, equalizer_.max_band_gain());
+    rebuild_rows();
+    select_band(selected_);
+    add_->setEnabled(program_.count < audio::EqualizerProgram::capacity);
+    refresh_response();
+    refresh_status();
+}
+
+void EqualizerPanel::apply(audio::EqualizerProgram program)
+{
+    if (!equalizer_.apply_program(program)) {
+        synchronize();
+        status_->setText(Text::tr("Could not apply these filter settings."));
+        return;
+    }
+    synchronize();
+}
+
+void EqualizerPanel::edit_band(audio::EqualizerBand band)
+{
+    auto proposed = program_;
+    const auto found = std::ranges::find(proposed.view(), band.id, &audio::EqualizerBand::id);
+    if (found == proposed.view().end())
+        return;
+    proposed.bands[static_cast<std::size_t>(found - proposed.view().begin())] = band;
+    apply(std::move(proposed));
+}
+
+void EqualizerPanel::add_band(double frequency, float gain)
+{
+    if (program_.count == audio::EqualizerProgram::capacity)
+        return;
+    auto proposed = program_;
+    std::uint64_t id{1};
+    while (std::ranges::any_of(proposed.view(),
+        [id](const auto& band) { return band.id.value == id; }))
+        ++id;
+    selected_ = {id};
+    proposed.bands[proposed.count++] = {.id = selected_,
+        .frequency = units::Frequency{frequency},
+        .gain_db = gain};
+    apply(std::move(proposed));
+}
+
+void EqualizerPanel::remove_band(audio::EqualizerBandId id)
+{
+    const auto found = std::ranges::find(program_.view(), id, &audio::EqualizerBand::id);
+    if (found == program_.view().end())
+        return;
+    auto proposed = program_;
+    const auto index = static_cast<std::size_t>(found - program_.view().begin());
+    for (auto next = index; next + 1 < proposed.count; ++next)
+        proposed.bands[next] = proposed.bands[next + 1];
+    proposed.bands[--proposed.count] = {};
+    selected_ = proposed.count ? proposed.bands[std::min(index, proposed.count - 1)].id
+                               : audio::EqualizerBandId{};
+    apply(std::move(proposed));
+}
+
+void EqualizerPanel::refresh_response()
+{
+    std::vector<double> frequencies;
+    constexpr int count{PresentationTokens{}.equalizer.response_points};
+    frequencies.reserve(count + program_.count * 33);
+    const auto area = graph_->plot_area();
+    for (int index = 0; index < count; ++index)
+        frequencies.push_back(graph_->frequency_at(area.left() +
+            area.width() * index / (count - 1)));
+    for (const auto& band : program_.view()) {
+        for (int offset = -16; offset <= 16; ++offset) {
+            const auto frequency =
+                band.frequency.hz() * std::pow(2.0, offset / (8.0 * band.quality));
+            if (frequency >= EqualizerGraph::minimum_frequency &&
+                frequency <= EqualizerGraph::maximum_frequency)
+                frequencies.push_back(frequency);
+        }
+    }
+    std::ranges::sort(frequencies);
+    std::vector<QPointF> response;
+    response.reserve(frequencies.size());
+    for (const auto frequency : frequencies) {
+        const auto value = equalizer_.response_db(units::Frequency{frequency});
+        response.emplace_back(frequency, value.value_or(std::numeric_limits<double>::quiet_NaN()));
+    }
+    graph_->set_response(std::move(response));
+}
+
+void EqualizerPanel::refresh_status()
+{
+    preamp_->setText(program_.enabled ? Text::tr("Automatic preamp: %1 dB")
+                                            .arg(locale().toString(equalizer_.preamp(), 'f', 1))
+                                      : Text::tr("EQ bypassed"));
+    if (spectrum_ && spectrum_->unavailable)
+        status_->setText(Text::tr("Live spectrum is unavailable. Toggle it off and on to retry."));
+    else if (freeze_->isChecked())
+        status_->setText(Text::tr("Spectrum frozen. Playback and EQ editing continue."));
+    else if (spectrum_enabled_->isChecked() &&
+        (spectrum_stale_ || !spectrum_ || (!spectrum_->before && !spectrum_->after)))
+        status_->setText(Text::tr("Waiting for audio…"));
+    else if (spectrum_enabled_->isChecked())
+        status_->setText(Text::tr("Before EQ: gray · After EQ: accent color · Band points show "
+                                  "gain before automatic preamp."));
+    else
+        status_->setText(Text::tr("Band points show gain before automatic preamp."));
+}
+
+void EqualizerPanel::spectrum_subscription()
+{
+    freeze_->setEnabled(spectrum_enabled_->isChecked());
+    if (!equalizer_.set_spectrum_enabled(isVisible() && spectrum_enabled_->isChecked())) {
+        const QSignalBlocker block{spectrum_enabled_};
+        spectrum_enabled_->setChecked(false);
+        freeze_->setEnabled(false);
+        status_->setText(Text::tr("Live spectrum could not be started."));
+        return;
+    }
+    spectrum_.reset();
+    spectrum_stale_ = true;
+    graph_->set_spectrum({}, {});
+    refresh_status();
+}
+
+void EqualizerPanel::poll()
+{
+    if (equalizer_.program() != program_ || equalizer_.stream_spec() != spec_)
+        synchronize();
+    if (freeze_->isChecked() || !spectrum_enabled_->isChecked())
+        return;
+    const auto latest = equalizer_.spectrum();
+    if (latest != spectrum_) {
+        spectrum_ = latest;
+        spectrum_stale_ = false;
+        spectrum_clock_.restart();
+        graph_->set_spectrum(spectrum_ ? spectrum_->before : nullptr,
+            spectrum_ ? spectrum_->after : nullptr);
+        refresh_status();
+    }
+    if (spectrum_ && !spectrum_stale_ &&
+        spectrum_clock_.elapsed() > PresentationTokens{}.equalizer.stale_spectrum_after.count()) {
+        spectrum_stale_ = true;
+        graph_->set_spectrum({}, {});
+        refresh_status();
+    }
+}
+
+} // namespace wiola::gui

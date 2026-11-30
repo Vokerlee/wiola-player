@@ -79,9 +79,9 @@ std::optional<double> EqualizerControl::response_db(units::Frequency frequency) 
     return equalizer_.equalizer_response_db(frequency);
 }
 
-void EqualizerControl::set_spectrum_enabled(bool enabled)
+bool EqualizerControl::set_spectrum_enabled(bool enabled) noexcept
 {
-    equalizer_.set_spectrum_enabled(enabled);
+    return equalizer_.set_spectrum_enabled(enabled);
 }
 
 std::shared_ptr<const SpectrumSnapshot> EqualizerControl::spectrum() const noexcept

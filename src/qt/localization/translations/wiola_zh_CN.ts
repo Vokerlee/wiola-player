@@ -154,14 +154,6 @@
         <translation>启用均衡器</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 均衡器增益</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>播放位置</translation>
     </message>
@@ -1838,6 +1830,138 @@
     <message>
         <source>Length</source>
         <translation>时长</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>钟形</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>低架</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>高架</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>高通</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>低通</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>陷波</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>未知滤波器</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>启用频段</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>滤波器类型</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>频率 (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>增益 (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q（带宽）</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>此频段在当前采样率下不可用，其设置将保留。</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>实时频谱</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>冻结频谱</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>添加频段</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>移除频段</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>均衡器频段</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>频段</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>拖动控制点调整音色 · 滚轮：带宽 · 方向键：频率/增益 · Delete：移除</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>无法应用这些滤波器设置。</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>自动前级增益：%1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>已旁通均衡器</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>实时频谱不可用，请将其关闭后重新开启以重试。</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>频谱已冻结，播放和均衡器编辑仍在继续。</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>等待音频…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>均衡前：灰色 · 均衡后：主题强调色 · 控制点显示自动前级增益之前的频段增益。</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>控制点显示自动前级增益之前的频段增益。</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>无法启动实时频谱。</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>均衡器频率响应图</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>拖动控制点更改频率和增益，使用滚轮调整带宽，双击添加频段。</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>均衡器响应 (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>频谱 (dBFS)</translation>
     </message>
 </context>
 </TS>

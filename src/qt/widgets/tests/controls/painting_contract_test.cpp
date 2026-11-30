@@ -1,7 +1,7 @@
 #include <fakes/output.hpp>
 #include <fixtures/wav.hpp>
 #include <qt/widgets/appearance/theme.hpp>
-#include <qt/widgets/controls/equalizer_panel.hpp>
+#include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/seek_bar.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
@@ -15,6 +15,7 @@
 #include <QAccessibleValueInterface>
 #include <QAction>
 #include <QCheckBox>
+#include <QDoubleSpinBox>
 #include <QImage>
 #include <QScrollArea>
 #include <QSignalSpy>
@@ -202,20 +203,15 @@ TEST_F(GuiInteraction, LargeFontEqualizerRemainsScrollableAndKeyboardAdjustsTheL
     panel.resize(500, 300);
     panel.show();
 
-    auto* scroll = panel.findChild<QScrollArea*>("equalizerBandsScroll");
+    auto* scroll = panel.findChild<QScrollArea*>("equalizerBandScroll");
 
     ASSERT_NE(scroll, nullptr);
 
-    const auto sliders = panel.findChildren<QSlider*>();
-
-    ASSERT_FALSE(sliders.empty());
-
-    for (auto* slider : sliders)
-        EXPECT_FALSE(slider->accessibleName().isEmpty());
-
-    auto* band = sliders.front();
-    band->setFocus();
-    QTest::keyClick(band, Qt::Key_Right);
+    auto* gain = panel.findChild<QDoubleSpinBox*>("equalizerBandGain");
+    ASSERT_NE(gain, nullptr);
+    EXPECT_FALSE(gain->accessibleName().isEmpty());
+    gain->setFocus();
+    QTest::keyClick(gain, Qt::Key_Up);
     EXPECT_FLOAT_EQ(control.band_gain(0), 0.5F);
 
     auto* enabled = panel.findChild<QCheckBox*>();

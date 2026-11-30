@@ -36,7 +36,8 @@ namespace wiola::app {
 
 class PlaybackService {
 public:
-    PlaybackService(engine::OutputFactory output, std::shared_ptr<media::MediaProvider> provider);
+    PlaybackService(engine::OutputFactory output, std::shared_ptr<media::MediaProvider> provider,
+        SpectrumMonitor::Analyze analyze = {});
     ~PlaybackService();
 
     PlaybackService(const PlaybackService&) = delete;
@@ -80,7 +81,7 @@ public:
     [[nodiscard]] pcm::StreamSpec equalizer_stream_spec() const noexcept;
     [[nodiscard]] std::optional<double>
     equalizer_response_db(units::Frequency frequency) const noexcept;
-    void set_spectrum_enabled(bool enabled);
+    [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
     engine::CommandResult toggle_playback() noexcept;
     void seek_to(double fraction) noexcept;

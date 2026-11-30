@@ -155,14 +155,6 @@
         <translation>Equalizer aktivieren</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 Equalizer-Verstärkung</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12,0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>Wiedergabeposition</translation>
     </message>
@@ -1852,6 +1844,138 @@
     <message>
         <source>Length</source>
         <translation>Dauer</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>Glocke</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>Tiefen-Shelf</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>Höhen-Shelf</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>Hochpass</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>Tiefpass</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>Kerbfilter</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>Unbekannter Filter</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>Band aktiviert</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>Filtertyp</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>Frequenz (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>Verstärkung (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (Bandbreite)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>Dieses Band ist bei der aktuellen Abtastrate inaktiv. Seine Einstellungen bleiben erhalten.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>Live-Spektrum</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>Spektrum einfrieren</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>Band hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>Band entfernen</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>Equalizer-Bänder</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Bänder</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Punkte ziehen: Klang formen · Mausrad: Bandbreite · Pfeiltasten: Frequenz/Verstärkung · Entf: entfernen</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>Diese Filtereinstellungen konnten nicht angewendet werden.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>Automatische Vorverstärkung: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>EQ umgangen</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>Das Live-Spektrum ist nicht verfügbar. Zum Wiederholen aus- und wieder einschalten.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>Spektrum eingefroren. Wiedergabe und EQ-Bearbeitung laufen weiter.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>Warten auf Audio…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>Vor EQ: grau · Nach EQ: Akzentfarbe · Bandpunkte zeigen die Verstärkung vor der automatischen Vorverstärkung.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>Bandpunkte zeigen die Verstärkung vor der automatischen Vorverstärkung.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>Das Live-Spektrum konnte nicht gestartet werden.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>Frequenzgang des Equalizers</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>Punkt ziehen: Frequenz und Verstärkung ändern. Mausrad: Bandbreite. Doppelklick: Band hinzufügen.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>EQ-Frequenzgang (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>Spektrum (dBFS)</translation>
     </message>
 </context>
 </TS>

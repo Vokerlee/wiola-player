@@ -63,4 +63,8 @@ worker and outlives that thread. Tests use this boundary to pause an actual anal
 source is reset, proving that late results are rejected without timing-dependent guesses.
 A worker-analysis failure disables capture and publishes a preallocated unavailable status.
 A failed thread start restores capture subscription, reports that status and propagates the
-startup failure to its control caller. Stop is idempotent and clears the visible snapshot.
+startup failure to its control caller. PlaybackService accepts that same optional analysis operation
+and converts subscription-start failures into a rejected `set_spectrum_enabled` command (`false`),
+so frontends can report failure without an exception escaping their event dispatch. Subscribing
+after shutdown is rejected; unsubscribing remains safe. Stop is idempotent and clears the visible
+snapshot.

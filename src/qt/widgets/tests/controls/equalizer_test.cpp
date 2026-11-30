@@ -1,0 +1,568 @@
+/**
+ * @file
+ * @brief The window a listener shapes the sound from.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <fakes/output.hpp>
+#include <fakes/provider.hpp>
+#include <qt/localization/localization.hpp>
+#include <qt/widgets/appearance/theme.hpp>
+#include <qt/widgets/controls/equalizer/band_editor.hpp>
+#include <qt/widgets/controls/equalizer/panel.hpp>
+#include <qt/widgets/controls/equalizer/response_graph.hpp>
+#include <qt/widgets/tests/support/gui_interaction.hpp>
+#include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/qt/storage/settings.hpp>
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QImage>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMouseEvent>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSignalSpy>
+#include <QWheelEvent>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numbers>
+#include <stdexcept>
+
+namespace {
+
+using namespace wiola;
+using namespace wiola::gui;
+using wiola::testing::await_gui;
+
+class ToneDecoder final : public media::AudioDecoder {
+public:
+    explicit ToneDecoder(pcm::StreamSpec spec = {})
+        : AudioDecoder{spec, pcm::Frames{480000}}
+    {
+    }
+
+private:
+    media::Result<media::DecodeOutcome> decode(std::span<float> output, pcm::Frames count) override
+    {
+        for (std::size_t frame = 0; frame < count.count(); ++frame) {
+            const double time =
+                static_cast<double>(position_frames().count() + frame) / spec().sample_rate.hz();
+            const auto value =
+                static_cast<float>(0.3 * std::sin(2 * std::numbers::pi * 1000 * time) +
+                    0.15 * std::sin(2 * std::numbers::pi * 100 * time) +
+                    0.1 * std::sin(2 * std::numbers::pi * 7500 * time));
+            for (std::size_t channel = 0; channel < spec().num_channels; ++channel)
+                output[frame * spec().num_channels + channel] = value;
+        }
+        return media::DecodeOutcome{.frames = count};
+    }
+
+    media::Result<media::SeekOutcome> seek_frame(pcm::Frames target) override
+    {
+        return media::SeekOutcome{.target = target, .achieved = target};
+    }
+};
+
+std::shared_ptr<media::MediaProvider> tones(pcm::StreamSpec spec = {})
+{
+    return wiola::testing::FakeMediaProvider::decoder_only([spec](const auto&, const auto&) {
+        return media::DecoderOpenResult{std::make_unique<ToneDecoder>(spec)};
+    });
+}
+
+struct ManualDevice {
+    audio::Source* source{};
+    wiola::testing::FakeOutput* device{};
+
+    engine::OutputFactory factory()
+    {
+        return [this](audio::Source& stream) {
+            source = &stream;
+            auto output = std::make_unique<wiola::testing::FakeOutput>();
+            device = output.get();
+            return output;
+        };
+    }
+
+    void advance(std::size_t frames = audio::SpectrumFeed::window_frames)
+    {
+        if (!source)
+            return;
+        std::array<float, 512> chunk{};
+        for (std::size_t count = 0; count < frames;
+            count += source->spec().frames_per(chunk.size()).count()) {
+            const auto samples = source->render(chunk);
+            device->play(source->spec().frames_per(samples));
+        }
+    }
+};
+
+void open_tone(app::PlaybackService& playback)
+{
+    static_cast<void>(playback.open({
+        media::ResourceReference{"tone", "controlled", "Tone"}
+    }));
+    ASSERT_TRUE(await_gui([&] {
+        playback.pump();
+        return playback.loaded();
+    }));
+    ASSERT_EQ(playback.play(), engine::CommandResult::accepted);
+}
+
+class EqualizerUi : public wiola::testing::GuiInteraction {
+protected:
+    template<typename Widget>
+    Widget* find(QWidget& owner, const char* name)
+    {
+        auto* result = owner.findChild<Widget*>(name);
+        EXPECT_NE(result, nullptr) << name;
+        return result;
+    }
+
+    ManualDevice device;
+    app::PlaybackService playback{device.factory(), tones()};
+    QSettings settings{data_.filePath("eq.ini"), QSettings::IniFormat};
+    platform::qt::QtSettingsAdapter writer{settings};
+    app::EqualizerControl control{playback, writer};
+};
+
+TEST_F(EqualizerUi, NumericEditingAddsRemovesAndPersistsEveryFilterType)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    auto* list = find<QListWidget>(panel, "equalizerBands");
+    auto* frequency = find<QDoubleSpinBox>(panel, "equalizerBandFrequency");
+    auto* gain = find<QDoubleSpinBox>(panel, "equalizerBandGain");
+    auto* quality = find<QDoubleSpinBox>(panel, "equalizerBandQuality");
+    auto* type = find<QComboBox>(panel, "equalizerBandType");
+    auto* enabled = find<QCheckBox>(panel, "equalizerBandEnabled");
+    auto* add = find<QPushButton>(panel, "equalizerAddBand");
+    auto* remove = find<QPushButton>(panel, "equalizerRemoveBand");
+    const auto original = control.program().count;
+    add->click();
+    ASSERT_EQ(control.program().count, original + 1);
+    EXPECT_EQ(list->currentRow(), static_cast<int>(original));
+    const auto id = control.program().bands[original].id;
+    frequency->setValue(750.0);
+    gain->setValue(-4.5);
+    quality->setValue(2.25);
+    EXPECT_EQ(control.program().bands[original].id, id);
+    EXPECT_DOUBLE_EQ(control.program().bands[original].frequency.hz(), 750.0);
+    EXPECT_FLOAT_EQ(control.program().bands[original].gain_db, -4.5F);
+    EXPECT_DOUBLE_EQ(control.program().bands[original].quality, 2.25);
+
+    for (int index = 0; index < type->count(); ++index) {
+        type->setCurrentIndex(index);
+        const auto band = control.program().bands[original];
+        EXPECT_EQ(static_cast<int>(band.kind), type->currentData().toInt());
+        EXPECT_EQ(gain->isEnabled(), band.uses_gain());
+    }
+    enabled->setChecked(false);
+    EXPECT_FALSE(control.program().bands[original].enabled);
+    EXPECT_EQ(*writer.read({}, playback.equalizer_config()).equalizer_program, control.program());
+    remove->click();
+    EXPECT_EQ(control.program().count, original);
+    list->setCurrentRow(0);
+    panel.activateWindow();
+    list->setFocus();
+    ASSERT_TRUE(await_gui([&] { return list->hasFocus(); }));
+    QTest::keyClick(list, Qt::Key_Delete);
+    EXPECT_EQ(control.program().count, original - 1);
+}
+
+TEST_F(EqualizerUi, GraphSelectionDoesNotEditAndDraggingChangesTheSelectedBand)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    const auto id = control.program().bands[4].id;
+    const auto original = control.program();
+    const auto start = graph->band_position(id).toPoint();
+    QTest::mouseClick(graph, Qt::LeftButton, Qt::NoModifier, start);
+    EXPECT_EQ(control.program(), original);
+    EXPECT_EQ(graph->selected_band(), id);
+    const auto area = graph->plot_area();
+    const auto target = QPointF{area.center().x(), area.top() + area.height() / 3.0}.toPoint();
+    QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, start);
+    QTest::mouseMove(graph, target);
+    QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, target);
+    const auto edited = control.program().bands[4];
+    EXPECT_NEAR(edited.frequency.hz(), graph->frequency_at(target.x()), 1e-8);
+    EXPECT_NEAR(edited.gain_db, graph->gain_at(target.y()), 1e-5);
+    EXPECT_EQ(edited.id, id);
+    EXPECT_DOUBLE_EQ(edited.quality, original.bands[4].quality);
+    QTest::keyClick(graph, Qt::Key_Right);
+    EXPECT_GT(control.program().bands[4].frequency, edited.frequency);
+    QTest::keyClick(graph, Qt::Key_Left);
+    QTest::keyClick(graph, Qt::Key_Up);
+    QTest::keyClick(graph, Qt::Key_Down);
+    QTest::keyClick(graph, Qt::Key_Escape);
+    QWheelEvent wheel{
+        QPointF{target},
+        graph->mapToGlobal(target), {},
+        {0, 120},
+        Qt::NoButton, Qt::NoModifier,
+        Qt::NoScrollPhase, false
+    };
+    QCoreApplication::sendEvent(graph, &wheel);
+    EXPECT_GT(control.program().bands[4].quality, original.bands[4].quality);
+    QTest::keyClick(graph, Qt::Key_Delete);
+    EXPECT_EQ(control.program().count, original.count - 1);
+}
+
+TEST_F(EqualizerUi, DoubleClickAddsABandAndEmptyProgramsRemainEditable)
+{
+    ASSERT_TRUE(control.apply_program({}));
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    auto* editor = find<EqualizerBandEditor>(panel, "equalizerBandEditor");
+    EXPECT_FALSE(editor->isEnabled());
+    QTest::keyClick(graph, Qt::Key_Right);
+    QWheelEvent wheel{
+        QPointF{graph->rect().center()},
+        graph->mapToGlobal(graph->rect().center()), {},
+        {0, 120},
+        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false
+    };
+    QCoreApplication::sendEvent(graph, &wheel);
+    const auto where = graph->plot_area().center().toPoint();
+    QTest::mouseMove(graph, where);
+    QTest::mouseClick(graph, Qt::RightButton, Qt::NoModifier, where);
+    QTest::mouseDClick(graph, Qt::RightButton, Qt::NoModifier, where);
+    EXPECT_EQ(control.program().count, 0U);
+    QTest::mouseDClick(graph, Qt::LeftButton, Qt::NoModifier, where);
+    ASSERT_EQ(control.program().count, 1U);
+    EXPECT_TRUE(editor->isEnabled());
+    EXPECT_NEAR(control.program().bands[0].frequency.hz(), graph->frequency_at(where.x()), 1e-8);
+    const auto id = control.program().bands[0].id;
+    graph->remove_requested(9999);
+    graph->band_edited({.id = {9999}});
+    EXPECT_EQ(control.program().count, 1U);
+    graph->select_band({9999});
+    EXPECT_EQ(graph->selected_band().value, 0U);
+    EXPECT_EQ(graph->band_position({9999}), QPointF{});
+    graph->select_band(id);
+    QTest::keyClick(graph, Qt::Key_Delete);
+    EXPECT_EQ(control.program().count, 0U);
+}
+
+TEST_F(EqualizerUi, BandCapacityIsReportedAndARejectedEditRestoresAcceptedValues)
+{
+    auto program = control.program();
+    program.count = audio::EqualizerProgram::capacity;
+    for (std::size_t index = 0; index < program.count; ++index)
+        program.bands[index] = {.id = {index + 1},
+            .frequency = units::Frequency{1000.0 + index * 10.0}};
+    ASSERT_TRUE(control.apply_program(program));
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    EXPECT_FALSE(find<QPushButton>(panel, "equalizerAddBand")->isEnabled());
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    QTest::mouseDClick(graph, Qt::LeftButton, Qt::NoModifier,
+        graph->plot_area().center().toPoint());
+    EXPECT_EQ(control.program().count, audio::EqualizerProgram::capacity);
+    playback.stop_accepting();
+    find<QDoubleSpinBox>(panel, "equalizerBandGain")->setValue(2.0);
+    EXPECT_EQ(control.program(), program);
+    EXPECT_DOUBLE_EQ(find<QDoubleSpinBox>(panel, "equalizerBandGain")->value(), 0.0);
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not apply"));
+    auto* spectrum = find<QCheckBox>(panel, "equalizerSpectrumEnabled");
+    spectrum->setChecked(false);
+    spectrum->setChecked(true);
+    EXPECT_FALSE(spectrum->isChecked());
+    EXPECT_FALSE(find<QCheckBox>(panel, "equalizerSpectrumFreeze")->isEnabled());
+}
+
+TEST_F(EqualizerUi, InactiveBandsKeepTheirFrequencyAndFollowStreamChanges)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    auto program = control.program();
+    program.count = 1;
+    program.bands[0].frequency = units::Frequency{100000.0};
+    ASSERT_TRUE(control.apply_program(program));
+    ASSERT_TRUE(await_gui([&] {
+        return find<QDoubleSpinBox>(panel, "equalizerBandFrequency")->value() == 100000.0;
+    }));
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerBandNotice")->isVisible());
+    EXPECT_EQ(control.program(), program);
+    find<QCheckBox>(panel, "equalizerEnabled")->setChecked(false);
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerPreamp")->text().contains("bypassed"));
+}
+
+TEST_F(EqualizerUi, LiveSpectrumCanFreezeResumeExpireAndUnsubscribeWithoutChangingPlayback)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    open_tone(playback);
+    auto* status = find<QLabel>(panel, "equalizerStatus");
+    ASSERT_TRUE(await_gui([&] {
+        device.advance();
+        return status->text().contains("Before EQ");
+    }));
+    auto* freeze = find<QCheckBox>(panel, "equalizerSpectrumFreeze");
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    freeze->setChecked(true);
+    QCoreApplication::processEvents();
+    const auto frozen = graph->grab().toImage();
+    const auto first = control.spectrum();
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(await_gui([&] {
+        device.advance();
+        const auto current = control.spectrum();
+        return current && current->revision != first->revision;
+    }));
+    EXPECT_EQ(graph->grab().toImage(), frozen);
+    EXPECT_TRUE(playback.playing());
+    freeze->setChecked(false);
+    ASSERT_TRUE(await_gui([&] { return status->text().contains("Before EQ"); }));
+    ASSERT_TRUE(await_gui([&] { return status->text().contains("Waiting for audio"); }));
+    auto* enabled = find<QCheckBox>(panel, "equalizerSpectrumEnabled");
+    enabled->setChecked(false);
+    EXPECT_FALSE(control.spectrum());
+    enabled->setChecked(true);
+    panel.hide();
+    EXPECT_FALSE(control.spectrum());
+    EXPECT_TRUE(playback.playing());
+}
+
+TEST_F(EqualizerUi, SpectrumBackendFailureIsVisibleAndCanBeDisabled)
+{
+    ManualDevice failing_device;
+    app::PlaybackService failing{failing_device.factory(), tones(),
+        [](pcm::StreamSpec, std::span<const float>) -> audio::Spectrum {
+            throw std::runtime_error{"controlled spectrum failure"};
+        }};
+    app::EqualizerControl failing_control{failing, writer};
+    EqualizerPanel panel{failing_control, nullptr};
+    watch(panel);
+    panel.show();
+    open_tone(failing);
+    ASSERT_TRUE(await_gui([&] {
+        failing_device.advance();
+        return find<QLabel>(panel, "equalizerStatus")->text().contains("unavailable");
+    }));
+    EXPECT_TRUE(failing.playing());
+    find<QCheckBox>(panel, "equalizerSpectrumEnabled")->setChecked(false);
+    EXPECT_FALSE(failing_control.spectrum());
+}
+
+TEST_F(EqualizerUi, PreciseEditorPreservesUneditedValuesAndHandlesUnsupportedTypes)
+{
+    EqualizerBandEditor editor;
+    watch(editor);
+    editor.show();
+    std::vector<audio::EqualizerBand> changes;
+    QObject::connect(&editor, &EqualizerBandEditor::band_edited, [&](auto band) {
+        changes.push_back(band);
+        editor.set_band(band, 12.0F, true, 20000.0);
+    });
+    auto* gain = find<QDoubleSpinBox>(editor, "equalizerBandGain");
+    gain->setValue(2.0);
+    EXPECT_TRUE(changes.empty());
+    audio::EqualizerBand original{.id = {44},
+        .frequency = units::Frequency{1000.123456},
+        .gain_db = 1.25F,
+        .quality = std::sqrt(0.5)};
+    editor.set_band(original, 12.0F, true, 20000.0);
+    gain->setValue(3.0);
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes.back().frequency, original.frequency);
+    EXPECT_DOUBLE_EQ(changes.back().quality, original.quality);
+    original.kind = static_cast<audio::FilterKind>(999);
+    editor.set_band(original, 12.0F, false, 20000.0);
+    gain->setValue(4.0);
+    EXPECT_EQ(changes.size(), 1U);
+    EXPECT_FALSE(EqualizerBandEditor::filter_name(original.kind).isEmpty());
+}
+
+TEST_F(EqualizerUi, GraphPaintsBothScalesUsingTheCurrentPaletteAndCancelsLostDrags)
+{
+    EqualizerGraph graph;
+    watch(graph);
+    graph.resize(graph.sizeHint());
+    auto program = control.program();
+    std::array<bool, audio::EqualizerProgram::capacity> active{};
+    active.fill(true);
+    graph.set_program(program, active, control.max_band_gain());
+    graph.select_band(program.bands[0].id);
+    graph.set_response({
+        {20.0,    0.0                                     },
+        {1000.0,  -3.0                                    },
+        {2000.0,  std::numeric_limits<double>::quiet_NaN()},
+        {20000.0, 0.0                                     }
+    });
+    auto empty = std::make_shared<audio::Spectrum>();
+    empty->bins = {
+        {units::Frequency{}, 0.0}
+    };
+    auto spectrum = std::make_shared<audio::Spectrum>();
+    spectrum->bins = {
+        {units::Frequency{10.0},    1.0  },
+        {units::Frequency{100.0},   0.1  },
+        {units::Frequency{1000.0},  0.01 },
+        {units::Frequency{20000.0}, 0.001},
+        {units::Frequency{24000.0}, 0.0  }
+    };
+    graph.show();
+    graph.set_spectrum(empty, {});
+    EXPECT_FALSE(graph.grab().isNull());
+    graph.set_spectrum(spectrum, spectrum);
+    for (const auto theme : {Theme::light, Theme::dark, Theme::midnight, Theme::studio}) {
+        apply_theme(theme);
+        graph.setFocus();
+        EXPECT_FALSE(graph.grab().isNull());
+        EXPECT_EQ(graph.grab().toImage().pixelColor(0, 0), graph.palette().color(QPalette::Base));
+    }
+    graph.setLayoutDirection(Qt::RightToLeft);
+    EXPECT_LT(graph.band_position(program.bands[0].id).x(),
+        graph.band_position(program.bands[9].id).x());
+    std::size_t edits{0};
+    QObject::connect(&graph, &EqualizerGraph::band_edited, [&](auto) { ++edits; });
+    const auto point = graph.band_position(program.bands[0].id).toPoint();
+    QTest::mousePress(&graph, Qt::LeftButton, Qt::NoModifier, point);
+    QEvent lost{QEvent::UngrabMouse};
+    QCoreApplication::sendEvent(&graph, &lost);
+    QTest::mouseMove(&graph, graph.plot_area().center().toPoint());
+    QTest::mouseRelease(&graph, Qt::LeftButton, Qt::NoModifier, point);
+    EXPECT_EQ(edits, 0U);
+    program.bands[0].kind = audio::FilterKind::high_pass;
+    graph.set_program(program, active, control.max_band_gain());
+    QTest::keyClick(&graph, Qt::Key_Up);
+    QTest::keyClick(&graph, Qt::Key_Down);
+    QTest::mouseDClick(&graph, Qt::LeftButton, Qt::NoModifier,
+        graph.band_position(program.bands[0].id).toPoint());
+    EXPECT_GE(edits, 2U);
+    program.count = audio::EqualizerProgram::capacity + 1;
+    graph.set_program(program, active, control.max_band_gain());
+}
+
+TEST_F(EqualizerUi, LanguageChangesKeepSelectionParameterPrecisionAndNumericDrafts)
+{
+    QSettings language_settings{data_.filePath("language.ini"), QSettings::IniFormat};
+    Localization language{language_settings, {"en"}};
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    auto* list = find<QListWidget>(panel, "equalizerBands");
+    list->setCurrentRow(4);
+    auto* frequency = find<QDoubleSpinBox>(panel, "equalizerBandFrequency");
+    auto* input = frequency->findChild<QLineEdit*>();
+    ASSERT_NE(input, nullptr);
+    input->setText("User draft");
+    const auto original = control.program();
+    const auto selection = list->currentItem()->data(Qt::UserRole);
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(input->text(), "User draft");
+    EXPECT_EQ(control.program(), original);
+    EXPECT_EQ(list->currentItem()->data(Qt::UserRole), selection);
+    EXPECT_EQ(language.select("en"), LanguageError::none);
+}
+
+TEST_F(EqualizerUi, LargeFontsKeepPlotLabelsAndBandCommandsAccessibleByScrolling)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    auto large = panel.font();
+    large.setPointSize(24);
+    panel.setFont(large);
+    panel.resize(500, 350);
+    panel.show();
+    ASSERT_TRUE(await_gui([&] { return panel.isVisible(); }));
+    QCoreApplication::processEvents();
+
+    auto* viewport = find<QScrollArea>(panel, "equalizerWindowScroll");
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    auto* add = find<QPushButton>(panel, "equalizerAddBand");
+    auto* remove = find<QPushButton>(panel, "equalizerRemoveBand");
+    EXPECT_GT(viewport->verticalScrollBar()->maximum(), 0);
+    EXPECT_GE(graph->plot_area().height(), graph->fontMetrics().height() * 8);
+    EXPECT_GE(add->height(), add->sizeHint().height());
+    EXPECT_GE(remove->height(), remove->sizeHint().height());
+
+    viewport->ensureWidgetVisible(add);
+    const auto original = control.num_bands();
+    QTest::mouseClick(add, Qt::LeftButton);
+    EXPECT_EQ(control.num_bands(), original + 1);
+    viewport->ensureWidgetVisible(remove);
+    QTest::mouseClick(remove, Qt::LeftButton);
+    EXPECT_EQ(control.num_bands(), original);
+}
+
+TEST_F(EqualizerUi, ANewSampleRateRefreshesActivityWithoutDiscardingAuthoredBands)
+{
+    auto format = std::make_shared<pcm::StreamSpec>();
+    auto provider =
+        wiola::testing::FakeMediaProvider::decoder_only([format](const auto&, const auto&) {
+            return media::DecoderOpenResult{std::make_unique<ToneDecoder>(*format)};
+        });
+    ManualDevice changed_device;
+    app::PlaybackService changed{changed_device.factory(), provider};
+    app::EqualizerControl changed_control{changed, writer};
+    auto program = changed_control.program();
+    program.count = 1;
+    program.bands[0].frequency = units::Frequency{16000.0};
+    program.bands[0].gain_db = 3.0F;
+    ASSERT_TRUE(changed_control.apply_program(program));
+    EqualizerPanel panel{changed_control, nullptr};
+    watch(panel);
+    panel.show();
+    open_tone(changed);
+    format->sample_rate = units::Frequency{8000.0};
+    static_cast<void>(changed.open({
+        media::ResourceReference{"tone", "narrow", "Narrow"}
+    }));
+    ASSERT_TRUE(await_gui([&] {
+        changed.pump();
+        return changed_control.stream_spec().sample_rate == format->sample_rate &&
+            find<QLabel>(panel, "equalizerBandNotice")->isVisible();
+    }));
+    EXPECT_EQ(changed_control.program(), program);
+    EXPECT_DOUBLE_EQ(find<QDoubleSpinBox>(panel, "equalizerBandFrequency")->value(), 16000.0);
+    format->sample_rate = units::Frequency{48000.0};
+    static_cast<void>(changed.open({
+        media::ResourceReference{"tone", "wide", "Wide"}
+    }));
+    ASSERT_TRUE(await_gui([&] {
+        changed.pump();
+        return changed_control.stream_spec().sample_rate == format->sample_rate &&
+            !find<QLabel>(panel, "equalizerBandNotice")->isVisible();
+    }));
+    EXPECT_EQ(changed_control.program(), program);
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    return wiola::testing::run_gui_tests(argc, argv);
+}

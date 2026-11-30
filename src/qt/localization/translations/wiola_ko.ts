@@ -154,14 +154,6 @@
         <translation>이퀄라이저 활성화</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 이퀄라이저 게인</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>재생 위치</translation>
     </message>
@@ -1839,6 +1831,138 @@
     <message>
         <source>Length</source>
         <translation>재생 시간</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>벨</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>로우 셸프</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>하이 셸프</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>하이패스</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>로우패스</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>노치</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>알 수 없는 필터</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>밴드 활성화</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>필터 종류</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>주파수 (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>게인 (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (대역폭)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>현재 샘플 레이트에서는 이 밴드가 비활성화됩니다. 설정은 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>실시간 스펙트럼</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>스펙트럼 고정</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>밴드 추가</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>밴드 제거</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>이퀄라이저 밴드</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>밴드</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>점을 끌어 음색 조절 · 휠: 대역폭 · 방향키: 주파수/게인 · Delete: 제거</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>이 필터 설정을 적용할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>자동 프리앰프: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>EQ 바이패스 중</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>실시간 스펙트럼을 사용할 수 없습니다. 껐다가 다시 켜서 재시도하세요.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>스펙트럼이 고정되었습니다. 재생과 EQ 편집은 계속됩니다.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>오디오 대기 중…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>EQ 전: 회색 · EQ 후: 강조색 · 점은 자동 프리앰프 적용 전 밴드 게인을 표시합니다.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>점은 자동 프리앰프 적용 전 밴드 게인을 표시합니다.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>실시간 스펙트럼을 시작할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>이퀄라이저 주파수 응답 그래프</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>점을 끌어 주파수와 게인을 변경하세요. 휠로 대역폭을 조절하고 더블 클릭으로 밴드를 추가합니다.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>EQ 응답 (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>스펙트럼 (dBFS)</translation>
     </message>
 </context>
 </TS>

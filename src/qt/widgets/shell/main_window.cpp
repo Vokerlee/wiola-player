@@ -43,7 +43,7 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
 #include <qt/widgets/appearance/theme_manager.hpp>
-#include <qt/widgets/controls/equalizer_panel.hpp>
+#include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/status_view.hpp>
 #include <qt/widgets/controls/transport_view.hpp>
 #include <qt/widgets/controls/volume_view.hpp>

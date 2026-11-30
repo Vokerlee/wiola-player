@@ -47,7 +47,7 @@ public:
     [[nodiscard]] bool band_active(std::size_t index) const noexcept;
     [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept;
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
-    void set_spectrum_enabled(bool enabled);
+    [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
 
     void set_enabled(bool enabled);

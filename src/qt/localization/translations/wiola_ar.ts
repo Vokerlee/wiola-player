@@ -159,14 +159,6 @@
         <translation>تمكين التعادل</translation>
     </message>
     <message>
-        <source>%1 equalizer gain</source>
-        <translation>%1 كسب التعادل</translation>
-    </message>
-    <message>
-        <source>-12.0 dB</source>
-        <translation>-12.0 dB</translation>
-    </message>
-    <message>
         <source>Playback position</source>
         <translation>موضع التشغيل</translation>
     </message>
@@ -1908,6 +1900,138 @@
     <message>
         <source>Length</source>
         <translation>المدة</translation>
+    </message>
+    <message>
+        <source>Bell</source>
+        <translation>جرسي</translation>
+    </message>
+    <message>
+        <source>Low shelf</source>
+        <translation>رف منخفض</translation>
+    </message>
+    <message>
+        <source>High shelf</source>
+        <translation>رف مرتفع</translation>
+    </message>
+    <message>
+        <source>High-pass</source>
+        <translation>تمرير عالٍ</translation>
+    </message>
+    <message>
+        <source>Low-pass</source>
+        <translation>تمرير منخفض</translation>
+    </message>
+    <message>
+        <source>Notch</source>
+        <translation>رفض نطاق</translation>
+    </message>
+    <message>
+        <source>Unknown filter</source>
+        <translation>مرشح غير معروف</translation>
+    </message>
+    <message>
+        <source>Band enabled</source>
+        <translation>تفعيل النطاق</translation>
+    </message>
+    <message>
+        <source>Filter type</source>
+        <translation>نوع المرشح</translation>
+    </message>
+    <message>
+        <source>Frequency (Hz)</source>
+        <translation>التردد (Hz)</translation>
+    </message>
+    <message>
+        <source>Gain (dB)</source>
+        <translation>الكسب (dB)</translation>
+    </message>
+    <message>
+        <source>Q (width)</source>
+        <translation>Q (عرض النطاق)</translation>
+    </message>
+    <message>
+        <source>This band is inactive at the current sample rate. Its settings are preserved.</source>
+        <translation>هذا النطاق غير نشط عند معدل أخذ العينات الحالي. يتم الاحتفاظ بإعداداته.</translation>
+    </message>
+    <message>
+        <source>Live spectrum</source>
+        <translation>الطيف المباشر</translation>
+    </message>
+    <message>
+        <source>Freeze spectrum</source>
+        <translation>تجميد الطيف</translation>
+    </message>
+    <message>
+        <source>Add band</source>
+        <translation>إضافة نطاق</translation>
+    </message>
+    <message>
+        <source>Remove band</source>
+        <translation>إزالة النطاق</translation>
+    </message>
+    <message>
+        <source>Equalizer bands</source>
+        <translation>نطاقات المعادل</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>النطاقات</translation>
+    </message>
+    <message>
+        <source>Drag points to shape the sound · Wheel: width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>اسحب النقاط لتشكيل الصوت · العجلة: عرض النطاق · الأسهم: التردد/الكسب · Delete: إزالة</translation>
+    </message>
+    <message>
+        <source>Could not apply these filter settings.</source>
+        <translation>تعذر تطبيق إعدادات المرشح هذه.</translation>
+    </message>
+    <message>
+        <source>Automatic preamp: %1 dB</source>
+        <translation>الكسب المسبق التلقائي: %1 dB</translation>
+    </message>
+    <message>
+        <source>EQ bypassed</source>
+        <translation>تم تجاوز المعادل</translation>
+    </message>
+    <message>
+        <source>Live spectrum is unavailable. Toggle it off and on to retry.</source>
+        <translation>الطيف المباشر غير متاح. أوقفه ثم فعّله مجددًا لإعادة المحاولة.</translation>
+    </message>
+    <message>
+        <source>Spectrum frozen. Playback and EQ editing continue.</source>
+        <translation>الطيف مجمد. يستمر التشغيل وتحرير المعادل.</translation>
+    </message>
+    <message>
+        <source>Waiting for audio…</source>
+        <translation>في انتظار الصوت…</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent color · Band points show gain before automatic preamp.</source>
+        <translation>قبل المعادل: رمادي · بعده: لون التمييز · تُظهر نقاط النطاق الكسب قبل الكسب المسبق التلقائي.</translation>
+    </message>
+    <message>
+        <source>Band points show gain before automatic preamp.</source>
+        <translation>تُظهر نقاط النطاق الكسب قبل الكسب المسبق التلقائي.</translation>
+    </message>
+    <message>
+        <source>Live spectrum could not be started.</source>
+        <translation>تعذر بدء الطيف المباشر.</translation>
+    </message>
+    <message>
+        <source>Equalizer response graph</source>
+        <translation>رسم استجابة المعادل</translation>
+    </message>
+    <message>
+        <source>Drag a point to change frequency and gain. Use the wheel for width. Double-click to add a band.</source>
+        <translation>اسحب نقطة لتغيير التردد والكسب. استخدم العجلة لعرض النطاق، وانقر مرتين لإضافة نطاق.</translation>
+    </message>
+    <message>
+        <source>EQ response (dB)</source>
+        <translation>استجابة المعادل (dB)</translation>
+    </message>
+    <message>
+        <source>Spectrum (dBFS)</source>
+        <translation>الطيف (dBFS)</translation>
     </message>
 </context>
 </TS>
