@@ -42,7 +42,7 @@ jobs:
           path: ${{ steps.tsan-qt-context.outputs.workspace }}/runtime
           key: ${{ steps.tsan-qt.outputs.cache-primary-key }}
       - run: cmake --preset linux-tsan
-      - run: cmake --build --preset linux-tsan -j
+      - run: cmake --build --preset linux-tsan
       - run: cmake --build --preset linux-tsan --target wiola_core_adapter_boundary
       - name: Record the instrumented Qt runtime
         run: cmake --build --preset linux-tsan --target wiola_verify_tsan_runtime

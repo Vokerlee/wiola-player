@@ -11,6 +11,9 @@ inputs:
   qt:
     description: Whether this build needs the host Qt development tools.
     default: "true"
+  build-jobs:
+    description: Maximum concurrent build jobs for the runner's memory budget.
+    default: "4"
   packages:
     description: Anything to install beyond what every build needs.
     default: ""
@@ -97,10 +100,18 @@ runs:
         path: .cache/ubuntu-packages/*.deb
         key: ${{ steps.apt-cache.outputs.cache-primary-key }}
 
-    - name: Configure compiler cache environment
+    - name: Configure build and compiler cache environment
       shell: bash
+      env:
+        WIOLA_BUILD_JOBS: ${{ inputs.build-jobs }}
       run: |
+        if [[ ! "$WIOLA_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+          echo "build-jobs must be a positive integer" >&2
+          exit 1
+        fi
         {
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$WIOLA_BUILD_JOBS"
+          echo "WIOLA_QT_BUILD_JOBS=$WIOLA_BUILD_JOBS"
           echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
           echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
           echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
