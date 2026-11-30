@@ -29,7 +29,7 @@ including its current preamp and bypass state. It evaluates the same double-prec
 as the renderer, without consuming a published bank or touching filter
 history. Frequencies run from DC through Nyquist; invalid domains or undefined sections return
 `nullopt`. Inactive high-frequency bands do not contribute. The result describes settled tonal
-gain, not transition behavior or a bound on arbitrary transient/true peaks. The preamp now sums each section's maximum positive response, accounting for overlap and resonance conservatively.
+gain, not transition behavior or a bound on arbitrary transient/true peaks. The preamp bounds the combined response, including overlapping boosts and resonance, without adding unrelated peaks across the whole spectrum.
 
 Prepare/configure through `Stage::prepare(stage_lease, spec)` and `Stage::configure(stage_lease, spec)`. Driver implementations override the private `prepare_change` hook. The facade retains the actual stage and versions each nonempty candidate; preparation destruction retires the driver candidate before its owner. `ready()` preflights the whole chain, and `commit()` rejects stale or already applied candidates without partial application. Candidate builders/activation are serialized control operations and must not invoke callbacks that reenter configuration. Stateless preparation still returns null without a retention wrapper. Rendering keeps its existing direct, allocation-free interface.
 
@@ -135,11 +135,32 @@ an undefined pole/domain returns `nullopt`. Zero-gain bell/shelf sections contri
 including removable endpoint singularities. Disabled/inactive bands do not contribute. The
 query neither advances filter state nor consumes a publication slot.
 
-The headroom policy is `G_pre = -sum_i max(0, peak_dB(H_i))`. Each section maximum is
-computed from its actual coefficients, including shelf/pass-filter resonance. The sum is an
-upper bound on the cascade's steady-state logarithmic response; it can attenuate more than a
-joint cascade optimum when peaks occur at different frequencies. The displayed preamp makes
-that trade-off visible. It is not a transient, sample-peak or reconstructed true-peak guarantee.
+The headroom policy reserves the maximum positive **combined** response. Summing the global
+maximum of every section independently is excessively pessimistic: ten octave bands at +9 dB
+would remove 90 dB from the entire track, although their maxima occur at different frequencies.
+For a closed frequency interval `I`, use the tighter bound:
+
+```math
+S(f) = sum_i R_i(f)
+L = max(0, S(f_1), S(f_2), ...)
+U(I) = sum_i max_{f in I} R_i(f)
+U = max_{I in partition} U(I)
+G_pre = -max(0, U).
+```
+
+Every section maximum is evaluated over the **same interval**, including negative maxima when
+a section attenuates throughout that interval. Thus `S(f) <= U(I)` inside it. Split the interval
+with the largest bound in half and sample both new midpoints to improve `L`. Stop when
+`U-L <= 0.05 dB`, or when the fixed 128-interval workspace is full. At that work limit, retain
+the conservative bound; never substitute an undersampled estimate. Frequency intervals use
+Nyquist-normalized hertz `[0,1]`, so the search has no music-range cutoff or sample-rate grid.
+Unshaped identity sections are omitted from this headroom calculation.
+
+This policy preserves the gain required for genuinely coincident boosts and resonant shelves
+or pass filters. It runs only during control-thread publication, uses fixed stack storage and
+performs no callback analysis or allocation. The work limit can leave additional attenuation
+in difficult configurations; the preamp readout shows the actual applied value. This remains a
+steady-state magnitude budget, not a transient, sample-peak or reconstructed true-peak guarantee.
 
 For `x = cos(w)`, a real-coefficient numerator has squared magnitude `N(x)=A_n x^2+B_n x+C_n`,
 where `A_n=4 b0 b2`, `B_n=2 b1(b0+b2)` and `C_n=(b0-b2)^2+b1^2`. Form `D(x)` in the same
@@ -149,11 +170,14 @@ way from `(1,a1,a2)`. The stationary points of `N/D` solve:
 (A_n B_d-B_n A_d)x^2 + 2(A_n C_d-C_n A_d)x + (B_n C_d-C_n B_d) = 0.
 ```
 
-`BiquadCoefficients::peak_db` checks real roots inside `[-1,1]` and both endpoints, then
+`BiquadCoefficients::peak_db` checks real roots inside `[-1,1]` whose frequencies lie in
+the requested closed interval, and both interval endpoints, then
 measures each candidate using the transfer function. Polynomial arithmetic uses long double
 and a cancellation-resistant quadratic solution. Identity sections bypass the removable common
 factor; non-finite coefficients/undefined endpoints fail. Dense frequency scans independently
-check the computed peaks across filter types, gains and Q values.
+check the computed peaks across filter types, gains and Q values. Regression tests also render
+a 1 kHz tone through ten boosted octave bands, retain the full budget for ten coincident
+boosts, and scan mixed high-Q cascades at multiple sample rates.
 
 ### Live transitions and discontinuities
 

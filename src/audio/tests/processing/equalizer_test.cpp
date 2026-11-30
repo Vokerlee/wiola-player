@@ -338,7 +338,7 @@ TEST(EqualizerResponse, QueriesDoNotAllocateConsumeUpdatesOrChangeFilterHistory)
     EXPECT_FLOAT_EQ(inspected->band_gain(6), -3.0F);
 }
 
-// The original overlap reproducer now qualifies the conservative section-maximum budget.
+// Overlapping boosts must fit without relying on final output clipping.
 // A steady-state magnitude budget is still not an arbitrary transient peak guarantee.
 TEST(EqualizerResponse, BudgetsOverlappingBoostsWithoutRelyingOnOutputClipping)
 {
@@ -477,8 +477,8 @@ TEST(Equalizer, TakesNoRoomForACut)
     EXPECT_FLOAT_EQ(equalizer->preamp(), 0.0F);
 }
 
-/// Summing section maxima is conservative even when boosts overlap.
-TEST(Equalizer, BudgetsTheCombinedSectionMaxima)
+/// Separated peaks need only the room their combined response actually uses.
+TEST(Equalizer, BudgetsTheCombinedResponseInsteadOfAddingUnrelatedPeaks)
 {
     const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
 
@@ -486,7 +486,8 @@ TEST(Equalizer, BudgetsTheCombinedSectionMaxima)
     equalizer->set_band_gain(5, 9.0F);
     run_once(equalizer);
 
-    EXPECT_FLOAT_EQ(equalizer->preamp(), -12.0F);
+    EXPECT_GT(equalizer->preamp(), -9.5F);
+    EXPECT_LE(equalizer->preamp(), -9.0F);
 }
 
 TEST(Equalizer, RunsNeitherBandsNorPreampWhileTurnedOff)
@@ -619,6 +620,7 @@ TEST(Equalizer, FailedStreamPreparationPreservesTheActiveState)
         equalizer->process(history);
         reference->process(reference_history);
 
+        const auto accepted_preamp = equalizer->preamp();
         const auto* config{&equalizer->config()};
         const auto* layout{&equalizer->layout()};
         bool failed{false};
@@ -643,7 +645,7 @@ TEST(Equalizer, FailedStreamPreparationPreservesTheActiveState)
         EXPECT_EQ(&equalizer->config(), config);
         EXPECT_EQ(&equalizer->layout(), layout);
         EXPECT_EQ(equalizer->num_bands(), 10u);
-        EXPECT_FLOAT_EQ(equalizer->preamp(), -3.0F);
+        EXPECT_FLOAT_EQ(equalizer->preamp(), accepted_preamp);
         EXPECT_FLOAT_EQ(equalizer->band_gain(5), -6.0F);
         EXPECT_FLOAT_EQ(equalizer->band_gain(9), 3.0F);
         EXPECT_TRUE(equalizer->enabled());
@@ -713,4 +715,57 @@ TEST(Equalizer, DiscontinuityResetClearsHistoryWithoutChangingSettingsOrAllocati
 
     EXPECT_FLOAT_EQ(equalizer->band_gain(2), 6.0F);
     EXPECT_TRUE(equalizer->enabled());
+}
+
+TEST(EqualizerResponse, BoostingTheDefaultBandsKeepsRenderedMusicAudible)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+    for (std::size_t band = 0; band < equalizer->program().count; ++band)
+        equalizer->set_band_gain(band, 9.0F);
+
+    // The former sum-of-maxima policy removed 90 dB here, making music inaudible.
+    EXPECT_GT(equalizer->preamp(), -24.0F);
+    EXPECT_GT(response_db(equalizer, stereo, 1_kHz), -3.0);
+    EXPECT_LE(response_db(equalizer, stereo, 1_kHz), 0.1);
+}
+
+TEST(EqualizerResponse, IdenticalOverlappingBandsStillReserveTheirFullCombinedGain)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+    auto program = equalizer->program();
+    for (auto& band : std::span{program.bands}.first(program.count)) {
+        band.frequency = 1_kHz;
+        band.gain_db = 6.0F;
+    }
+    ASSERT_TRUE(equalizer->apply_program(program));
+
+    EXPECT_NEAR(equalizer->preamp(), -60.0F, 1e-4);
+    EXPECT_NEAR(response_db(equalizer, stereo, 1_kHz), 0.0, 0.1);
+}
+
+TEST(EqualizerResponse, MixedResonantFiltersStayBelowUnityAcrossTheSpectrum)
+{
+    for (const auto rate : {8_kHz, 48_kHz, 96_kHz}) {
+        const StreamSpec spec{.sample_rate = rate, .num_channels = 2};
+        const auto equalizer = wiola::core::Lease<Equalizer>::make(spec);
+        wiola::audio::EqualizerProgram program;
+        for (const auto kind : {wiola::audio::FilterKind::bell, wiola::audio::FilterKind::low_shelf,
+                 wiola::audio::FilterKind::high_shelf, wiola::audio::FilterKind::high_pass,
+                 wiola::audio::FilterKind::low_pass, wiola::audio::FilterKind::notch}) {
+            const auto index = program.count++;
+            program.bands[index] = {.id = {index + 1},
+                .kind = kind,
+                .frequency = Frequency{rate.hz() * (0.001 + index * 0.08)},
+                .gain_db = index % 2 ? -6.0F : 12.0F,
+                .quality = 20.0};
+        }
+        ASSERT_TRUE(equalizer->apply_program(program));
+        for (int step = 0; step <= 6000; ++step) {
+            const Frequency tone{rate.hz() / 2.0 * step / 6000.0};
+            const auto response = equalizer->response_db(tone);
+            ASSERT_TRUE(response);
+            EXPECT_LE(*response, 1e-4) << "rate=" << rate.hz() << " tone=" << tone.hz();
+        }
+        EXPECT_GT(equalizer->preamp(), -80.0F);
+    }
 }

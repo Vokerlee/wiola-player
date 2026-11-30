@@ -494,3 +494,32 @@ TEST(ParametricFilters, FindsAnInteriorPeakWhenTheDerivativeIsLinear)
     ASSERT_TRUE(peak);
     EXPECT_NEAR(*peak, 20.0 * std::log10(2.0), 1e-12);
 }
+
+TEST(BiquadResponse, IntervalMaximumIncludesOnlyStationaryPointsInsideItsDomain)
+{
+    const auto coefficients = BiquadCoefficients::peaking(stereo, 1_kHz, 10.0, 12.0);
+    const auto peak = coefficients.peak_db(stereo, 500_Hz, 2_kHz);
+    ASSERT_TRUE(peak);
+    EXPECT_NEAR(*peak, 12.0, 1e-8);
+
+    for (const auto interval : {
+             std::pair{0_Hz,  500_Hz},
+             std::pair{2_kHz, 24_kHz}
+    }) {
+        const auto maximum = coefficients.peak_db(stereo, interval.first, interval.second);
+        ASSERT_TRUE(maximum);
+        EXPECT_LT(*maximum, 1.0);
+        for (int step = 0; step <= 1000; ++step) {
+            const Frequency frequency{interval.first.hz() +
+                (interval.second.hz() - interval.first.hz()) * (step / 1000.0)};
+            EXPECT_LE(*coefficients.response_db(stereo, frequency), *maximum + 1e-8);
+        }
+    }
+    EXPECT_FALSE(coefficients.peak_db(stereo, 2_kHz, 1_kHz));
+    EXPECT_FALSE(coefficients.peak_db(stereo, Frequency{-1.0}, 1_kHz));
+    EXPECT_FALSE(coefficients.peak_db(stereo, 0_Hz, 25_kHz));
+    EXPECT_FALSE(coefficients.peak_db(stereo, Frequency{NAN}, 1_kHz));
+    EXPECT_FALSE(coefficients.peak_db({.sample_rate = 0_Hz}, 0_Hz, 1_kHz));
+    EXPECT_DOUBLE_EQ(*coefficients.peak_db(stereo, 1_kHz, 1_kHz),
+        *coefficients.response_db(stereo, 1_kHz));
+}
