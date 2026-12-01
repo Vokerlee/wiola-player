@@ -275,6 +275,8 @@ matter before exposing additional automatic effects.
 frequencies, Q and gains. Parametric cases cover every filter kind, shelf endpoints,
 Butterworth corners and notch rejection. `audio_equalizer_program_test` checks full validation,
 identity/order retention, inactive bands, stream changes and allocation-free growth to capacity.
+`audio_cascade_peak_test` independently checks constant/delay sections, removable endpoint
+factors and nearly cancelling factors whose real peak must survive matching tolerances.
 The standalone consumer verifies the exported C++ target without exposing these private formulas.
 
 ## Live spectrum capture and measurement
