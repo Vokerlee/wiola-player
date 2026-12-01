@@ -405,3 +405,49 @@ TEST(EqualizerTransitions, SmallEditsPreserveLowFrequencyEnergyAndSampleContinui
         }
     }
 }
+
+TEST(EqualizerTransitions, ActivatingAPackedBandRetainsTheOtherBandsHistory)
+{
+    const auto reference = wiola::core::Lease<Equalizer>::make(stereo);
+    const auto edited = wiola::core::Lease<Equalizer>::make(stereo);
+    EqualizerProgram program;
+    program.count = EqualizerProgram::capacity;
+
+    for (std::size_t index = 0; index < program.count; ++index)
+        program.bands[index] = {.id = {index + 1}, .frequency = 200_Hz};
+    program.bands.back().frequency = 100_Hz;
+    program.bands.back().gain_db = 12.0F;
+    program.bands.back().quality = 20.0;
+    ASSERT_TRUE(reference->apply_program(program));
+    ASSERT_TRUE(edited->apply_program(program));
+    EXPECT_EQ(edited->num_bands(), EqualizerProgram::capacity);
+    EXPECT_EQ(edited->program(), program);
+
+    std::array<float, 512> actual{}, expected{};
+    double error{0.0};
+
+    for (std::size_t block = 0; block < 104; ++block) {
+        for (std::size_t frame = 0; frame < actual.size() / 2; ++frame) {
+            const auto sample = static_cast<float>(0.25 *
+                std::sin(2.0 * std::numbers::pi * 100.0 * static_cast<double>(block * 256 + frame) /
+                    48000.0));
+            actual[frame * 2] = actual[frame * 2 + 1] = sample;
+        }
+        expected = actual;
+
+        if (block == 100)
+            edited->set_band_gain(0, -0.1F);
+
+        reference->process(expected);
+        edited->process(actual);
+
+        if (block >= 100) {
+            for (std::size_t index = 0; index < actual.size(); ++index)
+                error =
+                    std::max(error, std::abs(static_cast<double>(actual[index]) - expected[index]));
+        }
+    }
+
+    EXPECT_LT(error, 0.015);
+    EXPECT_EQ(edited->num_bands(), EqualizerProgram::capacity);
+}

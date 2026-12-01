@@ -43,7 +43,6 @@ public:
         std::uint64_t generation{0};
         double preamp{1.0};
         std::size_t num_bands{0};
-        bool shaping{false};
         bool enabled{true};
     };
 

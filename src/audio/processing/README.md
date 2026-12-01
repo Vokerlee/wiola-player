@@ -51,6 +51,10 @@ identity is independent of row order. Validation checks the whole program, inclu
 nonzero identities and finite parameter ranges, before replacing anything. Empty programs are
 valid identities. `graphic(layout)` constructs the legacy octave layout for settings compatibility.
 Only control operations construct coefficients; one complete bank crosses the publication boundary.
+The authored/active count includes enabled in-range identity bands. Render banks pack only
+shaping sections: zero-gain bells/shelves do no callback work, but retain their authored IDs,
+positions and values. The same packed coefficients determine headroom; no second shaping array
+or redundant shaping flag is needed.
 
 ### Biquad transfer function and recurrence
 
@@ -227,7 +231,7 @@ policy, including 64 coincident +12 dB bells and resonant pass filters.
 Identical accepted programs, unchanged enabled values and gains clamped to the current value
 do not publish a generation: warmed output remains bit-identical.
 A new generation seeds the spare state from actual signal history and crossfades for 10 ms.
-The unchanged identity/kind prefix retains each section's last two inputs and outputs, scaled
+Matching stable band identities and kinds retain each section's last two inputs and outputs, scaled
 by `g_new/g_old` for a changed preamp. Rebuild coefficient-dependent recursive state as:
 
 ```math
@@ -235,7 +239,8 @@ s_1 = b_1 x[-1] + b_2 x[-2] - a_1 y[-1] - a_2 y[-2]
 s_2 = b_2 x[-1] - a_2 y[-1].
 ```
 
-Unchanged coefficients copy the carried states directly. New/replaced/reordered sections
+Unchanged coefficients copy the carried states directly, even when packing changes a slot.
+Reordering reconnects existing section histories by ID. New/replaced sections
 start from the upstream signal's previous two outputs, as an identity section becoming a
 filter; they never borrow another band's coefficient-dependent state. The raw input's last
 two frames are retained even during flat/bypassed rendering, with bounded per-channel work.
