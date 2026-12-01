@@ -232,6 +232,8 @@ void EqualizerParameters::publish() noexcept
 
         const auto& band = program_.bands[index];
         const auto slot = prepared.num_bands++;
+        prepared.identities[slot] = band.id;
+        prepared.kinds[slot] = band.kind;
         prepared.coefficients[slot] = BiquadCoefficients::design(spec_, band);
         if (!band.uses_gain() || band.gain_db != 0.0F)
             shaping[shaping_count++] = prepared.coefficients[slot];

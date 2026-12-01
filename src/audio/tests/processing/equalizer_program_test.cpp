@@ -349,3 +349,59 @@ TEST(EqualizerProgram, RejectsCascadesBeyondTheWorkingRangeWithoutChangingSettin
     EXPECT_FALSE(equalizer->apply_program(program));
     EXPECT_EQ(equalizer->program(), original);
 }
+
+TEST(EqualizerTransitions, SmallEditsPreserveLowFrequencyEnergyAndSampleContinuity)
+{
+    for (const auto frequency : {31.25_Hz, 100_Hz}) {
+        for (const double quality : {1.0, 20.0}) {
+            for (const bool whole_program : {false, true}) {
+                const auto reference = wiola::core::Lease<Equalizer>::make(stereo);
+                const auto edited = wiola::core::Lease<Equalizer>::make(stereo);
+                EqualizerProgram program;
+                program.count = 1;
+                program.bands[0] = {.id = {1},
+                    .frequency = frequency,
+                    .gain_db = 12.0F,
+                    .quality = quality};
+                ASSERT_TRUE(reference->apply_program(program));
+                ASSERT_TRUE(edited->apply_program(program));
+
+                std::array<float, 512> actual{}, expected{};
+                double plain{0.0}, shaped{0.0}, error{0.0};
+
+                for (std::size_t block = 0; block < 104; ++block) {
+                    for (std::size_t frame = 0; frame < actual.size() / 2; ++frame) {
+                        const auto sample = static_cast<float>(0.25 *
+                            std::sin(2.0 * std::numbers::pi * frequency.hz() *
+                                static_cast<double>(block * 256 + frame) / 48000.0));
+                        actual[frame * 2] = actual[frame * 2 + 1] = sample;
+                    }
+                    expected = actual;
+
+                    if (block == 100) {
+                        program.bands[0].gain_db = 11.9F;
+                        if (whole_program)
+                            ASSERT_TRUE(edited->apply_program(program));
+                        else
+                            edited->set_band_gain(0, 11.9F);
+                    }
+
+                    reference->process(expected);
+                    edited->process(actual);
+
+                    if (block >= 100) {
+                        for (std::size_t index = 0; index < actual.size(); ++index) {
+                            plain += static_cast<double>(expected[index]) * expected[index];
+                            shaped += static_cast<double>(actual[index]) * actual[index];
+                            error = std::max(error,
+                                std::abs(static_cast<double>(actual[index]) - expected[index]));
+                        }
+                    }
+                }
+
+                EXPECT_LT(error, 0.015);
+                EXPECT_NEAR(10.0 * std::log10(shaped / plain), 0.0, 0.25);
+            }
+        }
+    }
+}
