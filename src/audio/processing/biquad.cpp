@@ -266,7 +266,8 @@ void Biquad::process(std::span<float> samples) noexcept
             double& first{carried_[channel * 2]};
             double& second{carried_[(channel * 2) + 1]};
 
-            const float in{samples[frame + channel]};
+            const float sample{samples[frame + channel]};
+            const float in{std::isfinite(sample) ? sample : 0.0F};
             const double out{(used.b0 * in) + first};
 
             first = (used.b1 * in) - (used.a1 * out) + second;

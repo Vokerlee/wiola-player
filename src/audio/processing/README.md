@@ -74,6 +74,21 @@ is allocated during stopped stream preparation and survives ordinary processing 
 Retuning alone does not establish click-free arbitrary changes; transition qualification is a
 separate renderer responsibility. Reset clears history when transport establishes a discontinuity.
 
+### Invalid PCM and recursive state
+
+Before a biquad updates its history, clean the current channel's input sample:
+
+```math
+x_clean,c[n] = x_c[n]  if x_c[n] is finite,
+x_clean,c[n] = 0      otherwise.
+```
+
+This applies to NaN and both infinities. Valid filter history continues through the substituted
+zero; subsequent finite samples and other channels match a reference with that one input set
+to zero. This prevents a single invalid decoded float from permanently poisoning the recursive
+state. The final output sanitizer owns full-scale output clamping; input cleaning adds no gain,
+clip or cross-channel operation. Tests compare complete output/history against that reference.
+
 ### Parameter conversion and coefficients
 
 The following equations follow the [W3C Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/).
