@@ -558,3 +558,54 @@ TEST(Biquad, NonFiniteInputDoesNotPoisonHistoryOrTheOtherChannel)
         }
     }
 }
+
+TEST(Biquad, InheritedHistoryMatchesTheRetunedTimeDomainRecurrence)
+{
+    Biquad original, updated;
+    original.configure(peaking(100_Hz, 20.0, 12.0), stereo.num_channels);
+    const auto coefficients = peaking(100_Hz, 20.0, 11.9);
+    updated.configure(coefficients, stereo.num_channels);
+    std::array<double, 8> input{0.25, -0.125, 0.125, 0.25, -0.25, 0.125, 0.0, 0.25};
+    auto output = input;
+    original.process(output);
+
+    updated.inherit_history(original, 0.5);
+    std::array<double, 2> next{0.125, -0.25};
+    auto expected = next;
+
+    for (std::size_t channel = 0; channel < 2; ++channel)
+        expected[channel] = coefficients.b0 * next[channel] +
+            0.5 *
+                (coefficients.b1 * input[6 + channel] + coefficients.b2 * input[4 + channel] -
+                    coefficients.a1 * output[6 + channel] - coefficients.a2 * output[4 + channel]);
+
+    updated.process(next);
+
+    for (std::size_t channel = 0; channel < 2; ++channel)
+        EXPECT_NEAR(next[channel], expected[channel], 1e-15);
+}
+
+TEST(Biquad, InsertionUsesTheUpstreamSignalAsItsPreviousIdentityOutput)
+{
+    Biquad upstream, inserted;
+    upstream.configure({}, stereo.num_channels);
+    const auto coefficients = peaking(100_Hz, 20.0, 12.0);
+    inserted.configure(coefficients, stereo.num_channels);
+    std::array<double, 4> past{0.125, -0.25, 0.25, -0.125};
+    upstream.process(past);
+
+    inserted.inherit_output(upstream, 0.5);
+    std::array<double, 2> next{0.125, -0.25};
+    auto expected = next;
+
+    for (std::size_t channel = 0; channel < 2; ++channel)
+        expected[channel] = coefficients.b0 * next[channel] +
+            0.5 *
+                ((coefficients.b1 - coefficients.a1) * past[2 + channel] +
+                    (coefficients.b2 - coefficients.a2) * past[channel]);
+
+    inserted.process(next);
+
+    for (std::size_t channel = 0; channel < 2; ++channel)
+        EXPECT_NEAR(next[channel], expected[channel], 1e-15);
+}

@@ -58,9 +58,11 @@ private:
 
     struct State {
         std::array<Biquad, BandLayout::max_count> filters{};
+        Biquad input_history;
         EqualizerPublication::Bank settings{};
 
-        void accept(const EqualizerPublication::Bank& bank) noexcept;
+        void accept(const EqualizerPublication::Bank& bank,
+            const State* previous = nullptr) noexcept;
         void process(std::span<double> samples) noexcept;
     };
 

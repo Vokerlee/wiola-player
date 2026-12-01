@@ -80,6 +80,16 @@ public:
     /// transitions; retaining history alone is not a click-free retuning guarantee.
     void retune(BiquadCoefficients coefficients) noexcept;
 
+    /// Remember an identity signal without writing its PCM; keeps only the last two frames.
+    void observe_identity(std::span<const double> samples) noexcept;
+
+    /// Seed a retuned section with actual past input/output samples, scaled for a new preamp.
+    /// Both sections must already have the same prepared channel shape. Never allocates.
+    void inherit_history(const Biquad& previous, double scale) noexcept;
+
+    /// Insert a section after a signal which previously passed through an identity section.
+    void inherit_output(const Biquad& previous, double scale) noexcept;
+
     /// Clear carried samples without changing coefficients or allocating history.
     void reset() noexcept;
 
@@ -93,8 +103,14 @@ private:
 
     BiquadCoefficients coefficients_;
 
-    /// Two numbers per channel, which is what a transposed direct form II carries.
-    std::vector<double> carried_;
+    struct History {
+        double first{0.0}, second{0.0};
+        double input{0.0}, previous_input{0.0};
+        double output{0.0}, previous_output{0.0};
+    };
+
+    void rebuild(History& history) noexcept;
+    std::vector<History> carried_;
     std::size_t num_channels_{0};
 };
 

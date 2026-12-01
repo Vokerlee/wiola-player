@@ -239,7 +239,7 @@ void Biquad::configure(BiquadCoefficients coefficients, std::size_t num_channels
     num_channels_ = num_channels;
 
     // Cleared, not kept: what was being carried belonged to a stream that has ended.
-    carried_.assign(num_channels * 2, 0.0F);
+    carried_.assign(num_channels, {});
 }
 
 void Biquad::retune(BiquadCoefficients coefficients) noexcept
@@ -247,9 +247,81 @@ void Biquad::retune(BiquadCoefficients coefficients) noexcept
     coefficients_ = coefficients;
 }
 
+void Biquad::rebuild(History& history) noexcept
+{
+    const auto& c = coefficients_;
+    history.first = c.b1 * history.input + c.b2 * history.previous_input - c.a1 * history.output -
+        c.a2 * history.previous_output;
+    history.second = c.b2 * history.input - c.a2 * history.output;
+}
+
+void Biquad::observe_identity(std::span<const double> samples) noexcept
+{
+    if (num_channels_ == 0)
+        return;
+
+    coefficients_ = {};
+    samples = samples.first(samples.size() - samples.size() % num_channels_);
+    samples = samples.last(std::min(samples.size(), 2 * num_channels_));
+
+    for (std::size_t frame = 0; frame < samples.size(); frame += num_channels_) {
+        for (std::size_t channel = 0; channel < num_channels_; ++channel) {
+            auto& history = carried_[channel];
+            const double sample = samples[frame + channel];
+            history.previous_input = history.previous_output = history.output;
+            history.input = history.output = std::isfinite(sample) ? sample : 0.0;
+            history.first = history.second = 0.0;
+        }
+    }
+}
+
+void Biquad::inherit_history(const Biquad& previous, double scale) noexcept
+{
+    if (num_channels_ != previous.num_channels_) {
+        reset();
+        return;
+    }
+
+    std::ranges::copy(previous.carried_, carried_.begin());
+    const auto& c = coefficients_;
+    const auto& old = previous.coefficients_;
+    const bool unchanged =
+        c.b0 == old.b0 && c.b1 == old.b1 && c.b2 == old.b2 && c.a1 == old.a1 && c.a2 == old.a2;
+
+    for (auto& history : carried_) {
+        history.input *= scale;
+        history.previous_input *= scale;
+        history.output *= scale;
+        history.previous_output *= scale;
+
+        if (unchanged) {
+            history.first *= scale;
+            history.second *= scale;
+        } else {
+            rebuild(history);
+        }
+    }
+}
+
+void Biquad::inherit_output(const Biquad& previous, double scale) noexcept
+{
+    if (num_channels_ != previous.num_channels_) {
+        reset();
+        return;
+    }
+
+    for (std::size_t channel = 0; channel < num_channels_; ++channel) {
+        const auto& signal = previous.carried_[channel];
+        auto& history = carried_[channel];
+        history.input = history.output = signal.output * scale;
+        history.previous_input = history.previous_output = signal.previous_output * scale;
+        rebuild(history);
+    }
+}
+
 void Biquad::reset() noexcept
 {
-    std::ranges::fill(carried_, 0.0F);
+    std::ranges::fill(carried_, History{});
 }
 
 void Biquad::process(std::span<float> samples) noexcept
@@ -274,8 +346,9 @@ void Biquad::process_samples(std::span<Sample> samples) noexcept
     // for.
     for (std::size_t frame = 0; frame + num_channels_ <= samples.size(); frame += num_channels_) {
         for (std::size_t channel = 0; channel < num_channels_; ++channel) {
-            double& first{carried_[channel * 2]};
-            double& second{carried_[(channel * 2) + 1]};
+            auto& history = carried_[channel];
+            double& first{history.first};
+            double& second{history.second};
 
             const double sample{samples[frame + channel]};
             const double in{std::isfinite(sample) ? sample : 0.0};
@@ -283,6 +356,11 @@ void Biquad::process_samples(std::span<Sample> samples) noexcept
 
             first = (used.b1 * in) - (used.a1 * out) + second;
             second = (used.b2 * in) - (used.a2 * out);
+
+            history.previous_input = history.input;
+            history.input = in;
+            history.previous_output = history.output;
+            history.output = out;
 
             samples[frame + channel] = static_cast<Sample>(out);
         }

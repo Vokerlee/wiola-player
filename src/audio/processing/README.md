@@ -69,7 +69,8 @@ s_2[n+1] = b_2 x[n] - a_2 y[n].
 ```
 
 Coefficients and carried state use double precision to reduce low-frequency/high-Q cancellation
-and pole-rounding errors. Input/output PCM remains float. History has two values per channel,
+and pole-rounding errors. Entry/output PCM remains float; cascade intermediates are double. History retains the two
+recursive states and the last two actual input/output samples per channel,
 is allocated during stopped stream preparation and survives ordinary processing block boundaries.
 Retuning alone does not establish click-free arbitrary changes; transition qualification is a
 separate renderer responsibility. Reset clears history when transport establishes a discontinuity.
@@ -212,7 +213,20 @@ policy, including 64 coincident +12 dB bells and resonant pass filters.
 `EqualizerProcessor` preallocates two complete filter states and a bounded scratch chunk.
 Identical accepted programs, unchanged enabled values and gains clamped to the current value
 do not publish a generation: warmed output remains bit-identical.
-A new generation starts the spare state with cleared histories and crossfades for 10 ms:
+A new generation seeds the spare state from actual signal history and crossfades for 10 ms.
+The unchanged identity/kind prefix retains each section's last two inputs and outputs, scaled
+by `g_new/g_old` for a changed preamp. Rebuild coefficient-dependent recursive state as:
+
+```math
+s_1 = b_1 x[-1] + b_2 x[-2] - a_1 y[-1] - a_2 y[-2]
+s_2 = b_2 x[-1] - a_2 y[-1].
+```
+
+Unchanged coefficients copy the carried states directly. New/replaced/reordered sections
+start from the upstream signal's previous two outputs, as an identity section becoming a
+filter; they never borrow another band's coefficient-dependent state. The raw input's last
+two frames are retained even during flat/bypassed rendering, with bounded per-channel work.
+The fade is:
 
 ```math
 t[k] = (k+1)/N,    N = max(1, floor(0.010 F_s))
@@ -223,12 +237,13 @@ Weights sum to one; correlated identical signals retain unity gain during the bl
 an amplitude-complementary fade, not an equal-power fade that would boost identical signals.
 Progress is counted in frames, so arbitrary callback chunking and channel count do not change
 its duration. Further edits coalesce until the current fade finishes, avoiding discontinuous
-mid-fade replacement. Bypass is a transition to the identity; re-entry starts fresh history.
+mid-fade replacement. Bypass is a transition to the identity; re-entry is seeded from the current input history.
 A transport reset accepts the latest bank and clears both states immediately because the source
 itself has established a discontinuity. Ordinary rendering performs no allocation or reclamation.
 
 A crossfade does not establish that every possible high-Q edit is perceptually inaudible; the
-new filter has finite settling time. Tests qualify chunk invariance, rapid retargeting, reset,
+new filter has finite settling time. Tests measure the sample error and first-21-ms RMS
+continuity of 0.1 dB edits at 31.25/100 Hz and Q1/Q20, as well as chunk invariance, retargeting, reset,
 finite output, and callback allocation behavior; listening and performance qualification also
 matter before exposing additional automatic effects.
 

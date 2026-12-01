@@ -31,18 +31,39 @@ EqualizerProcessor::EqualizerProcessor(EqualizerParameters& parameters) noexcept
 {
 }
 
-void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank) noexcept
+void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank,
+    const State* previous) noexcept
 {
     settings = bank;
+    if (previous)
+        input_history.inherit_history(previous->input_history, 1.0);
+    else
+        input_history.reset();
 
-    for (std::size_t index = 0; index < filters.size(); ++index) {
-        filters[index].reset();
-        filters[index].retune(settings.coefficients[index]);
+    bool prefix = previous && previous->settings.enabled && previous->settings.shaping;
+    const double scale = prefix ? settings.preamp / previous->settings.preamp : settings.preamp;
+
+    for (std::size_t index = 0; index < settings.num_bands; ++index) {
+        auto& filter = filters[index];
+        filter.retune(settings.coefficients[index]);
+        prefix = prefix && index < previous->settings.num_bands &&
+            settings.identities[index] == previous->settings.identities[index] &&
+            settings.kinds[index] == previous->settings.kinds[index];
+
+        if (prefix)
+            filter.inherit_history(previous->filters[index], scale);
+        else if (previous)
+            filter.inherit_output(index == 0 ? input_history : filters[index - 1],
+                index == 0 ? settings.preamp : 1.0);
+        else
+            filter.reset();
     }
 }
 
 void EqualizerProcessor::State::process(std::span<double> samples) noexcept
 {
+    input_history.observe_identity(samples);
+
     if (!settings.shaping || !settings.enabled)
         return;
 
@@ -61,6 +82,8 @@ void EqualizerProcessor::configure(pcm::StreamSpec spec)
     transition_frames_ = duration ? std::max(std::size_t{1}, duration->count()) : 1;
 
     for (auto& state : states_) {
+        state.input_history.configure({}, channels_);
+
         for (auto& filter : state.filters)
             filter.configure({}, channels_);
     }
@@ -90,7 +113,7 @@ void EqualizerProcessor::process(std::span<float> samples) noexcept
 
     while (!samples.empty()) {
         if (!transitioning_ && bank.generation != states_[active_].settings.generation) {
-            states_[active_ ^ 1].accept(bank);
+            states_[active_ ^ 1].accept(bank, &states_[active_]);
             progress_ = 0;
             transitioning_ = true;
         }
