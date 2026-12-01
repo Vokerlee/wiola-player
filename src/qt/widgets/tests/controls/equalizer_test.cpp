@@ -354,6 +354,38 @@ TEST_F(EqualizerUi, LiveSpectrumCanFreezeResumeExpireAndUnsubscribeWithoutChangi
     EXPECT_TRUE(playback.playing());
 }
 
+TEST_F(EqualizerUi, ClearingSpectrumAlsoClearsFreezeAndCanResumeFreshMeasurements)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    open_tone(playback);
+    auto* status = find<QLabel>(panel, "equalizerStatus");
+    auto* live = find<QCheckBox>(panel, "equalizerSpectrumEnabled");
+    auto* freeze = find<QCheckBox>(panel, "equalizerSpectrumFreeze");
+
+    ASSERT_TRUE(await_gui([&] {
+        device.advance();
+        return status->text().contains("Before EQ");
+    }));
+    freeze->setChecked(true);
+    EXPECT_TRUE(status->text().contains("frozen"));
+
+    live->setChecked(false);
+    EXPECT_FALSE(freeze->isChecked());
+    EXPECT_FALSE(freeze->isEnabled());
+    EXPECT_FALSE(status->text().contains("frozen"));
+    EXPECT_FALSE(control.spectrum());
+
+    live->setChecked(true);
+    EXPECT_FALSE(freeze->isChecked());
+    EXPECT_TRUE(freeze->isEnabled());
+    ASSERT_TRUE(await_gui([&] {
+        device.advance();
+        return status->text().contains("Before EQ");
+    }));
+}
+
 TEST_F(EqualizerUi, SpectrumBackendFailureIsVisibleAndCanBeDisabled)
 {
     ManualDevice failing_device;

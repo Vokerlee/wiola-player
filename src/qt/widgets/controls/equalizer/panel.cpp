@@ -363,7 +363,13 @@ void EqualizerPanel::refresh_status()
 
 void EqualizerPanel::spectrum_subscription()
 {
+    const QSignalBlocker freeze_block{freeze_};
+    freeze_->setChecked(false);
+    spectrum_.reset();
+    spectrum_stale_ = true;
+    graph_->set_spectrum({}, {});
     freeze_->setEnabled(spectrum_enabled_->isChecked());
+
     if (!equalizer_.set_spectrum_enabled(isVisible() && spectrum_enabled_->isChecked())) {
         const QSignalBlocker block{spectrum_enabled_};
         spectrum_enabled_->setChecked(false);
@@ -371,9 +377,6 @@ void EqualizerPanel::spectrum_subscription()
         status_->setText(Text::tr("Live spectrum could not be started."));
         return;
     }
-    spectrum_.reset();
-    spectrum_stale_ = true;
-    graph_->set_spectrum({}, {});
     refresh_status();
 }
 
