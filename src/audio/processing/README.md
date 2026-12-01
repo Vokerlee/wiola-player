@@ -197,6 +197,8 @@ boosts, and scan mixed high-Q cascades at multiple sample rates.
 ### Live transitions and discontinuities
 
 `EqualizerProcessor` preallocates two complete filter states and a bounded scratch chunk.
+Identical accepted programs, unchanged enabled values and gains clamped to the current value
+do not publish a generation: warmed output remains bit-identical.
 A new generation starts the spare state with cleared histories and crossfades for 10 ms:
 
 ```math

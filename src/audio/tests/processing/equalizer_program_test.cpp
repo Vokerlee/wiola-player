@@ -27,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 namespace {
 
@@ -238,4 +239,42 @@ TEST(EqualizerProgram, RejectsNumericallyUnrepresentableFiltersBeforePublishing)
 
     EXPECT_FALSE(equalizer->apply_program(proposed));
     EXPECT_EQ(equalizer->program(), original);
+}
+
+TEST(EqualizerTransitions, IdenticalCommandsPreserveWarmedOutputExactly)
+{
+    for (int command = 0; command < 4; ++command) {
+        const auto reference = wiola::core::Lease<Equalizer>::make(stereo);
+        const auto edited = wiola::core::Lease<Equalizer>::make(stereo);
+        EqualizerProgram program;
+        program.count = 1;
+        program.bands[0] = {.id = {1}, .frequency = 100_Hz, .gain_db = 12.0F, .quality = 20.0};
+        ASSERT_TRUE(reference->apply_program(program));
+        ASSERT_TRUE(edited->apply_program(program));
+
+        std::array<float, 512> actual{}, expected{};
+
+        for (std::size_t block = 0; block < 104; ++block) {
+            for (std::size_t frame = 0; frame < actual.size() / 2; ++frame) {
+                const auto sample = static_cast<float>(0.25 *
+                    std::sin(2.0 * std::numbers::pi * 100.0 *
+                        static_cast<double>(block * 256 + frame) / 48000.0));
+                actual[frame * 2] = actual[frame * 2 + 1] = sample;
+            }
+            expected = actual;
+
+            if (block == 100) {
+                if (command == 0)
+                    ASSERT_TRUE(edited->apply_program(program));
+                else if (command == 1)
+                    edited->set_enabled(true);
+                else
+                    edited->set_band_gain(0, command == 2 ? 12.0F : 13.0F);
+            }
+
+            reference->process(expected);
+            edited->process(actual);
+            EXPECT_EQ(actual, expected) << "command " << command << ", block " << block;
+        }
+    }
 }

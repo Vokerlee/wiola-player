@@ -124,7 +124,12 @@ void EqualizerParameters::set_band_gain(std::size_t index, float db) noexcept
         return;
 
     const float limit{config_.max_band_gain_db};
-    program_.bands[index].gain_db = std::clamp(db, -limit, limit);
+    const float gain = std::clamp(db, -limit, limit);
+
+    if (program_.bands[index].gain_db == gain)
+        return;
+
+    program_.bands[index].gain_db = gain;
     publish();
 }
 
@@ -135,6 +140,9 @@ float EqualizerParameters::band_gain(std::size_t index) const noexcept
 
 void EqualizerParameters::set_enabled(bool enabled) noexcept
 {
+    if (program_.enabled == enabled)
+        return;
+
     program_.enabled = enabled;
     publish();
 }
@@ -169,6 +177,9 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
 
 bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcept
 {
+    if (program == program_)
+        return true;
+
     if (!program.valid(config_.max_band_gain_db))
         return false;
 
