@@ -61,13 +61,13 @@ private:
         EqualizerPublication::Bank settings{};
 
         void accept(const EqualizerPublication::Bank& bank) noexcept;
-        void process(std::span<float> samples) noexcept;
+        void process(std::span<double> samples) noexcept;
     };
 
     static constexpr std::size_t chunk_frames{128};
     static constexpr double transition_seconds{0.01};
     std::array<State, 2> states_{};
-    std::vector<float> scratch_;
+    std::vector<double> scratch_;
     std::size_t channels_{0};
     std::size_t active_{0};
     std::size_t transition_frames_{1};

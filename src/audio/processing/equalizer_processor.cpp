@@ -41,7 +41,7 @@ void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank) n
     }
 }
 
-void EqualizerProcessor::State::process(std::span<float> samples) noexcept
+void EqualizerProcessor::State::process(std::span<double> samples) noexcept
 {
     if (!settings.shaping || !settings.enabled)
         return;
@@ -56,7 +56,7 @@ void EqualizerProcessor::State::process(std::span<float> samples) noexcept
 void EqualizerProcessor::configure(pcm::StreamSpec spec)
 {
     channels_ = spec.num_channels;
-    scratch_.resize(chunk_frames * channels_);
+    scratch_.resize(2 * chunk_frames * channels_);
     const auto duration = spec.checked_frames_at(units::Time{transition_seconds});
     transition_frames_ = duration ? std::max(std::size_t{1}, duration->count()) : 1;
 
@@ -95,37 +95,38 @@ void EqualizerProcessor::process(std::span<float> samples) noexcept
             transitioning_ = true;
         }
 
-        if (!transitioning_) {
-            states_[active_].process(samples);
-            return;
-        }
-
-        const auto frames =
-            std::min({samples.size() / channels_, chunk_frames, transition_frames_ - progress_});
-        auto current = samples.first(frames * channels_);
-        auto candidate = std::span{scratch_}.first(current.size());
-        std::ranges::copy(current, candidate.begin());
-
+        const auto frames = std::min(samples.size() / channels_,
+            transitioning_ ? std::min(chunk_frames, transition_frames_ - progress_) : chunk_frames);
+        auto output = samples.first(frames * channels_);
+        auto current = std::span{scratch_}.first(output.size());
+        std::ranges::copy(output, current.begin());
         states_[active_].process(current);
-        states_[active_ ^ 1].process(candidate);
 
-        for (std::size_t frame = 0; frame < frames; ++frame) {
-            const float mix =
-                static_cast<float>(progress_ + frame + 1) / static_cast<float>(transition_frames_);
+        if (transitioning_) {
+            auto candidate = std::span{scratch_}.subspan(chunk_frames * channels_, output.size());
+            std::ranges::copy(output, candidate.begin());
+            states_[active_ ^ 1].process(candidate);
 
-            for (std::size_t channel = 0; channel < channels_; ++channel) {
-                const auto index = frame * channels_ + channel;
-                current[index] += mix * (candidate[index] - current[index]);
+            for (std::size_t frame = 0; frame < frames; ++frame) {
+                const double mix = static_cast<double>(progress_ + frame + 1) /
+                    static_cast<double>(transition_frames_);
+
+                for (std::size_t channel = 0; channel < channels_; ++channel) {
+                    const auto index = frame * channels_ + channel;
+                    current[index] += mix * (candidate[index] - current[index]);
+                }
+            }
+
+            progress_ += frames;
+            if (progress_ == transition_frames_) {
+                active_ ^= 1;
+                transitioning_ = false;
             }
         }
 
-        progress_ += frames;
-        samples = samples.subspan(current.size());
-
-        if (progress_ == transition_frames_) {
-            active_ ^= 1;
-            transitioning_ = false;
-        }
+        std::ranges::transform(current, output.begin(),
+            [](double sample) { return static_cast<float>(sample); });
+        samples = samples.subspan(output.size());
     }
 }
 

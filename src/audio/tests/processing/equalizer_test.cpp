@@ -240,9 +240,12 @@ TEST(EqualizerResponse, RejectsAnUnusableRateAndUndefinedSections)
     config.max_band_gain_db = std::numeric_limits<float>::max();
     const auto extreme = wiola::core::Lease<Equalizer>::make(stereo, config);
 
+    const auto accepted = extreme->program();
+
     extreme->set_band_gain(5, config.max_band_gain_db);
 
-    EXPECT_FALSE(extreme->response_db(1_kHz));
+    EXPECT_EQ(extreme->program(), accepted);
+    EXPECT_EQ(extreme->response_db(1_kHz), 0.0);
 }
 
 TEST(EqualizerResponse, FlatSectionsRemainIdentityAtRemovableEndpointSingularities)

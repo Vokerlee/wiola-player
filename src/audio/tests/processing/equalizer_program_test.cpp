@@ -23,6 +23,10 @@
 
 #include <gtest/gtest.h>
 
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -277,4 +281,71 @@ TEST(EqualizerTransitions, IdenticalCommandsPreserveWarmedOutputExactly)
             EXPECT_EQ(actual, expected) << "command " << command << ", block " << block;
         }
     }
+}
+
+TEST(EqualizerProgram, WideCascadesRemainAudibleInTheDeviceFloatingPointMode)
+{
+    for (const auto kind : {FilterKind::bell, FilterKind::high_pass}) {
+        const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+        EqualizerProgram program;
+        program.count = EqualizerProgram::capacity;
+
+        for (std::size_t index = 0; index < program.count; ++index)
+            program.bands[index] = {.id = {index + 1},
+                .kind = kind,
+                .frequency = 1_kHz,
+                .gain_db = 12.0F,
+                .quality = 20.0};
+
+        ASSERT_TRUE(equalizer->apply_program(program));
+        const auto predicted = equalizer->response_db(1_kHz);
+        ASSERT_TRUE(predicted);
+        ASSERT_TRUE(std::isfinite(*predicted));
+
+        std::array<float, 512> samples{};
+        double plain{0.0}, shaped{0.0};
+
+        for (std::size_t block = 0; block < 400; ++block) {
+            for (std::size_t frame = 0; frame < samples.size() / 2; ++frame) {
+                const auto sample = static_cast<float>(0.25 *
+                    std::sin(2.0 * std::numbers::pi * 1000.0 *
+                        static_cast<double>(block * 256 + frame) / 48000.0));
+                samples[frame * 2] = samples[frame * 2 + 1] = sample;
+                if (block >= 350)
+                    plain += 2.0 * sample * sample;
+            }
+
+#if defined(__SSE__)
+            const auto previous = _mm_getcsr();
+            _mm_setcsr(previous | 0x8040);
+#endif
+            equalizer->process(samples);
+#if defined(__SSE__)
+            _mm_setcsr(previous);
+#endif
+
+            if (block >= 350) {
+                for (const auto sample : samples)
+                    shaped += static_cast<double>(sample) * sample;
+            }
+        }
+
+        EXPECT_GT(shaped, 0.0);
+        EXPECT_NEAR(10.0 * std::log10(shaped / plain), *predicted, 0.05);
+    }
+}
+
+TEST(EqualizerProgram, RejectsCascadesBeyondTheWorkingRangeWithoutChangingSettings)
+{
+    const auto equalizer =
+        wiola::core::Lease<Equalizer>::make(stereo, EqualizerConfig{.max_band_gain_db = 100.0F});
+    const auto original = equalizer->program();
+    EqualizerProgram program;
+    program.count = EqualizerProgram::capacity;
+
+    for (std::size_t index = 0; index < program.count; ++index)
+        program.bands[index] = {.id = {index + 1}, .frequency = 1_kHz, .gain_db = 100.0F};
+
+    EXPECT_FALSE(equalizer->apply_program(program));
+    EXPECT_EQ(equalizer->program(), original);
 }

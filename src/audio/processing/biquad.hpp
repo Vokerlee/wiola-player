@@ -85,8 +85,12 @@ public:
 
     /// Shapes whole frames of `samples` in place.
     void process(std::span<float> samples) noexcept;
+    void process(std::span<double> samples) noexcept;
 
 private:
+    template<typename Sample>
+    void process_samples(std::span<Sample> samples) noexcept;
+
     BiquadCoefficients coefficients_;
 
     /// Two numbers per channel, which is what a transposed direct form II carries.

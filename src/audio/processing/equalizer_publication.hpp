@@ -39,7 +39,7 @@ public:
     struct Bank {
         std::array<BiquadCoefficients, BandLayout::max_count> coefficients{};
         std::uint64_t generation{0};
-        float preamp{1.0F};
+        double preamp{1.0};
         std::size_t num_bands{0};
         bool shaping{false};
         bool enabled{true};
