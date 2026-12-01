@@ -772,3 +772,34 @@ TEST(EqualizerResponse, MixedResonantFiltersStayBelowUnityAcrossTheSpectrum)
         EXPECT_GT(equalizer->preamp(), -80.0F);
     }
 }
+
+TEST(EqualizerResponse, ReciprocalBandsDoNotLoseVolumeToTheHeadroomWorkLimit)
+{
+    using namespace wiola::audio;
+
+    for (const std::size_t count : {2U, 16U, 64U}) {
+        const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+        EqualizerProgram program;
+        program.count = count;
+
+        for (std::size_t index = 0; index < count; ++index)
+            program.bands[index] = {.id = {index + 1},
+                .frequency = Frequency{20.0 *
+                    std::pow(1000.0,
+                        static_cast<double>(index / 2) / std::max(1.0, count / 2.0 - 1.0))},
+                .gain_db = index % 2 == 0 ? 12.0F : -12.0F,
+                .quality = 20.0};
+
+        ASSERT_TRUE(equalizer->apply_program(program));
+        EXPECT_GE(equalizer->preamp(), -0.05F);
+        EXPECT_LE(equalizer->preamp(), 0.0F);
+
+        for (std::size_t point = 0; point <= 6000; ++point) {
+            const auto frequency = Frequency{20.0 * std::pow(1000.0, point / 6000.0)};
+            const auto response = equalizer->response_db(frequency);
+            ASSERT_TRUE(response);
+            EXPECT_NEAR(*response, 0.0, 0.05);
+            EXPECT_LE(*response, 0.00001);
+        }
+    }
+}

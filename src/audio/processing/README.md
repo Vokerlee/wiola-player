@@ -154,7 +154,20 @@ query neither advances filter state nor consumes a publication slot.
 The headroom policy reserves the maximum positive **combined** response. Summing the global
 maximum of every section independently is excessively pessimistic: ten octave bands at +9 dB
 would remove 90 dB from the entire track, although their maxima occur at different frequencies.
-For a closed frequency interval `I`, use the tighter bound:
+Before interval subdivision, `cascade_peak_db` removes common numerator/denominator factors,
+including reciprocal bell pairs, with an explicit conservative rounding-error budget. For a
+candidate `N/g = D + E`, the unit-circle triangle inequality gives:
+
+```math
+|N/(gD)| <= 1 + ||E||_1 max |1/D|
+Delta_dB = 20 log10(1 + ||E||_1 max |1/D|).
+```
+
+The inverse-denominator peak is computed with the same analytic extrema solver. Long-double
+residual evaluation includes an arithmetic margin; uncertain matches remain intact. Each removed
+factor contributes its outward-rounded `Delta_dB` to the final bound. Matching tolerance alone
+never discards a response. This avoids spending the interval budget resolving mutually cancelling
+peaks. The reduced factors retain their scalar gains. For a closed interval `I`, use:
 
 ```math
 S(f) = sum_i R_i(f)
