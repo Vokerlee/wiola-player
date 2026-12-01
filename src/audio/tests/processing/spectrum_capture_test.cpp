@@ -122,6 +122,40 @@ TEST(SpectrumCapture, DiscontinuitiesSubscriptionsAndStreamChangesInvalidateOldW
     EXPECT_FALSE(capture->feed()->take_latest(window));
 }
 
+TEST(SpectrumCapture, RestartWithoutAnInterveningCallbackRequiresAnEntireFreshWindow)
+{
+    const auto capture = wiola::core::Lease<SpectrumCapture>::make();
+    wiola::audio::Stage::configure(capture, spec);
+    capture->set_enabled(true);
+    std::vector<float> old(SpectrumFeed::window_frames * 2, 0.25F);
+    capture->process(old);
+    const auto feed = capture->feed();
+    const auto previous = feed->epoch();
+
+    capture->set_enabled(false);
+    capture->set_enabled(true);
+    SpectrumWindow window;
+    EXPECT_FALSE(feed->take_latest(window));
+    EXPECT_GT(feed->epoch(), previous);
+
+    std::vector<float> hop(SpectrumFeed::hop_frames * 2, 0.75F);
+    for (std::size_t part = 0; part < 4; ++part) {
+        capture->process(hop);
+        if (part != 3)
+            EXPECT_FALSE(feed->take_latest(window));
+    }
+
+    ASSERT_TRUE(feed->take_latest(window));
+    EXPECT_GT(window.epoch, previous);
+    EXPECT_TRUE(std::ranges::all_of(window.samples, [](float value) { return value == 0.75F; }));
+
+    const auto unchanged = feed->epoch();
+    capture->set_enabled(true);
+    capture->process(hop);
+    EXPECT_TRUE(feed->take_latest(window));
+    EXPECT_EQ(feed->epoch(), unchanged);
+}
+
 TEST(SpectrumCapture, RenderPublicationAllocatesNothingAndLeavesIncompleteFramesUntouched)
 {
     const auto capture = wiola::core::Lease<SpectrumCapture>::make();

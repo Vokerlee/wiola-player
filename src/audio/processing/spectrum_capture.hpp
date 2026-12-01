@@ -55,8 +55,9 @@ public:
 
 private:
     friend class SpectrumCapture;
-    void push(std::span<const float> samples, bool enabled) noexcept;
+    void push(std::span<const float> samples, std::uint64_t subscription) noexcept;
     void reset() noexcept;
+    void invalidate() noexcept;
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

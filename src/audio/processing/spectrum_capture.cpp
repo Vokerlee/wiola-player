@@ -65,7 +65,8 @@ struct SpectrumFeed::Impl {
     std::uint64_t sequence{0};
     std::uint64_t consumed{0};
     std::atomic<std::uint64_t> epoch{1};
-    bool capturing{false};
+    std::uint64_t subscription{0};
+    std::uint64_t capture_epoch{1};
 };
 
 SpectrumFeed::SpectrumFeed(pcm::StreamSpec spec)
@@ -85,22 +86,25 @@ void SpectrumFeed::reset() noexcept
     impl_->position = 0;
     impl_->filled = 0;
     impl_->until_publish = hop_frames;
+    impl_->capture_epoch = impl_->epoch.fetch_add(1, std::memory_order_acq_rel) + 1;
+}
+
+void SpectrumFeed::invalidate() noexcept
+{
     impl_->epoch.fetch_add(1, std::memory_order_release);
 }
 
-void SpectrumFeed::push(std::span<const float> samples, bool enabled) noexcept
+void SpectrumFeed::push(std::span<const float> samples, std::uint64_t subscription) noexcept
 {
     auto& state = *impl_;
 
-    if (!enabled) {
-        state.capturing = false;
-        return;
+    if (subscription != state.subscription || state.capture_epoch != epoch()) {
+        reset();
+        state.subscription = subscription;
     }
 
-    if (!state.capturing) {
-        reset();
-        state.capturing = true;
-    }
+    if ((subscription & 1U) == 0)
+        return;
 
     const auto channels = state.spec.num_channels;
 
@@ -123,7 +127,7 @@ void SpectrumFeed::push(std::span<const float> samples, bool enabled) noexcept
         const auto last =
             std::copy(state.ring.begin() + split, state.ring.end(), slot.samples.begin());
         std::copy(state.ring.begin(), state.ring.begin() + split, last);
-        slot.epoch = state.epoch.load(std::memory_order_relaxed);
+        slot.epoch = state.capture_epoch;
         slot.sequence = ++state.sequence;
         state.slots.publish();
     }
@@ -139,7 +143,7 @@ bool SpectrumFeed::take_latest(SpectrumWindow& destination)
     destination = slot;
     impl_->consumed = slot.sequence;
 
-    return true;
+    return destination.epoch == epoch();
 }
 
 struct SpectrumCapture::Impl {
@@ -160,7 +164,7 @@ struct SpectrumCapture::Impl {
         std::shared_ptr<SpectrumFeed> candidate;
     };
 
-    std::atomic<bool> enabled{false};
+    std::atomic<std::uint64_t> subscription{0};
     std::shared_ptr<SpectrumFeed> active;
     std::atomic<std::shared_ptr<SpectrumFeed>> visible;
 };
@@ -174,7 +178,19 @@ SpectrumCapture::~SpectrumCapture() = default;
 
 void SpectrumCapture::set_enabled(bool enabled) noexcept
 {
-    impl_->enabled.store(enabled, std::memory_order_release);
+    auto current = impl_->subscription.load(std::memory_order_relaxed);
+
+    while (((current & 1U) != 0) != enabled) {
+        const auto next = ((current + 2) & ~std::uint64_t{1}) | (enabled ? 1U : 0U);
+        if (impl_->subscription.compare_exchange_weak(current, next, std::memory_order_release,
+                std::memory_order_relaxed)) {
+            // Invalidate pending/held windows immediately, even while rendering is stopped.
+            // Only the renderer clears its ring; in-flight windows retain their original epoch.
+            if (const auto visible = feed())
+                visible->invalidate();
+            return;
+        }
+    }
 }
 
 std::shared_ptr<SpectrumFeed> SpectrumCapture::feed() const noexcept
@@ -190,7 +206,7 @@ std::unique_ptr<Stage::Preparation> SpectrumCapture::prepare_change(pcm::StreamS
 void SpectrumCapture::process(std::span<float> samples) noexcept
 {
     if (impl_->active)
-        impl_->active->push(samples, impl_->enabled.load(std::memory_order_acquire));
+        impl_->active->push(samples, impl_->subscription.load(std::memory_order_acquire));
 }
 
 void SpectrumCapture::reset() noexcept

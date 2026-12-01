@@ -313,6 +313,12 @@ Atomic shared ownership is used only by control/analysis roles, never the render
 old feeds remain valid until their consumers release them. Reset increments an epoch and clears
 partial-window progress; consumers reject published windows from an earlier epoch. A new
 subscription starts fresh capture rather than mixing earlier samples with current material.
+Subscription state is one lock-free generation/enabled token, so off/on transitions cannot be
+lost between callbacks. Control invalidates the atomic epoch immediately; only rendering resets
+the ring and records its capture epoch. In-flight windows retain that recorded epoch and are
+rejected after invalidation. The next callback observes token/epoch changes and starts a full
+fresh window, including when a control invalidation raced its previous reset. Control may retry
+an atomic update; the audio callback performs no retry loop, ownership operation or allocation.
 
 ### Periodic Hann window and DFT
 
