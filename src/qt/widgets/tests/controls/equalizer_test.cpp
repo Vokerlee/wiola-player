@@ -386,6 +386,42 @@ TEST_F(EqualizerUi, ClearingSpectrumAlsoClearsFreezeAndCanResumeFreshMeasurement
     }));
 }
 
+TEST_F(EqualizerUi, LowRateSpectrumWaitsForItsHopCadenceBeforeExpiring)
+{
+    ManualDevice output;
+    app::PlaybackService low{output.factory(),
+        tones({.sample_rate = units::Frequency{8000}, .num_channels = 2})};
+    QSettings stored{data_.filePath("low-rate.ini"), QSettings::IniFormat};
+    platform::qt::QtSettingsAdapter storage{stored};
+    app::EqualizerControl equalizer{low, storage};
+    open_tone(low);
+    EqualizerPanel panel{equalizer, nullptr};
+    watch(panel);
+    panel.show();
+    auto* status = find<QLabel>(panel, "equalizerStatus");
+
+    ASSERT_TRUE(await_gui([&] {
+        output.advance();
+        return status->text().contains("Before EQ");
+    }));
+    const auto previous = equalizer.spectrum();
+    ASSERT_TRUE(previous);
+
+    // One 8 kHz hop takes 256 ms, before worker and GUI scheduling. The old 250 ms
+    // deadline expired during this ordinary arrival allowance; no new audio is needed here.
+    QTest::qWait(350);
+    EXPECT_TRUE(status->text().contains("Before EQ"));
+
+    output.advance(audio::SpectrumFeed::hop_frames);
+    ASSERT_TRUE(await_gui([&] {
+        const auto latest = equalizer.spectrum();
+        return latest && latest->revision != previous->revision &&
+            status->text().contains("Before EQ");
+    }));
+
+    ASSERT_TRUE(await_gui([&] { return status->text().contains("Waiting for audio"); }));
+}
+
 TEST_F(EqualizerUi, SpectrumBackendFailureIsVisibleAndCanBeDisabled)
 {
     ManualDevice failing_device;

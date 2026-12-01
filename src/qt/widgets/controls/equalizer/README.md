@@ -68,8 +68,10 @@ order. Invalid/stale intents are rejected, and refused edits restore accepted va
 The panel retains no callback-facing state. It polls owned snapshots on the GUI thread, subscribes
 only while visible/requested, and unsubscribes when hidden/destroyed. Freeze pins the display,
 while playback, analysis and editing continue; it changes no DSP parameters. An unfrozen spectrum
-clears after 250 ms without fresh measurements, so paused/stopped audio does not leave a misleading
-permanently active display. Disabling live capture or hiding clears both the snapshot and freeze state; reopening or
+clears after `max(250 ms, 3 * hop_duration + 2 * GUI_refresh_interval)` without fresh
+measurements. The hop duration comes from the current stream sample rate and capture hop;
+8 kHz audio needs 256 ms per hop before worker/GUI scheduling. The timeout remains bounded
+for paused/stopped audio and is recalculated when the stream changes. Disabling live capture or hiding clears both the snapshot and freeze state; reopening or
 re-enabling starts fresh display state. A cleared view cannot remain frozen.
 
 Resizable splitters divide graph, band list and editor. The numeric form can wrap rows and scroll
