@@ -523,3 +523,38 @@ TEST(BiquadResponse, IntervalMaximumIncludesOnlyStationaryPointsInsideItsDomain)
     EXPECT_DOUBLE_EQ(*coefficients.peak_db(stereo, 1_kHz, 1_kHz),
         *coefficients.response_db(stereo, 1_kHz));
 }
+
+TEST(Biquad, NonFiniteInputDoesNotPoisonHistoryOrTheOtherChannel)
+{
+    for (const float invalid : {std::numeric_limits<float>::quiet_NaN(),
+             std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()}) {
+        Biquad actual, reference;
+        actual.configure(peaking(100_Hz, 20.0, 12.0), stereo.num_channels);
+        reference.configure(peaking(100_Hz, 20.0, 12.0), stereo.num_channels);
+
+        std::array<float, 8> input{0.25F, -0.125F, 0.125F, 0.25F, -0.25F, 0.125F, 0.0F, 0.0F};
+        auto expected = input;
+
+        actual.process(input);
+        reference.process(expected);
+
+        input = {invalid, 0.25F, 0.125F, -0.25F, 0.25F, -0.125F, 0.0F, 0.125F};
+        expected = input;
+        expected[0] = 0.0F;
+
+        actual.process(input);
+        reference.process(expected);
+
+        EXPECT_EQ(input, expected);
+
+        for (int block = 0; block < 16; ++block) {
+            input.fill(0.125F);
+            expected = input;
+
+            actual.process(input);
+            reference.process(expected);
+
+            EXPECT_EQ(input, expected);
+        }
+    }
+}
