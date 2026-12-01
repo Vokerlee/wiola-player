@@ -69,7 +69,8 @@ The panel retains no callback-facing state. It polls owned snapshots on the GUI 
 only while visible/requested, and unsubscribes when hidden/destroyed. Freeze pins the display,
 while playback, analysis and editing continue; it changes no DSP parameters. An unfrozen spectrum
 clears after 250 ms without fresh measurements, so paused/stopped audio does not leave a misleading
-permanently active display. Hiding clears the frozen view; reopening starts fresh display state.
+permanently active display. Disabling live capture or hiding clears both the snapshot and freeze state; reopening or
+re-enabling starts fresh display state. A cleared view cannot remain frozen.
 
 Resizable splitters divide graph, band list and editor. The numeric form can wrap rows and scroll
 at large fonts/small sizes. A window-level scroll area preserves font-derived plot/list minimum
