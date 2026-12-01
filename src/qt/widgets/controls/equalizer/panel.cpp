@@ -24,6 +24,7 @@
 
 #include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
+#include <wiola/audio/spectrum_capture.hpp>
 
 #include <QCheckBox>
 #include <QGridLayout>
@@ -42,6 +43,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -395,8 +397,19 @@ void EqualizerPanel::poll()
             spectrum_ ? spectrum_->after : nullptr);
         refresh_status();
     }
+    const auto tokens = PresentationTokens{}.equalizer;
+    using Seconds = std::chrono::duration<double>;
+    auto stale_after = Seconds{tokens.stale_spectrum_after};
+    const double rate = spec_.sample_rate.hz();
+
+    if (std::isfinite(rate) && rate > 0.0) {
+        const Seconds hop{audio::SpectrumFeed::hop_frames / rate};
+        stale_after = std::max(stale_after,
+            hop * tokens.stale_spectrum_hops + Seconds{2 * tokens.refresh_interval});
+    }
+
     if (spectrum_ && !spectrum_stale_ &&
-        spectrum_clock_.elapsed() > PresentationTokens{}.equalizer.stale_spectrum_after.count()) {
+        Seconds{std::chrono::milliseconds{spectrum_clock_.elapsed()}} > stale_after) {
         spectrum_stale_ = true;
         graph_->set_spectrum({}, {});
         refresh_status();

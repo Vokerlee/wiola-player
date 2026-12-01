@@ -55,6 +55,7 @@ struct PlaylistPresentationTokens {
 struct EqualizerPresentationTokens {
     std::chrono::milliseconds refresh_interval{33};
     std::chrono::milliseconds stale_spectrum_after{250};
+    int stale_spectrum_hops{3};
     int response_points{768};
 };
 
