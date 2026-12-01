@@ -40,18 +40,23 @@ void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank,
     else
         input_history.reset();
 
-    bool prefix = previous && previous->settings.enabled && previous->settings.shaping;
-    const double scale = prefix ? settings.preamp / previous->settings.preamp : settings.preamp;
+    const bool retain = previous && previous->settings.enabled && previous->settings.num_bands != 0;
+    const double scale = retain ? settings.preamp / previous->settings.preamp : settings.preamp;
 
     for (std::size_t index = 0; index < settings.num_bands; ++index) {
         auto& filter = filters[index];
         filter.retune(settings.coefficients[index]);
-        prefix = prefix && index < previous->settings.num_bands &&
-            settings.identities[index] == previous->settings.identities[index] &&
-            settings.kinds[index] == previous->settings.kinds[index];
+        std::size_t old_index{0};
 
-        if (prefix)
-            filter.inherit_history(previous->filters[index], scale);
+        if (retain) {
+            while (old_index < previous->settings.num_bands &&
+                (settings.identities[index] != previous->settings.identities[old_index] ||
+                    settings.kinds[index] != previous->settings.kinds[old_index]))
+                ++old_index;
+        }
+
+        if (retain && old_index < previous->settings.num_bands)
+            filter.inherit_history(previous->filters[old_index], scale);
         else if (previous)
             filter.inherit_output(index == 0 ? input_history : filters[index - 1],
                 index == 0 ? settings.preamp : 1.0);
@@ -64,7 +69,7 @@ void EqualizerProcessor::State::process(std::span<double> samples) noexcept
 {
     input_history.observe_identity(samples);
 
-    if (!settings.shaping || !settings.enabled)
+    if (settings.num_bands == 0 || !settings.enabled)
         return;
 
     for (auto& sample : samples)

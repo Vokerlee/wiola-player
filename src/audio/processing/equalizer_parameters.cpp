@@ -171,25 +171,24 @@ void EqualizerParameters::publish() noexcept
     EqualizerPublication::Bank prepared{};
     prepared.enabled = program_.enabled;
     prepared.generation = ++generation_;
-    std::array<BiquadCoefficients, EqualizerProgram::capacity> shaping;
-    std::size_t shaping_count{0};
+    num_bands_ = 0;
 
     for (std::size_t index = 0; index < program_.count; ++index) {
         if (!band_active(index))
             continue;
 
+        ++num_bands_;
         const auto& band = program_.bands[index];
+        if (band.uses_gain() && band.gain_db == 0.0F)
+            continue;
+
         const auto slot = prepared.num_bands++;
         prepared.identities[slot] = band.id;
         prepared.kinds[slot] = band.kind;
         prepared.coefficients[slot] = BiquadCoefficients::design(spec_, band);
-        if (!band.uses_gain() || band.gain_db != 0.0F)
-            shaping[shaping_count++] = prepared.coefficients[slot];
     }
 
-    num_bands_ = prepared.num_bands;
-    prepared.shaping = shaping_count != 0;
-    preamp_db_ = -cascade_peak_db(std::span{shaping}.first(shaping_count));
+    preamp_db_ = -cascade_peak_db(std::span{prepared.coefficients}.first(prepared.num_bands));
     prepared.preamp = amplitude(preamp_db_);
     publication_.publish(prepared);
 }
