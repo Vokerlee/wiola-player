@@ -153,7 +153,11 @@ R_total(f) = 20 log10(g_pre) + sum_i R_i(f).
 `response_db` validates DC through Nyquist. An exact response zero is negative infinity dB;
 an undefined pole/domain returns `nullopt`. Zero-gain bell/shelf sections contribute identity,
 including removable endpoint singularities. Disabled/inactive bands do not contribute. The
-query neither advances filter state nor consumes a publication slot.
+query neither advances filter state nor consumes a publication slot. Control owns a separate
+compiled bank, rebuilt only for program/spec changes. Validation and publication reuse the
+same designed coefficients; response queries reuse that bank rather than redesigning sections
+at every frequency. Enabled-state publication reuses the coefficients and headroom. The renderer
+still acquires its own immutable copy through the publication channel; no cache aliases its slots.
 
 The headroom policy reserves the maximum positive **combined** response. Summing the global
 maximum of every section independently is excessively pessimistic: ten octave bands at +9 dB
