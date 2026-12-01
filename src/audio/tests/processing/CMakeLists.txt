@@ -3,6 +3,7 @@ foreach(
     IN
     ITEMS
         biquad
+        cascade_peak
         output_sanitizer
         volume
         equalizer
@@ -20,6 +21,7 @@ foreach(
     IN
     ITEMS
         audio_biquad_test
+        audio_cascade_peak_test
         audio_equalizer_publication_test
         audio_equalizer_parameters_test
 )

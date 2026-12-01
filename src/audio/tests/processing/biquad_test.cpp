@@ -609,3 +609,36 @@ TEST(Biquad, InsertionUsesTheUpstreamSignalAsItsPreviousIdentityOutput)
     for (std::size_t channel = 0; channel < 2; ++channel)
         EXPECT_NEAR(next[channel], expected[channel], 1e-15);
 }
+
+TEST(Biquad, UnpreparedIdentityObservationRetainsNoSignalAcrossConfiguration)
+{
+    Biquad filter;
+    const std::array<double, 4> past{0.25, -0.5, 0.125, -0.25};
+    filter.observe_identity(past);
+    filter.configure(peaking(100_Hz, 20.0, 12.0), stereo.num_channels);
+    std::array<double, 4> silence{};
+
+    filter.process(silence);
+
+    EXPECT_EQ(silence, (std::array<double, 4>{}));
+}
+
+TEST(Biquad, IncompatibleChannelHistoryResetsRatherThanCrossingChannelShapes)
+{
+    for (const bool output_only : {false, true}) {
+        Biquad mono, target;
+        mono.configure({}, 1);
+        target.configure(peaking(100_Hz, 20.0, 12.0), stereo.num_channels);
+        std::array<double, 4> signal{0.25, -0.5, 0.125, -0.25};
+        target.process(signal);
+
+        if (output_only)
+            target.inherit_output(mono, 1.0);
+        else
+            target.inherit_history(mono, 1.0);
+        std::array<double, 4> silence{};
+        target.process(silence);
+
+        EXPECT_EQ(silence, (std::array<double, 4>{}));
+    }
+}
