@@ -29,6 +29,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 
 namespace wiola::audio {
 
@@ -75,6 +76,7 @@ public:
 
 private:
     void configure(pcm::StreamSpec spec) noexcept;
+    void prepare(std::span<const BiquadCoefficients> coefficients = {}) noexcept;
     void publish() noexcept;
     [[nodiscard]] const EqualizerPublication::Bank& acquire_for_processing() noexcept;
 
@@ -85,6 +87,7 @@ private:
     float preamp_db_{0.0F};
 
     std::uint64_t generation_{0};
+    EqualizerPublication::Bank compiled_{};
     EqualizerPublication publication_;
 
     friend class EqualizerProcessor;

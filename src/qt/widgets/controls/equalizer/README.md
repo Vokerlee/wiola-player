@@ -48,7 +48,8 @@ and channel-power averaging. Response and spectrum values have different referen
 be added or fitted together just because they share a plot. Their labels/scales remain separate.
 
 Sampling the response adds frequency points near each authored band to the log-frequency grid,
-so narrow curves receive additional detail. Painting only consumes cached values; it does not
+so narrow curves receive additional detail. Coincident sample frequencies are deduplicated
+before querying the response. Painting only consumes cached values; it does not
 query the audio engine or calculate filters. Themes use the widget palette for the background,
 curve, spectrum and enabled/disabled handles. The frequency axis retains its physical ascending
 order in RTL locales; translated controls follow the application's layout direction.

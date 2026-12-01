@@ -335,6 +335,7 @@ void EqualizerPanel::refresh_response()
         }
     }
     std::ranges::sort(frequencies);
+    frequencies.erase(std::ranges::unique(frequencies).begin(), frequencies.end());
     std::vector<QPointF> response;
     response.reserve(frequencies.size());
     for (const auto frequency : frequencies) {

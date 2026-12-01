@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <processing/biquad.hpp>
 #include <processing/equalizer_parameters.hpp>
 
 #include <gtest/gtest.h>
@@ -60,3 +61,25 @@ TEST(EqualizerParameters, CallerMutationsCannotChangeTheValidatedPolicy)
 }
 
 } // namespace
+
+TEST(EqualizerParameters, CachedResponseFollowsEditsWhileBypassedAndEnabledPublication)
+{
+    const wiola::pcm::StreamSpec spec{};
+    EqualizerParameters parameters{spec, EqualizerConfig{.layout = {.first = Frequency{100.0}}}};
+    parameters.set_band_gain(0, 6.0F);
+    const auto boosted = parameters.response_db(Frequency{1000.0});
+    ASSERT_TRUE(boosted);
+    EXPECT_LT(*boosted, -1.0);
+
+    parameters.set_enabled(false);
+    parameters.set_band_gain(0, -3.0F);
+    EXPECT_EQ(parameters.response_db(Frequency{1000.0}), 0.0);
+
+    parameters.set_enabled(true);
+    const auto expected =
+        wiola::audio::BiquadCoefficients::peaking(spec, Frequency{100.0}, 1.0, -3.0)
+            .response_db(spec, Frequency{1000.0});
+    ASSERT_TRUE(expected);
+    EXPECT_EQ(parameters.response_db(Frequency{1000.0}), expected);
+    EXPECT_EQ(parameters.preamp(), 0.0F);
+}
