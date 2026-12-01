@@ -26,6 +26,7 @@ target_link_libraries(
 add_library(
     wiola_audio_dsp
     processing/biquad.cpp
+    processing/cascade_peak.cpp
     processing/equalizer.cpp
     processing/equalizer_program.cpp
     processing/equalizer_parameters.cpp
