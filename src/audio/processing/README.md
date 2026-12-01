@@ -194,6 +194,19 @@ check the computed peaks across filter types, gains and Q values. Regression tes
 a 1 kHz tone through ten boosted octave bands, retain the full budget for ten coincident
 boosts, and scan mixed high-Q cascades at multiple sample rates.
 
+### Cascade working range
+
+Preamp, samples between sections, recursive histories and crossfade scratch use double
+precision. Float PCM is converted once on entry and once on exit; narrowing between sections
+would erase small preamplified values before later boosts could restore them. This matters when
+the device callback enables flush-to-zero/denormals-are-zero.
+
+For supported normal float input, validation bounds the sum of positive section peaks by
+`20 log10(min(DBL_MAX/FLT_MAX, FLT_MIN/DBL_MIN)) - 40 dB`. The margin reserves working range;
+unrepresentable programs are rejected atomically, including gain-setter changes. This is a
+working-range policy, not a transient-peak guarantee. It supports the full default 64-band
+policy, including 64 coincident +12 dB bells and resonant pass filters.
+
 ### Live transitions and discontinuities
 
 `EqualizerProcessor` preallocates two complete filter states and a bounded scratch chunk.

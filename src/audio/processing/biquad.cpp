@@ -254,6 +254,17 @@ void Biquad::reset() noexcept
 
 void Biquad::process(std::span<float> samples) noexcept
 {
+    process_samples(samples);
+}
+
+void Biquad::process(std::span<double> samples) noexcept
+{
+    process_samples(samples);
+}
+
+template<typename Sample>
+void Biquad::process_samples(std::span<Sample> samples) noexcept
+{
     if (num_channels_ == 0)
         return;
 
@@ -266,14 +277,14 @@ void Biquad::process(std::span<float> samples) noexcept
             double& first{carried_[channel * 2]};
             double& second{carried_[(channel * 2) + 1]};
 
-            const float sample{samples[frame + channel]};
-            const float in{std::isfinite(sample) ? sample : 0.0F};
+            const double sample{samples[frame + channel]};
+            const double in{std::isfinite(sample) ? sample : 0.0};
             const double out{(used.b0 * in) + first};
 
             first = (used.b1 * in) - (used.a1 * out) + second;
             second = (used.b2 * in) - (used.a2 * out);
 
-            samples[frame + channel] = static_cast<float>(out);
+            samples[frame + channel] = static_cast<Sample>(out);
         }
     }
 }

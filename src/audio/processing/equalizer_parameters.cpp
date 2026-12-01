@@ -31,9 +31,9 @@ namespace wiola::audio {
 
 namespace {
 
-float amplitude(float db) noexcept
+double amplitude(float db) noexcept
 {
-    return static_cast<float>(std::pow(10.0, static_cast<double>(db) / 20.0));
+    return std::pow(10.0, static_cast<double>(db) / 20.0);
 }
 
 // Each interval sums section maxima over the same frequency range. Splitting the
@@ -129,8 +129,9 @@ void EqualizerParameters::set_band_gain(std::size_t index, float db) noexcept
     if (program_.bands[index].gain_db == gain)
         return;
 
-    program_.bands[index].gain_db = gain;
-    publish();
+    auto candidate = program_;
+    candidate.bands[index].gain_db = gain;
+    static_cast<void>(apply_program(candidate));
 }
 
 float EqualizerParameters::band_gain(std::size_t index) const noexcept
@@ -155,7 +156,7 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
     if (!response || !program_.enabled)
         return response;
 
-    *response = 20.0 * std::log10(static_cast<double>(amplitude(preamp_db_)));
+    *response = preamp_db_;
 
     for (std::size_t index = 0; index < program_.count; ++index) {
         const auto& authored = program_.bands[index];
@@ -183,11 +184,24 @@ bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcep
     if (!program.valid(config_.max_band_gain_db))
         return false;
 
+    // Reserve room for every float-normal input throughout the double cascade, including
+    // callback FTZ/DAZ mode. The 40 dB margin also leaves room for recursive state rounding.
+    const double working_gain_db = 20.0 *
+            std::log10(std::min(std::numeric_limits<double>::max() /
+                    std::numeric_limits<float>::max(),
+                std::numeric_limits<float>::min() / std::numeric_limits<double>::min())) -
+        40.0;
+    double reserved_gain_db{0.0};
+
     for (const auto& band : program.view()) {
         if (band.enabled && band.frequency <= spec_.sample_rate * config_.highest_band_share) {
             const auto peak = BiquadCoefficients::design(spec_, band).peak_db();
 
             if (!peak || !std::isfinite(*peak))
+                return false;
+
+            reserved_gain_db += std::max(0.0, *peak);
+            if (reserved_gain_db > working_gain_db)
                 return false;
         }
     }
