@@ -41,6 +41,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QToolButton>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -633,4 +634,149 @@ TEST_F(EqualizerUi, ANewSampleRateRefreshesActivityWithoutDiscardingAuthoredBand
 int main(int argc, char** argv)
 {
     return wiola::testing::run_gui_tests(argc, argv);
+}
+
+TEST_F(EqualizerUi, ResetUndoAndComparisonControlsRecoverTheSound)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    control.set_band_gain(0, 3);
+    ASSERT_TRUE(await_gui([&] { return find<QPushButton>(panel, "equalizerUndo")->isEnabled(); }));
+    find<QPushButton>(panel, "equalizerCompareB")->click();
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    control.set_band_gain(0, -4);
+    find<QPushButton>(panel, "equalizerCopyComparison")->click();
+    find<QPushButton>(panel, "equalizerCompareA")->click();
+    EXPECT_FLOAT_EQ(control.band_gain(0), -4);
+    find<QPushButton>(panel, "equalizerReset")->click();
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    EXPECT_FALSE(control.independent());
+    find<QPushButton>(panel, "equalizerUndo")->click();
+    EXPECT_FLOAT_EQ(control.band_gain(0), -4);
+    find<QPushButton>(panel, "equalizerRedo")->click();
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    EXPECT_TRUE(find<QPushButton>(panel, "equalizerReset")->toolTip().contains("Undo"));
+}
+
+TEST_F(EqualizerUi, AdvancedChannelViewEditsOnlyItsSelectedSpeaker)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* separate = find<QCheckBox>(panel, "equalizerSeparateChannels");
+    auto* channel = find<QComboBox>(panel, "equalizerChannel");
+    EXPECT_FALSE(channel->isVisible());
+    auto* advanced = find<QToolButton>(panel, "equalizerChannelSettings");
+    advanced->click();
+    ASSERT_TRUE(channel->isVisible());
+    separate->click();
+    ASSERT_TRUE(control.independent());
+    ASSERT_EQ(channel->count(), 2);
+    channel->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(channel, "activated", Q_ARG(int, 1)));
+    EXPECT_EQ(control.channel(), 1U);
+    control.set_band_gain(0, 4);
+    channel->setCurrentIndex(0);
+    ASSERT_TRUE(QMetaObject::invokeMethod(channel, "activated", Q_ARG(int, 0)));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    separate->click();
+    EXPECT_FALSE(control.independent());
+    separate->click();
+    channel->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(channel, "activated", Q_ARG(int, 1)));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 4);
+}
+
+TEST_F(EqualizerUi, OneGraphDragIsOneUndoStep)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    const auto id = control.program().bands[2].id;
+    const auto origin = graph->band_position(id).toPoint();
+    QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, origin);
+    QTest::mouseMove(graph, origin + QPoint{10, -10});
+    QTest::mouseMove(graph, origin + QPoint{20, -20});
+    QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, origin + QPoint{20, -20});
+    ASSERT_TRUE(control.can_undo());
+    find<QPushButton>(panel, "equalizerUndo")->click();
+    EXPECT_FALSE(control.can_undo());
+    EXPECT_FLOAT_EQ(control.program().bands[2].gain_db, 0);
+}
+
+TEST_F(EqualizerUi, DetectedLayoutsShowHonestSpeakerNamesAndKeepResetAvailable)
+{
+    const std::array formats{
+        pcm::StreamSpec{.num_channels = 1, .channel_layout = pcm::ChannelLayout::mono},
+        pcm::StreamSpec{.num_channels = 6,
+                        .channel_layout = pcm::ChannelLayout::five_point_one_side},
+        pcm::StreamSpec{.num_channels = 6,
+                        .channel_layout = pcm::ChannelLayout::five_point_one_back},
+        pcm::StreamSpec{.num_channels = 4},
+    };
+    for (const auto spec : formats) {
+        ManualDevice output;
+        app::PlaybackService service{output.factory(), tones(spec)};
+        app::EqualizerControl editing{service, writer};
+        EqualizerPanel panel{editing, nullptr};
+        panel.show();
+        open_tone(service);
+        ASSERT_TRUE(await_gui([&] {
+            return panel.findChild<QComboBox*>("equalizerChannel")->count() ==
+                static_cast<int>(spec.num_channels);
+        }));
+        auto* channel = find<QComboBox>(panel, "equalizerChannel");
+        EXPECT_EQ(channel->itemText(0),
+            spec.num_channels == 1       ? "Mono"
+                : spec.num_channels == 4 ? "Channel 1"
+                                         : "Front left");
+        if (spec.num_channels == 6) {
+            EXPECT_EQ(channel->itemText(2), "Center");
+            EXPECT_EQ(channel->itemText(3), "Subwoofer (LFE)");
+            EXPECT_EQ(channel->itemText(4),
+                spec.channel_layout == pcm::ChannelLayout::five_point_one_side ? "Side left"
+                                                                               : "Rear left");
+            EXPECT_EQ(channel->itemText(5),
+                spec.channel_layout == pcm::ChannelLayout::five_point_one_side ? "Side right"
+                                                                               : "Rear right");
+        }
+        service.stop_accepting();
+        find<QPushButton>(panel, "equalizerReset")->click();
+        EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("previous sound"));
+    }
+}
+
+TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
+{
+    class UnavailableSettings final : public app::PlaybackSettingsWriter {
+    public:
+        void write_volume_position(int) override { throw std::runtime_error{"unavailable"}; }
+
+        void write_boosted(bool) override { throw std::runtime_error{"unavailable"}; }
+
+        void write_equalizer_program(const audio::EqualizerProgram&) override
+        {
+            throw std::runtime_error{"unavailable"};
+        }
+
+        void write_equalizer_settings(const audio::EqualizerSettings&) override
+        {
+            throw std::runtime_error{"unavailable"};
+        }
+    } unavailable;
+
+    app::EqualizerControl editing{playback, unavailable};
+    EqualizerPanel panel{editing, nullptr};
+    panel.show();
+    find<QPushButton>(panel, "equalizerCompareB")->click();
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+    find<QCheckBox>(panel, "equalizerEnabled")->setChecked(false);
+    EXPECT_FALSE(editing.enabled());
+    EXPECT_TRUE(find<QPushButton>(panel, "equalizerUndo")->isEnabled());
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    const auto origin = graph->band_position(editing.program().bands[2].id).toPoint();
+    QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, origin);
+    QTest::mouseMove(graph, origin + QPoint{15, -15});
+    QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, origin + QPoint{15, -15});
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
 }

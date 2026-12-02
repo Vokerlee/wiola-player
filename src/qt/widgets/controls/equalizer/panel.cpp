@@ -21,6 +21,7 @@
 #include "band_editor.hpp"
 #include "panel.hpp"
 #include "response_graph.hpp"
+#include "session_tools.hpp"
 
 #include <qt/localization/text.hpp>
 #include <qt/widgets/appearance/presentation_tokens.hpp>
@@ -51,19 +52,19 @@
 namespace wiola::gui {
 
 EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent)
-    : QWidget{parent, Qt::Window}
+    : QWidget{
+          parent, Qt::Window
+}
     , equalizer_{equalizer}
-    , graph_{new EqualizerGraph{this}}
-    , editor_{new EqualizerBandEditor{this}}
-    , bands_{new QListWidget{this}}
-    , enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); })}
-    , spectrum_enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Live spectrum"); })}
-    , freeze_{Text::make<QCheckBox>(this, [] { return Text::tr("Freeze spectrum"); })}
-    , add_{Text::make<QPushButton>(this, [] { return Text::tr("Add band"); })}
-    , remove_{Text::make<QPushButton>(this, [] { return Text::tr("Remove band"); })}
-    , preamp_{new QLabel{this}}
-    , status_{new QLabel{this}}
-    , timer_{new QTimer{this}}
+    , session_tools_{new EqualizerSessionTools{equalizer, this}},
+    graph_{new EqualizerGraph{this}}, editor_{new EqualizerBandEditor{this}},
+    bands_{new QListWidget{this}},
+    enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); })},
+    spectrum_enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Live spectrum"); })},
+    freeze_{Text::make<QCheckBox>(this, [] { return Text::tr("Freeze spectrum"); })},
+    add_{Text::make<QPushButton>(this, [] { return Text::tr("Add band"); })},
+    remove_{Text::make<QPushButton>(this, [] { return Text::tr("Remove band"); })},
+    preamp_{new QLabel{this}}, status_{new QLabel{this}}, timer_{new QTimer{this}}
 {
     setObjectName("equalizerPanel");
     Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("Equalizer"); });
@@ -104,6 +105,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     toolbar->addWidget(freeze_, 1, 1);
     toolbar->setColumnStretch(1, 1);
     layout->addLayout(toolbar);
+    layout->addWidget(session_tools_);
+    connect(session_tools_, &EqualizerSessionTools::changed, this, &EqualizerPanel::synchronize);
+    connect(session_tools_, &EqualizerSessionTools::failed, status_, &QLabel::setText);
 
     auto* panes = new QSplitter{Qt::Vertical, this};
     panes->setObjectName("equalizerVerticalSplitter");
@@ -143,8 +147,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     layout->addWidget(status_);
 
     connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
-        equalizer_.set_enabled(enabled);
-        synchronize();
+        auto proposed = program_;
+        proposed.enabled = enabled;
+        apply(std::move(proposed));
     });
     connect(add_, &QPushButton::clicked, this, [this] { add_band(1000.0, 0.0F); });
     connect(remove_, &QPushButton::clicked, this, [this] { remove_band(selected_); });
@@ -158,6 +163,15 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     connect(remove_shortcut, &QShortcut::activated, this, [this] { remove_band(selected_); });
     connect(graph_, &EqualizerGraph::band_selected, this,
         [this](qulonglong id) { select_band({id}); });
+    connect(graph_, &EqualizerGraph::editing_started, this, [this] { equalizer_.begin_edit(); });
+    connect(graph_, &EqualizerGraph::editing_finished, this, [this] {
+        try {
+            equalizer_.finish_edit();
+        } catch (const std::exception&) {
+            status_->setText(Text::tr("Could not save EQ settings. You can still use Undo."));
+        }
+        session_tools_->refresh();
+    });
     connect(graph_, &EqualizerGraph::band_edited, this, &EqualizerPanel::edit_band);
     connect(graph_, &EqualizerGraph::band_added, this, &EqualizerPanel::add_band);
     connect(graph_, &EqualizerGraph::remove_requested, this,
@@ -247,6 +261,7 @@ void EqualizerPanel::select_band(audio::EqualizerBandId id)
 
 void EqualizerPanel::synchronize()
 {
+    session_tools_->refresh();
     program_ = equalizer_.program();
     spec_ = equalizer_.stream_spec();
     if (std::ranges::find(program_.view(), selected_, &audio::EqualizerBand::id) ==
@@ -267,12 +282,20 @@ void EqualizerPanel::synchronize()
 
 void EqualizerPanel::apply(audio::EqualizerProgram program)
 {
-    if (!equalizer_.apply_program(program)) {
+    try {
+        if (equalizer_.apply_program(program)) {
+            synchronize();
+            return;
+        }
+    } catch (const std::exception&) {
         synchronize();
-        status_->setText(Text::tr("Could not apply these filter settings."));
+        status_->setText(
+            Text::tr("The sound changed but could not be saved. You can still use Undo.")
+        );
         return;
     }
     synchronize();
+    status_->setText(Text::tr("Could not apply these filter settings."));
 }
 
 void EqualizerPanel::edit_band(audio::EqualizerBand band)
