@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Versioned equalizer value encoding shared by settings and preset files.
+ * @brief Validated portable equalizer preset file exchange.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *

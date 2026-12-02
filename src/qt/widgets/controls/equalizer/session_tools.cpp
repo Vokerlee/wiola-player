@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The window a listener shapes the sound from.
+ * @brief Equalizer recovery, comparison and speaker controls.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -25,7 +25,6 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -50,7 +49,7 @@ QString channel_name(pcm::StreamSpec spec, std::size_t channel)
     case pcm::ChannelRole::front_right:
         return Text::tr("Front right");
     case pcm::ChannelRole::front_center:
-        return Text::tr("Center");
+        return Text::tr("Front center");
     case pcm::ChannelRole::low_frequency:
         return Text::tr("Subwoofer (LFE)");
     case pcm::ChannelRole::side_left:

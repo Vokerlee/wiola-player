@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Named equalizer presets and their persistence port.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *

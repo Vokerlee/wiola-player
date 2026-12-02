@@ -1991,5 +1991,225 @@
         <source>Spectrum (dBFS)</source>
         <translation>Спектр (dBFS)</translation>
     </message>
+    <message>
+        <source> (separate channels)</source>
+        <translation> (раздельные каналы)</translation>
+    </message>
+    <message>
+        <source>%1 channels</source>
+        <translation>Каналов: %1</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>All channels together</source>
+        <translation>Все каналы вместе</translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation>Канал %1</translation>
+    </message>
+    <message>
+        <source>Channel settings</source>
+        <translation>Настройки каналов</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Сравнить</translation>
+    </message>
+    <message>
+        <source>Copy A → B</source>
+        <translation>Копировать A → B</translation>
+    </message>
+    <message>
+        <source>Copy B → A</source>
+        <translation>Копировать B → A</translation>
+    </message>
+    <message>
+        <source>Copy the current sound to the other version before trying changes.</source>
+        <translation>Скопируйте текущий звук в другую версию перед изменениями.</translation>
+    </message>
+    <message>
+        <source>Could not apply these EQ settings. Your previous sound is kept.</source>
+        <translation>Не удалось применить настройки. Прежний звук сохранён.</translation>
+    </message>
+    <message>
+        <source>Could not apply this preset. The current sound is kept.</source>
+        <translation>Не удалось применить пресет. Текущий звук сохранён.</translation>
+    </message>
+    <message>
+        <source>Could not export this preset. Choose a writable location.</source>
+        <translation>Не удалось экспортировать пресет. Выберите папку с доступом для записи.</translation>
+    </message>
+    <message>
+        <source>Could not save EQ settings. You can still use Undo.</source>
+        <translation>Не удалось сохранить настройки эквалайзера. Изменения можно отменить.</translation>
+    </message>
+    <message>
+        <source>Could not save this preset. Use a unique name; the previous library is kept.</source>
+        <translation>Не удалось сохранить пресет. Укажите уникальное имя; прежняя библиотека сохранена.</translation>
+    </message>
+    <message>
+        <source>Custom sound</source>
+        <translation>Свой звук</translation>
+    </message>
+    <message>
+        <source>Delete preset</source>
+        <translation>Удалить пресет</translation>
+    </message>
+    <message>
+        <source>EQ presets (*.wiola-eq.json *.json)</source>
+        <translation>Пресеты эквалайзера (*.wiola-eq.json *.json)</translation>
+    </message>
+    <message>
+        <source>Edit channels separately</source>
+        <translation>Настраивать каналы отдельно</translation>
+    </message>
+    <message>
+        <source>Export EQ preset</source>
+        <translation>Экспорт пресета эквалайзера</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Экспорт…</translation>
+    </message>
+    <message>
+        <source>Flat</source>
+        <translation>Без коррекции</translation>
+    </message>
+    <message>
+        <source>Front left</source>
+        <translation>Передний левый</translation>
+    </message>
+    <message>
+        <source>Front right</source>
+        <translation>Передний правый</translation>
+    </message>
+    <message>
+        <source>Front center</source>
+        <translation>Передний центральный</translation>
+    </message>
+    <message>
+        <source>Hold to hear only this frequency range on all channels. Release to return to your EQ. Nothing is saved.</source>
+        <translation>Удерживайте, чтобы слышать только этот диапазон частот на всех каналах. Отпустите для возврата к эквалайзеру. Настройки не сохраняются.</translation>
+    </message>
+    <message>
+        <source>Hold to listen</source>
+        <translation>Удерживайте для прослушивания</translation>
+    </message>
+    <message>
+        <source>Import EQ preset</source>
+        <translation>Импорт пресета эквалайзера</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Импорт…</translation>
+    </message>
+    <message>
+        <source>Listen to version A</source>
+        <translation>Слушать версию A</translation>
+    </message>
+    <message>
+        <source>Listen to version B</source>
+        <translation>Слушать версию B</translation>
+    </message>
+    <message>
+        <source>Listening to this frequency range · Release to return to your EQ</source>
+        <translation>Прослушивание диапазона частот · Отпустите для возврата к эквалайзеру</translation>
+    </message>
+    <message>
+        <source>Mono</source>
+        <translation>Моно</translation>
+    </message>
+    <message>
+        <source>Name this sound…</source>
+        <translation>Название этого звука…</translation>
+    </message>
+    <message>
+        <source>Preset exported.</source>
+        <translation>Пресет экспортирован.</translation>
+    </message>
+    <message>
+        <source>Preset imported. Choose it from the list to listen; playback settings are unchanged.</source>
+        <translation>Пресет импортирован. Выберите его в списке для прослушивания; настройки воспроизведения не изменены.</translation>
+    </message>
+    <message>
+        <source>Preset library saved.</source>
+        <translation>Библиотека пресетов сохранена.</translation>
+    </message>
+    <message>
+        <source>Rear left</source>
+        <translation>Задний левый</translation>
+    </message>
+    <message>
+        <source>Rear right</source>
+        <translation>Задний правый</translation>
+    </message>
+    <message>
+        <source>Reset EQ</source>
+        <translation>Сбросить эквалайзер</translation>
+    </message>
+    <message>
+        <source>Return this audio mode to flat, linked EQ. Undo restores your changes. Other modes and saved presets are kept.</source>
+        <translation>Сбросить этот режим до общего эквалайзера без коррекции. Изменения можно вернуть кнопкой «Отменить». Другие режимы и сохранённые пресеты не затрагиваются.</translation>
+    </message>
+    <message>
+        <source>Save a new named preset. Existing names are kept; choose a different name to make a copy.</source>
+        <translation>Сохранить новый пресет. Существующие пресеты не перезаписываются; укажите другое имя для создания копии.</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Сохранить как…</translation>
+    </message>
+    <message>
+        <source>Save current sound</source>
+        <translation>Сохранить текущий звук</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Сохранённые пресеты</translation>
+    </message>
+    <message>
+        <source>Select a saved preset to export.</source>
+        <translation>Выберите сохранённый пресет для экспорта.</translation>
+    </message>
+    <message>
+        <source>Select an enabled band within this track's frequency range.</source>
+        <translation>Выберите включённую полосу в диапазоне частот этого трека.</translation>
+    </message>
+    <message>
+        <source>Separate channels</source>
+        <translation>Раздельные каналы</translation>
+    </message>
+    <message>
+        <source>Side left</source>
+        <translation>Боковой левый</translation>
+    </message>
+    <message>
+        <source>Side right</source>
+        <translation>Боковой правый</translation>
+    </message>
+    <message>
+        <source>Stereo</source>
+        <translation>Стерео</translation>
+    </message>
+    <message>
+        <source>Subwoofer (LFE)</source>
+        <translation>Сабвуфер (LFE)</translation>
+    </message>
+    <message>
+        <source>The sound changed but could not be saved. You can still use Undo.</source>
+        <translation>Звук изменён, но настройки не сохранены. Изменения можно отменить.</translation>
+    </message>
+    <message>
+        <source>This file is not a supported EQ preset. Your sound and saved presets are kept.</source>
+        <translation>Этот файл не является поддерживаемым пресетом. Текущий звук и сохранённые пресеты не изменены.</translation>
+    </message>
+    <message>
+        <source>This preset is for a different channel layout. The current sound is kept.</source>
+        <translation>Этот пресет предназначен для другого расположения каналов. Текущий звук сохранён.</translation>
+    </message>
 </context>
 </TS>

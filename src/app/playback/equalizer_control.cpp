@@ -289,10 +289,8 @@ void EqualizerControl::begin_edit()
 
 void EqualizerControl::finish_edit()
 {
-    if (history_.grouped()) {
-        history_.finish();
+    if (history_.finish())
         settings_.write_equalizer_workspace(workspace());
-    }
 }
 
 std::size_t EqualizerControl::comparison_slot() const noexcept

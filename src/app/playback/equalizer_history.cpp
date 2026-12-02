@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Bounded per-mode equalizer edit history.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -67,17 +67,19 @@ void EqualizerHistory::begin(audio::EqualizerMode mode)
     gesture_before_ = workspace_.modes[static_cast<std::size_t>(mode)];
 }
 
-void EqualizerHistory::finish()
+bool EqualizerHistory::finish()
 {
     if (!gesture_mode_)
-        return;
+        return false;
 
     const auto index = static_cast<std::size_t>(*gesture_mode_);
-    if (workspace_.modes[index] != gesture_before_)
+    const bool changed = workspace_.modes[index] != gesture_before_;
+    if (changed)
         record(index, gesture_before_);
 
     gesture_mode_.reset();
     gesture_before_ = {};
+    return changed;
 }
 
 bool EqualizerHistory::grouped() const noexcept

@@ -434,7 +434,8 @@ Hlisten(z) = Hhighpass(z; fl, 1/sqrt(2)) * Hlowpass(z; fu, 1/sqrt(2))
 The rationalized root avoids subtractive cancellation. Edges are clipped to 1 Hz and the
 configured safe frequency ceiling; an empty/invalid window is rejected. Two Butterworth
 sections give second-order skirts without resonant gain. This is a soft frequency window,
-not a brick-wall separation or vocal isolator. It listens to the raw region on every channel.
+not a brick-wall separation or vocal isolator. The listener button uses this raw frequency window on every decoded channel; speaker labels
+come from the stream layout.
 
 `EqualizerParameters` keeps a separate temporary render program. Authored layout settings and
 A/B values are never replaced by audition. Publication, transitions and shared headroom use

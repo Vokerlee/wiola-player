@@ -663,3 +663,23 @@ TEST_F(PlaybackPreferencesPolicy, TemporaryListeningIsNeverSavedAndCannotOverwri
     EXPECT_FALSE(control.audition(id));
     control.end_audition();
 }
+
+TEST_F(PlaybackPreferencesPolicy, UnchangedGesturesNeverPersistOrInvalidateRedo)
+{
+    app::EqualizerControl control{playback, store};
+    control.begin_edit();
+    control.finish_edit();
+    EXPECT_EQ(store.writes, 0U);
+    EXPECT_FALSE(control.can_undo());
+    control.set_band_gain(0, 3);
+    ASSERT_TRUE(control.undo());
+    const auto writes = store.writes;
+    control.begin_edit();
+    control.set_band_gain(0, 1);
+    control.set_band_gain(0, 0);
+    control.finish_edit();
+    EXPECT_EQ(store.writes, writes);
+    EXPECT_TRUE(control.can_redo());
+    ASSERT_TRUE(control.redo());
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+}
