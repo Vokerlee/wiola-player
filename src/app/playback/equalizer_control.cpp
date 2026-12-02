@@ -103,6 +103,11 @@ void EqualizerControl::select_channel(std::size_t channel)
 audio::EqualizerProgram EqualizerControl::program() const noexcept
 {
     const auto full = equalizer_.equalizer_program();
+    if (!full.independent && std::ranges::none_of(full.view(), [](const auto& band) {
+            return band.channel.has_value();
+        }))
+        return full;
+
     audio::EqualizerProgram route;
     route.enabled = full.enabled;
     const auto target = full.independent ? std::optional{channel()} : std::nullopt;
@@ -152,6 +157,11 @@ bool EqualizerControl::apply_program(const audio::EqualizerProgram& route)
         return false;
 
     auto full = comparison().program();
+    if (!full.independent && std::ranges::none_of(full.view(), [](const auto& band) {
+            return band.channel.has_value();
+        }))
+        return replace_program(route);
+
     const auto target = full.independent ? std::optional{channel()} : std::nullopt;
     audio::EqualizerProgram replacement;
     replacement.enabled = route.enabled;

@@ -62,6 +62,8 @@ public:
     QSize minimumSizeHint() const override;
 
 signals:
+    void editing_started();
+    void editing_finished();
     void band_selected(qulonglong id);
     void band_edited(wiola::audio::EqualizerBand band);
     void band_added(double frequency, float gain);

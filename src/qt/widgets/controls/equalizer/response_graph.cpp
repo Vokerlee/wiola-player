@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace wiola::gui {
 
@@ -72,7 +73,9 @@ void EqualizerGraph::set_program(audio::EqualizerProgram program,
 
     if (!band(selected_)) {
         selected_ = {};
-        dragging_ = false;
+        const bool finished = std::exchange(dragging_, false);
+        if (finished)
+            emit editing_finished();
     }
 
     update();
@@ -346,6 +349,7 @@ void EqualizerGraph::mousePressEvent(QMouseEvent* event)
         moved_ = false;
         setFocus(Qt::MouseFocusReason);
         emit band_selected(chosen.value);
+        emit editing_started();
         update();
     }
 }
@@ -366,6 +370,7 @@ void EqualizerGraph::mouseReleaseEvent(QMouseEvent* event)
         if (moved_ || event->position() != drag_origin_)
             drag(event->position());
         dragging_ = false;
+        emit editing_finished();
     } else
         QWidget::mouseReleaseEvent(event);
 }
@@ -431,8 +436,10 @@ void EqualizerGraph::keyPressEvent(QKeyEvent* event)
 bool EqualizerGraph::event(QEvent* event)
 {
     if (event->type() == QEvent::UngrabMouse || event->type() == QEvent::Hide ||
-        event->type() == QEvent::FocusOut)
-        dragging_ = false;
+        event->type() == QEvent::FocusOut) {
+        if (std::exchange(dragging_, false))
+            emit editing_finished();
+    }
     if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
         updateGeometry();
     return QWidget::event(event);

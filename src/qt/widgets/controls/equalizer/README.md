@@ -80,3 +80,11 @@ at large fonts/small sizes. A window-level scroll area preserves font-derived pl
 sizes when the display cannot fit the complete interface, rather than compressing labels or commands. Translation bindings update labels and filter names without replacing
 the widgets or resetting numeric drafts. Adding a native filter or another frontend does not
 require editing this module's rendering or the playback kernel.
+
+`EqualizerSessionTools` contains recovery, A/B and optional channel controls. The normal view
+shows Undo, Redo and Reset EQ; speaker controls are disclosed by Channel settings. Detected
+speaker names describe the decoded track, not an assumed output device. Reset restores both
+comparison versions of the current mode to linked flat bands, and Undo recovers them. A/B
+compares the two saved settings without claiming measured loudness matching. Graph gestures
+emit explicit begin/end events so a drag is one undo step and one settings write. Saving
+failures are shown without discarding the audible edit or its recovery history.

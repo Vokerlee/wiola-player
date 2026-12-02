@@ -14,6 +14,7 @@ wiola_add_library(
         layout/classic_layout.cpp
         metadata/custom_tag_editor.cpp
         controls/equalizer/panel.cpp
+        controls/equalizer/session_tools.cpp
         controls/equalizer/band_editor.cpp
         controls/equalizer/response_graph.cpp
         layout/focused_layout.cpp
