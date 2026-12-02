@@ -41,3 +41,7 @@ partially restored library. Working EQ reset never removes these saved values.
 `QSaveFile` atomic replacement. Parsing does not apply the preset or modify the library.
 Malformed, future-version, unreadable and oversized inputs are rejected before user state
 changes. GUI file dialogs select paths; this adapter owns format validation and file I/O.
+
+A failed named-preset write restores the previous QSettings cache entry (including absence),
+not just the application's library snapshot. A later settings flush therefore cannot apply
+a deletion or replacement that the user was told had failed.

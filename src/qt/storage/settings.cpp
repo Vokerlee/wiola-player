@@ -40,6 +40,7 @@ namespace {
 constexpr auto position_key{"volume"};
 constexpr auto boosted_key{"volume/boosted"};
 constexpr auto enabled_key{"equalizer/enabled"};
+constexpr auto presets_key{"equalizer/presets"};
 
 engine::RepeatMode repeat_of(int stored) noexcept
 {
@@ -219,7 +220,7 @@ void QtSettingsAdapter::write_panel_state(const QByteArray& state)
 
 std::vector<app::EqualizerPreset> QtSettingsAdapter::read_presets(float gain_limit) const
 {
-    const auto stored = settings_.value("equalizer/presets").toList();
+    const auto stored = settings_.value(presets_key).toList();
     if (stored.size() > static_cast<qsizetype>(app::EqualizerPresets::capacity))
         return {};
     std::vector<app::EqualizerPreset> result;
@@ -237,9 +238,20 @@ bool QtSettingsAdapter::write_presets(const std::vector<app::EqualizerPreset>& p
     QVariantList values;
     for (const auto& preset : presets)
         values.push_back(encode_equalizer_preset(preset));
-    settings_.setValue("equalizer/presets", values);
+    const bool existed = settings_.contains(presets_key);
+    const auto previous = settings_.value(presets_key);
+    settings_.setValue(presets_key, values);
     settings_.sync();
-    return settings_.status() == QSettings::NoError;
+    if (settings_.status() == QSettings::NoError)
+        return true;
+
+    // Failed sync retains pending values in QSettings. Restore the cache as well as the
+    // application snapshot, so a later flush cannot apply a rejected deletion or overwrite.
+    if (existed)
+        settings_.setValue(presets_key, previous);
+    else
+        settings_.remove(presets_key);
+    return false;
 }
 
 } // namespace wiola::platform::qt
