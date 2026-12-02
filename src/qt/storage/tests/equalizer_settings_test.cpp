@@ -533,3 +533,25 @@ TEST(EqualizerPresetFile, RoundTripsPortableFilesAndRejectsUnreadableInvalidOrOv
     data.close();
     EXPECT_FALSE(File::read(path, 12));
 }
+
+TEST(EqualizerPresetStore, FailedSavingRestoresTheCachedLibraryBeforeAnyLaterRetry)
+{
+    using namespace wiola;
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    // A directory cannot be replaced by an INI file on any supported platform.
+    QSettings blocked{directory.path(), QSettings::IniFormat};
+    platform::qt::QtSettingsAdapter adapter{blocked};
+    const app::EqualizerPreset original{.name = "Original",
+        .program = std::make_shared<const audio::EqualizerProgram>()};
+    EXPECT_FALSE(adapter.write_presets({original}));
+    EXPECT_TRUE(adapter.read_presets(12).empty());
+    EXPECT_FALSE(blocked.contains("equalizer/presets"));
+
+    blocked.setValue("equalizer/presets",
+        QVariantList{platform::qt::encode_equalizer_preset(original)});
+    EXPECT_FALSE(adapter.write_presets({}));
+    const auto restored = adapter.read_presets(12);
+    ASSERT_EQ(restored.size(), 1U);
+    EXPECT_EQ(restored[0].name, "Original");
+}
