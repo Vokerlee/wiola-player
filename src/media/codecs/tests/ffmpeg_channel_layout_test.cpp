@@ -99,3 +99,25 @@ TEST(ChannelLayoutQualification, RejectsAnUnsupportedSixPointOneMapping)
 }
 
 } // namespace
+
+TEST(ChannelLayoutQualification, PreservesEveryFivePointOneRearChannel)
+{
+    auto provider = wiola::codec::ffmpeg::make_provider();
+    auto asset =
+        provider->open(wiola::media::local_resource(std::filesystem::path{WIOLA_TEST_DATA_DIR} /
+            "channels-5.1-back.wav"));
+    ASSERT_TRUE(asset);
+    auto decoder = (*asset)->create_decoder();
+    ASSERT_TRUE(decoder);
+    EXPECT_EQ((*decoder)->spec().channel_layout, wiola::pcm::ChannelLayout::five_point_one_back);
+    EXPECT_EQ((*decoder)->spec().num_channels, 6U);
+    auto samples = read_all(**decoder);
+    ASSERT_TRUE(samples);
+    ASSERT_EQ(samples->size(), 32U * 6U);
+
+    constexpr std::array expected{0.1F, 0.2F, 0.3F, 0.4F, 0.5F, 0.6F};
+    for (std::size_t frame = 0; frame < 32; ++frame) {
+        for (std::size_t channel = 0; channel < expected.size(); ++channel)
+            EXPECT_NEAR((*samples)[frame * expected.size() + channel], expected[channel], 0.0001F);
+    }
+}

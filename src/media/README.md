@@ -44,3 +44,7 @@ those unambiguous channel counts, while surround speaker names require the decla
 The canonical 5.1 side order is front left/right, center, LFE, side left/right. Unknown or
 inconsistent multichannel metadata remains numbered; output-device downmix does not rename
 the decoded track's channels. Labels/localization belong to each frontend.
+
+Both declared side-surround and rear-surround 5.1 layouts retain their physical speaker roles.
+The latter uses back-left/back-right instead of side-left/side-right; unknown six-channel audio
+is still never guessed to be either layout.

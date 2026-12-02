@@ -60,6 +60,9 @@ std::optional<pcm::ChannelLayout> semantic_channel_layout(const AVChannelLayout&
     if (layout.order == AV_CHANNEL_ORDER_NATIVE && layout.u.mask == AV_CH_LAYOUT_5POINT1)
         return pcm::ChannelLayout::five_point_one_side;
 
+    if (layout.order == AV_CHANNEL_ORDER_NATIVE && layout.u.mask == AV_CH_LAYOUT_5POINT1_BACK)
+        return pcm::ChannelLayout::five_point_one_back;
+
     return std::nullopt;
 }
 

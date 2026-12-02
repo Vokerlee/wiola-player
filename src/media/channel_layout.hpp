@@ -36,6 +36,8 @@ enum class ChannelRole {
     low_frequency,
     side_left,
     side_right,
+    back_left,
+    back_right,
 };
 
 /// Describes decoded PCM, independently of the output device's eventual downmix.
@@ -62,6 +64,13 @@ enum class ChannelRole {
     if (spec.channel_layout == ChannelLayout::five_point_one_side &&
         spec.num_channels == surround.size())
         return surround[channel];
+
+    constexpr std::array rear{ChannelRole::front_left, ChannelRole::front_right,
+        ChannelRole::front_center, ChannelRole::low_frequency, ChannelRole::back_left,
+        ChannelRole::back_right};
+    if (spec.channel_layout == ChannelLayout::five_point_one_back &&
+        spec.num_channels == rear.size())
+        return rear[channel];
 
     return ChannelRole::unknown;
 }

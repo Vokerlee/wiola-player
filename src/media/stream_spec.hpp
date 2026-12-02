@@ -84,6 +84,7 @@ enum class ChannelLayout {
     mono,
     stereo,
     five_point_one_side,
+    five_point_one_back,
 };
 
 struct StreamSpec {

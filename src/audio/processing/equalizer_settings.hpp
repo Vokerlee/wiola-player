@@ -45,7 +45,9 @@ enum class EqualizerMode {
         return EqualizerMode::mono;
     if (spec.num_channels == 2 && first == pcm::ChannelRole::front_left)
         return EqualizerMode::stereo;
-    if (spec.channel_layout == pcm::ChannelLayout::five_point_one_side && spec.num_channels == 6)
+    if ((spec.channel_layout == pcm::ChannelLayout::five_point_one_side ||
+            spec.channel_layout == pcm::ChannelLayout::five_point_one_back) &&
+        spec.num_channels == 6)
         return EqualizerMode::surround;
     return EqualizerMode::other;
 }

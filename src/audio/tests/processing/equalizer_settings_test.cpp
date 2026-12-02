@@ -37,6 +37,9 @@ TEST(EqualizerSettings, SelectsDeclaredModesWithoutGuessingAnUnknownSixChannelLa
     EXPECT_EQ(equalizer_mode({.num_channels = 6,
                   .channel_layout = pcm::ChannelLayout::five_point_one_side}),
         EqualizerMode::surround);
+    EXPECT_EQ(equalizer_mode({.num_channels = 6,
+                  .channel_layout = pcm::ChannelLayout::five_point_one_back}),
+        EqualizerMode::surround);
     EXPECT_EQ(equalizer_mode({.num_channels = 6}), EqualizerMode::other);
 }
 
