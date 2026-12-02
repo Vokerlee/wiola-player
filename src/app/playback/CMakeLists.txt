@@ -7,31 +7,38 @@ endif()
 
 include(headers)
 
-add_library(wiola_playback_preferences_api INTERFACE)
+add_library(wiola_playback_preferences_api equalizer_workspace.cpp)
 
 add_library(
     wiola::playback_preferences_api
     ALIAS wiola_playback_preferences_api
 )
 
-target_compile_features(wiola_playback_preferences_api INTERFACE cxx_std_23)
+target_compile_features(wiola_playback_preferences_api PUBLIC cxx_std_23)
 
 target_link_libraries(
     wiola_playback_preferences_api
-    INTERFACE wiola::playback_api wiola::audio_dsp
+    PUBLIC wiola::playback_api wiola::audio_dsp
 )
 
 wiola_target_headers(
     wiola_playback_preferences_api
     wiola/app/playback
-    HEADERS playback_settings.hpp queue_settings_store.hpp volume_scale.hpp
+    HEADERS
+        playback_settings.hpp
+        queue_settings_store.hpp
+        volume_scale.hpp
+        equalizer_workspace.hpp
 )
+
+wiola_apply_build_controls(wiola_playback_preferences_api)
 
 add_library(
     wiola_playback_service
     playback_service.cpp
     volume_control.cpp
     equalizer_control.cpp
+    equalizer_history.cpp
     spectrum_monitor.cpp
 )
 
@@ -56,6 +63,7 @@ wiola_target_headers(
         playback_presentation.hpp
         volume_control.hpp
         equalizer_control.hpp
+        equalizer_history.hpp
         spectrum_monitor.hpp
 )
 
