@@ -1,0 +1,217 @@
+/**
+ * @file
+ * @brief The window a listener shapes the sound from.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "preset_browser.hpp"
+
+#include <qt/localization/text.hpp>
+
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QVBoxLayout>
+
+#include <exception>
+
+namespace wiola::gui {
+
+EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, QWidget* parent)
+    : QWidget{parent}
+    , control_{control}
+    , presets_{new QComboBox{this}}
+    , name_{new QLineEdit{this}}
+    , rename_{Text::make<QPushButton>(this, [] { return Text::tr("Rename"); })}
+    , remove_{Text::make<QPushButton>(this, [] { return Text::tr("Delete preset"); })}
+{
+    presets_->setObjectName("equalizerPresets");
+    name_->setObjectName("equalizerPresetName");
+    rename_->setObjectName("equalizerRenamePreset");
+    remove_->setObjectName("equalizerDeletePreset");
+    presets_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    presets_->setMinimumContentsLength(12);
+    name_->setMaxLength(80);
+    Text::bind(*name_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Name this sound…"); });
+    auto* layout = new QVBoxLayout{this};
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto* picker = new QHBoxLayout;
+    picker->addWidget(presets_, 1);
+    auto* save_as = Text::make<QPushButton>(this, [] { return Text::tr("Save as…"); });
+    save_as->setObjectName("equalizerSavePresetAs");
+    auto* manage = Text::make<QPushButton>(this, [] { return Text::tr("Saved presets"); });
+    manage->setObjectName("equalizerManagePresets");
+    manage->setCheckable(true);
+    picker->addWidget(save_as);
+    picker->addWidget(manage);
+    layout->addLayout(picker);
+    auto* details = new QWidget{this};
+    details->setObjectName("equalizerPresetDetails");
+    auto* editing = new QVBoxLayout{details};
+    editing->setContentsMargins(0, 0, 0, 0);
+    auto* naming = new QHBoxLayout;
+    naming->addWidget(name_, 1);
+    auto* save = Text::make<QPushButton>(this, [] { return Text::tr("Save current sound"); });
+    save->setObjectName("equalizerSavePreset");
+    naming->addWidget(save);
+    editing->addLayout(naming);
+    auto* operations = new QHBoxLayout;
+    operations->addWidget(rename_);
+    operations->addWidget(remove_);
+    operations->addStretch();
+    editing->addLayout(operations);
+    details->hide();
+    layout->addWidget(details);
+    connect(manage, &QPushButton::toggled, details, &QWidget::setVisible);
+    connect(save_as, &QPushButton::clicked, this, [this, manage] {
+        manage->setChecked(true);
+        name_->clear();
+        name_->setFocus();
+    });
+    connect(presets_, &QComboBox::activated, this, &EqualizerPresetBrowser::load);
+    connect(save, &QPushButton::clicked, this, &EqualizerPresetBrowser::save);
+    connect(name_, &QLineEdit::returnPressed, this, &EqualizerPresetBrowser::save);
+    connect(rename_, &QPushButton::clicked, this, &EqualizerPresetBrowser::rename);
+    connect(remove_, &QPushButton::clicked, this, &EqualizerPresetBrowser::remove);
+    Text::bind(*save, &QWidget::setToolTip, [] {
+        return Text::tr("Save a new named preset. Existing names are kept; choose a different name "
+                        "to make a copy.");
+    });
+    Text::on_change(*this, [this] { refresh(); });
+    save_as->setEnabled(control_.presets() != nullptr);
+    manage->setEnabled(control_.presets() != nullptr);
+    refresh();
+}
+
+std::string EqualizerPresetBrowser::selected_name() const
+{
+    return presets_->currentData().toString().toStdString();
+}
+
+void EqualizerPresetBrowser::refresh()
+{
+    const auto selected = presets_->currentData().toString();
+    const QSignalBlocker block{presets_};
+    presets_->clear();
+    presets_->addItem(Text::tr("Custom sound"));
+    presets_->addItem(Text::tr("Flat"));
+    if (const auto* library = control_.presets()) {
+        for (const auto& preset : library->values()) {
+            auto label = QString::fromStdString(preset.name);
+            if (preset.mode)
+                label += Text::tr(" (separate channels)");
+            presets_->addItem(label, QString::fromStdString(preset.name));
+        }
+    }
+    const auto index = presets_->findData(selected);
+    presets_->setCurrentIndex(selected.isEmpty() || index < 0 ? 0 : index);
+    const bool saved = !selected_name().empty();
+    rename_->setEnabled(saved);
+    remove_->setEnabled(saved);
+}
+
+void EqualizerPresetBrowser::load(int index)
+{
+    if (index == 0)
+        return;
+    try {
+        const auto* library = control_.presets();
+        const auto* preset = library ? library->find(selected_name()) : nullptr;
+        if (preset && !preset->supports(control_.mode())) {
+            emit message(Text::tr(
+                "This preset is for a different channel layout. The current sound is kept."
+            ));
+            return;
+        }
+        const audio::EqualizerProgram flat;
+        if (!control_.load_preset(preset ? *preset->program : flat)) {
+            emit message(Text::tr("Could not apply this preset. The current sound is kept."));
+            return;
+        }
+        if (preset)
+            name_->setText(QString::fromStdString(preset->name));
+        emit changed();
+        refresh();
+    } catch (const std::exception&) {
+        emit changed();
+        emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
+    }
+}
+
+void EqualizerPresetBrowser::report(bool accepted)
+{
+    refresh();
+    emit message(accepted
+            ? Text::tr("Preset library saved.")
+            : Text::tr(
+                  "Could not save this preset. Use a unique name; the previous library is kept."
+              ));
+}
+
+void EqualizerPresetBrowser::save()
+{
+    auto* library = control_.presets();
+    if (!library)
+        return;
+    const auto mode = control_.mode();
+    const auto& comparison = control_.workspace().modes[static_cast<std::size_t>(mode)];
+    const auto named = name_->text().trimmed();
+    try {
+        const bool accepted = library->save({.name = named.toStdString(),
+            .mode = comparison.program().independent ? std::optional{mode} : std::nullopt,
+            .program = comparison.versions[comparison.active]});
+        report(accepted);
+        if (accepted) {
+            presets_->setCurrentIndex(presets_->findData(named));
+            refresh();
+        }
+    } catch (const std::exception&) {
+        report(false);
+    }
+}
+
+void EqualizerPresetBrowser::rename()
+{
+    if (auto* library = control_.presets()) {
+        const auto named = name_->text().trimmed();
+        try {
+            const bool accepted = library->rename(selected_name(), named.toStdString());
+            report(accepted);
+            if (accepted) {
+                presets_->setCurrentIndex(presets_->findData(named));
+                refresh();
+            }
+        } catch (const std::exception&) {
+            report(false);
+        }
+    }
+}
+
+void EqualizerPresetBrowser::remove()
+{
+    if (auto* library = control_.presets()) {
+        try {
+            report(library->remove(selected_name()));
+        } catch (const std::exception&) {
+            report(false);
+        }
+    }
+}
+
+} // namespace wiola::gui

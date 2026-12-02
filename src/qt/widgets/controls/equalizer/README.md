@@ -88,3 +88,9 @@ comparison versions of the current mode to linked flat bands, and Undo recovers 
 compares the two saved settings without claiming measured loudness matching. Graph gestures
 emit explicit begin/end events so a drag is one undo step and one settings write. Saving
 failures are shown without discarding the audible edit or its recovery history.
+
+`EqualizerPresetBrowser` keeps the ordinary picker short: choose a sound, Save as, or open
+Saved presets. Naming, copying with another name, renaming and deletion are disclosed in an
+inline panel. Presets save the complete active A/B version, including retained channel routes,
+not only the visible speaker. Loading is undoable. Unsupported layouts and invalid names
+leave the current sound and existing named presets intact.
