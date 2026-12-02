@@ -50,6 +50,7 @@ private:
     SessionPreferences ui_session_;
     QueueSettings queue_;
     VolumeControl volume_;
+    EqualizerPresets equalizer_presets_;
     EqualizerControl equalizer_;
     std::size_t missing_{0};
 };

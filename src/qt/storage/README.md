@@ -31,3 +31,8 @@ The `equalizer/workspace` value stores both A/B slots and the selected slot for 
 Its versioned codec rejects an incomplete or invalid collection as a whole; startup falls
 back to layout settings, then legacy parametric/graphic preferences. User-visible reset
 changes the working mode only. Undo history is intentionally not serialized.
+
+Named EQ presets use their own settings key and a portable `wiola-eq-preset` value schema.
+The shared codec is used for library persistence and JSON exchange; the application owns
+name/capacity/routing validation. Duplicate names and incomplete collections never produce a
+partially restored library. Working EQ reset never removes these saved values.

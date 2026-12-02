@@ -23,6 +23,7 @@
 #include <QString>
 #include <QVariantList>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -204,6 +205,46 @@ std::shared_ptr<const app::EqualizerWorkspace> decode_equalizer_workspace(const 
         }
     }
     return result;
+}
+
+QVariantMap encode_equalizer_preset(const app::EqualizerPreset& preset)
+{
+    return {
+        {"format",  QStringLiteral("wiola-eq-preset")        },
+        {"version", 1                                        },
+        {"name",    QString::fromStdString(preset.name)      },
+        {"mode",
+         preset.mode ? QString::fromLatin1(mode_keys[static_cast<std::size_t>(*preset.mode)])
+                        : QStringLiteral("any")              },
+        {"program", encode_equalizer_program(*preset.program)}
+    };
+}
+
+std::optional<app::EqualizerPreset> decode_equalizer_preset(const QVariant& stored,
+    float gain_limit)
+{
+    const auto object = stored.toMap();
+    if (object.value("format").toString() != QStringLiteral("wiola-eq-preset") ||
+        object.value("version").toDouble() != 1 ||
+        object.value("name").metaType().id() != QMetaType::QString)
+        return std::nullopt;
+
+    const auto mode = object.value("mode").toString();
+    std::optional<audio::EqualizerMode> selected;
+    if (mode != QStringLiteral("any")) {
+        const auto found = std::ranges::find_if(mode_keys,
+            [&mode](const char* key) { return mode == QString::fromLatin1(key); });
+        if (found == mode_keys.end())
+            return std::nullopt;
+        selected = static_cast<audio::EqualizerMode>(found - mode_keys.begin());
+    }
+    const auto program = decode_equalizer_program(object.value("program"), gain_limit);
+    if (!program)
+        return std::nullopt;
+    app::EqualizerPreset preset{.name = object.value("name").toString().toStdString(),
+        .mode = selected,
+        .program = std::make_shared<const audio::EqualizerProgram>(*program)};
+    return preset.valid(gain_limit) ? std::optional{std::move(preset)} : std::nullopt;
 }
 
 } // namespace wiola::platform::qt

@@ -7,7 +7,11 @@ endif()
 
 include(headers)
 
-add_library(wiola_playback_preferences_api equalizer_workspace.cpp)
+add_library(
+    wiola_playback_preferences_api
+    equalizer_workspace.cpp
+    equalizer_presets.cpp
+)
 
 add_library(
     wiola::playback_preferences_api
@@ -29,6 +33,7 @@ wiola_target_headers(
         queue_settings_store.hpp
         volume_scale.hpp
         equalizer_workspace.hpp
+        equalizer_presets.hpp
 )
 
 wiola_apply_build_controls(wiola_playback_preferences_api)

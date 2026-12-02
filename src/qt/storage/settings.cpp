@@ -217,4 +217,29 @@ void QtSettingsAdapter::write_panel_state(const QByteArray& state)
     settings_.setValue("window/panels", state);
 }
 
+std::vector<app::EqualizerPreset> QtSettingsAdapter::read_presets(float gain_limit) const
+{
+    const auto stored = settings_.value("equalizer/presets").toList();
+    if (stored.size() > static_cast<qsizetype>(app::EqualizerPresets::capacity))
+        return {};
+    std::vector<app::EqualizerPreset> result;
+    for (const auto& value : stored) {
+        auto preset = decode_equalizer_preset(value, gain_limit);
+        if (!preset)
+            return {};
+        result.push_back(std::move(*preset));
+    }
+    return result;
+}
+
+bool QtSettingsAdapter::write_presets(const std::vector<app::EqualizerPreset>& presets)
+{
+    QVariantList values;
+    for (const auto& preset : presets)
+        values.push_back(encode_equalizer_preset(preset));
+    settings_.setValue("equalizer/presets", values);
+    settings_.sync();
+    return settings_.status() == QSettings::NoError;
+}
+
 } // namespace wiola::platform::qt

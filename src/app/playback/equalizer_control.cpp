@@ -27,10 +27,11 @@
 namespace wiola::app {
 
 EqualizerControl::EqualizerControl(app::PlaybackService& equalizer,
-    PlaybackSettingsWriter& settings)
+    PlaybackSettingsWriter& settings, EqualizerPresets* presets)
     : equalizer_{equalizer}
     , settings_{settings}
     , history_{EqualizerWorkspace::from_settings(equalizer.equalizer_settings())}
+    , presets_{presets}
 {
 }
 

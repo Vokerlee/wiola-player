@@ -1,0 +1,69 @@
+/**
+ * @file
+ * @brief The equalizer as the window drives it.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include <wiola/audio/equalizer_settings.hpp>
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace wiola::app {
+
+struct EqualizerPreset {
+    std::string name;
+    /// Linked presets are portable across modes; independent routes require their saved mode.
+    std::optional<audio::EqualizerMode> mode;
+    std::shared_ptr<const audio::EqualizerProgram> program;
+
+    [[nodiscard]] bool valid(float gain_limit) const noexcept;
+    [[nodiscard]] bool supports(audio::EqualizerMode current) const noexcept;
+};
+
+class EqualizerPresetStore {
+public:
+    virtual ~EqualizerPresetStore() = default;
+    [[nodiscard]] virtual std::vector<EqualizerPreset> read_presets(float gain_limit) const = 0;
+    [[nodiscard]] virtual bool write_presets(const std::vector<EqualizerPreset>& presets) = 0;
+};
+
+/// User library is separate from the working EQ: reset and undo never remove saved presets.
+class EqualizerPresets {
+public:
+    static constexpr std::size_t capacity{128};
+    EqualizerPresets(EqualizerPresetStore& store, float gain_limit);
+    [[nodiscard]] const std::vector<EqualizerPreset>& values() const noexcept;
+    [[nodiscard]] const EqualizerPreset* find(std::string_view name) const noexcept;
+    [[nodiscard]] bool save(EqualizerPreset preset);
+    [[nodiscard]] bool rename(std::string_view name, std::string replacement);
+    [[nodiscard]] bool remove(std::string_view name);
+
+private:
+    [[nodiscard]] bool commit(std::vector<EqualizerPreset> proposed);
+
+    EqualizerPresetStore& store_;
+    float gain_limit_;
+    std::vector<EqualizerPreset> values_;
+};
+
+} // namespace wiola::app

@@ -21,6 +21,7 @@
 #pragma once
 
 #include "equalizer_history.hpp"
+#include "equalizer_presets.hpp"
 #include "playback_service.hpp"
 #include "playback_settings.hpp"
 
@@ -35,7 +36,8 @@ namespace wiola::app {
 /// them, or what they are set to is not what comes back.
 class EqualizerControl {
 public:
-    EqualizerControl(app::PlaybackService& equalizer, PlaybackSettingsWriter& settings);
+    EqualizerControl(app::PlaybackService& equalizer, PlaybackSettingsWriter& settings,
+        EqualizerPresets* presets = nullptr);
 
     /// Applies startup values for every layout band without writing them back. Missing gains are
     /// flat, and the domain applies its own gain bounds.
@@ -50,6 +52,8 @@ public:
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
     [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
+
+    [[nodiscard]] EqualizerPresets* presets() const noexcept { return presets_; }
 
     [[nodiscard]] const EqualizerWorkspace& workspace() const noexcept;
     [[nodiscard]] audio::EqualizerMode mode() const noexcept;
@@ -88,6 +92,7 @@ private:
     app::PlaybackService& equalizer_;
     PlaybackSettingsWriter& settings_;
     EqualizerHistory history_;
+    EqualizerPresets* presets_;
     std::array<std::size_t, audio::EqualizerSettings::mode_count> channels_{};
 };
 
