@@ -94,3 +94,8 @@ Saved presets. Naming, copying with another name, renaming and deletion are disc
 inline panel. Presets save the complete active A/B version, including retained channel routes,
 not only the visible speaker. Loading is undoable. Unsupported layouts and invalid names
 leave the current sound and existing named presets intact.
+
+Import adds a validated preset to the named library without changing the current sound.
+Export writes an owned snapshot of the selected saved preset, so dialog event processing
+cannot invalidate the value. Both operations are under Saved presets; failed/cancelled file
+operations preserve playback and existing presets.

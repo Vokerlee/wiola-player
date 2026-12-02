@@ -48,6 +48,8 @@ private:
     void save();
     void rename();
     void remove();
+    void import_file();
+    void export_file();
     [[nodiscard]] std::string selected_name() const;
     void report(bool accepted);
 

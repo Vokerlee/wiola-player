@@ -26,12 +26,15 @@
 #include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/equalizer/response_graph.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
+#include <qt/widgets/tests/support/modal_answer.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/qt/storage/equalizer_preset_file.hpp>
 #include <wiola/qt/storage/settings.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
@@ -634,6 +637,7 @@ TEST_F(EqualizerUi, ANewSampleRateRefreshesActivityWithoutDiscardingAuthoredBand
 
 int main(int argc, char** argv)
 {
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     return wiola::testing::run_gui_tests(argc, argv);
 }
 
@@ -843,4 +847,48 @@ TEST_F(EqualizerUi, AWrongLayoutPresetCannotReplaceTheCurrentSound)
     EXPECT_TRUE(
         find<QLabel>(panel, "equalizerStatus")->text().contains("different channel layout")
     );
+}
+
+TEST_F(EqualizerUi, PresetFileDialogsExportAndImportWithoutChangingPlayback)
+{
+#ifdef WIOLA_TEST_TSAN
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+    const auto program = std::make_shared<const audio::EqualizerProgram>(control.program());
+    ASSERT_TRUE(presets.save({.name = "Original", .program = program}));
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    find<QPushButton>(panel, "equalizerManagePresets")->click();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    choice->setCurrentIndex(choice->findData("Original"));
+    const auto path = data_.filePath("export.wiola-eq.json");
+    auto choose = [&path](QFileDialog& dialog) {
+        if (auto* focused = QApplication::focusWidget())
+            focused->clearFocus();
+        dialog.selectFile(path);
+        static_cast<QDialog&>(dialog).accept();
+    };
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{choose};
+        find<QPushButton>(panel, "equalizerExportPreset")->click();
+    }
+    using File = platform::qt::EqualizerPresetFile;
+    auto exported = File::read(path, 12);
+    ASSERT_TRUE(exported);
+    EXPECT_EQ(exported->name, "Original");
+    exported->name = "Imported";
+    ASSERT_TRUE(File::write(path, *exported, 12));
+    const auto before = control.workspace();
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{choose};
+        find<QPushButton>(panel, "equalizerImportPreset")->click();
+    }
+    ASSERT_NE(presets.find("Imported"), nullptr);
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Preset imported"));
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{[](auto& dialog) { dialog.reject(); }};
+        find<QPushButton>(panel, "equalizerImportPreset")->click();
+    }
+    EXPECT_EQ(presets.values().size(), 2U);
 }

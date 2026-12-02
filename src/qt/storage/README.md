@@ -36,3 +36,8 @@ Named EQ presets use their own settings key and a portable `wiola-eq-preset` val
 The shared codec is used for library persistence and JSON exchange; the application owns
 name/capacity/routing validation. Duplicate names and incomplete collections never produce a
 partially restored library. Working EQ reset never removes these saved values.
+
+`EqualizerPresetFile` reads one portable JSON preset with a 1 MiB input bound and writes with
+`QSaveFile` atomic replacement. Parsing does not apply the preset or modify the library.
+Malformed, future-version, unreadable and oversized inputs are rejected before user state
+changes. GUI file dialogs select paths; this adapter owns format validation and file I/O.

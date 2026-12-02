@@ -21,8 +21,10 @@
 #include "preset_browser.hpp"
 
 #include <qt/localization/text.hpp>
+#include <wiola/qt/storage/equalizer_preset_file.hpp>
 
 #include <QComboBox>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
@@ -74,6 +76,14 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     auto* operations = new QHBoxLayout;
     operations->addWidget(rename_);
     operations->addWidget(remove_);
+    auto* import = Text::make<QPushButton>(this, [] { return Text::tr("Import…"); });
+    auto* export_preset = Text::make<QPushButton>(this, [] { return Text::tr("Export…"); });
+    import->setObjectName("equalizerImportPreset");
+    export_preset->setObjectName("equalizerExportPreset");
+    operations->addWidget(import);
+    operations->addWidget(export_preset);
+    connect(import, &QPushButton::clicked, this, &EqualizerPresetBrowser::import_file);
+    connect(export_preset, &QPushButton::clicked, this, &EqualizerPresetBrowser::export_file);
     operations->addStretch();
     editing->addLayout(operations);
     details->hide();
@@ -211,6 +221,63 @@ void EqualizerPresetBrowser::remove()
         } catch (const std::exception&) {
             report(false);
         }
+    }
+}
+
+void EqualizerPresetBrowser::import_file()
+{
+    auto* library = control_.presets();
+    if (!library)
+        return;
+    const auto path = QFileDialog::getOpenFileName(this, Text::tr("Import EQ preset"), {},
+        Text::tr("EQ presets (*.wiola-eq.json *.json)"));
+    if (path.isEmpty())
+        return;
+    try {
+        auto preset = platform::qt::EqualizerPresetFile::read(path, control_.max_band_gain());
+        if (!preset) {
+            emit message(Text::tr(
+                "This file is not a supported EQ preset. Your sound and saved presets are kept."
+            ));
+            return;
+        }
+        const auto named = QString::fromStdString(preset->name);
+        const bool accepted = library->save(std::move(*preset));
+        report(accepted);
+        if (accepted) {
+            presets_->setCurrentIndex(presets_->findData(named));
+            name_->setText(named);
+            emit message(
+                Text::tr("Preset imported. Select it to listen; playback settings are unchanged.")
+            );
+        }
+    } catch (const std::exception&) {
+        report(false);
+    }
+}
+
+void EqualizerPresetBrowser::export_file()
+{
+    const auto* library = control_.presets();
+    const auto* preset = library ? library->find(selected_name()) : nullptr;
+    if (!preset) {
+        emit message(Text::tr("Select a saved preset to export."));
+        return;
+    }
+    // Own the value across the file dialog's nested event loop.
+    const auto snapshot = *preset;
+    const auto path = QFileDialog::getSaveFileName(this, Text::tr("Export EQ preset"),
+        QStringLiteral("preset.wiola-eq.json"), Text::tr("EQ presets (*.wiola-eq.json *.json)"));
+    if (path.isEmpty())
+        return;
+    try {
+        const bool accepted =
+            platform::qt::EqualizerPresetFile::write(path, snapshot, control_.max_band_gain());
+        emit message(accepted
+                ? Text::tr("Preset exported.")
+                : Text::tr("Could not export this preset. Choose a writable location."));
+    } catch (const std::exception&) {
+        emit message(Text::tr("Could not export this preset. Choose a writable location."));
     }
 }
 
