@@ -34,7 +34,8 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
               return std::filesystem::exists(path, error) && !error;
           }}
     , volume_{playback, settings_adapter_}
-    , equalizer_{playback, settings_adapter_}
+    , equalizer_presets_{settings_adapter_, playback.equalizer_config().max_band_gain_db}
+    , equalizer_{playback, settings_adapter_, &equalizer_presets_}
 {
     const auto restored = platform::qt::QtSettingsAdapter{settings_}.read(volume_.scale(),
         playback.equalizer_config());

@@ -36,7 +36,8 @@ namespace wiola::platform::qt {
 
 /// Converts Qt's string-keyed storage into typed values, with defaults for invalid old data.
 class QtSettingsAdapter final : public app::PlaybackSettingsWriter,
-                                public app::QueueSettingsStore {
+                                public app::QueueSettingsStore,
+                                public app::EqualizerPresetStore {
 public:
     explicit QtSettingsAdapter(QSettings& settings) noexcept;
 
@@ -52,6 +53,9 @@ public:
     void write_equalizer_program(const audio::EqualizerProgram& program) override;
     void write_equalizer_settings(const audio::EqualizerSettings& settings) override;
     void write_equalizer_workspace(const app::EqualizerWorkspace& workspace) override;
+
+    [[nodiscard]] std::vector<app::EqualizerPreset> read_presets(float gain_limit) const override;
+    [[nodiscard]] bool write_presets(const std::vector<app::EqualizerPreset>& presets) override;
 
 private:
     QSettings& settings_;

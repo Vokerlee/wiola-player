@@ -127,7 +127,11 @@ if(TARGET wiola_playback_service)
     foreach(
         test
         IN
-        ITEMS playback_service playback_preferences equalizer_history
+        ITEMS
+            playback_service
+            playback_preferences
+            equalizer_history
+            equalizer_presets
     )
         add_executable(app_${test}_test playback/${test}_test.cpp)
 

@@ -92,3 +92,8 @@ and leaves other modes alone. Each accepted change is recorded before persistenc
 failed settings write leaves the audible edit recoverable. A grouped graph edit renders live
 and writes once when finished. A/B selects complete authored values; it does not claim measured
 loudness matching.
+
+`EqualizerPresets` owns a bounded named library behind `EqualizerPresetStore`. Save, rename
+and delete prepare an owned candidate and publish it only after successful storage. Linked
+presets can be reused across modes; independent presets declare their audio mode. The library
+is independent of the working A/B workspace, reset and undo history. Names are UTF-8 data.

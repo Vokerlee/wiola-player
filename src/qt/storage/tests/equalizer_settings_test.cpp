@@ -435,3 +435,67 @@ TEST(EqualizerWorkspaceCodec, JsonRoundTripIsAtomicForBothSlotsInEveryMode)
     bad["modes"] = modes;
     EXPECT_FALSE(wiola::platform::qt::decode_equalizer_workspace(bad, 12));
 }
+
+TEST_F(EqualizerControl, NamedPresetsSurviveResetAndReopenWithUtf8Names)
+{
+    wiola::app::EqualizerPresets library{writer, 12};
+    Control control{equalizer, writer, &library};
+    ASSERT_EQ(control.presets(), &library);
+    control.set_band_gain(0, 3);
+    const auto value = std::make_shared<const wiola::audio::EqualizerProgram>(
+        control.workspace().modes[1].program()
+    );
+    ASSERT_TRUE(library.save({.name = "Мой звук", .program = value}));
+    ASSERT_TRUE(control.reset());
+    settings.sync();
+    QSettings reopened{settings.fileName(), QSettings::IniFormat};
+    wiola::platform::qt::QtSettingsAdapter adapter{reopened};
+    wiola::app::EqualizerPresets restored{adapter, 12};
+    ASSERT_EQ(restored.values().size(), 1U);
+    EXPECT_EQ(restored.values()[0].name, "Мой звук");
+    EXPECT_EQ(*restored.values()[0].program, *value);
+    EXPECT_TRUE(control.load_preset(*restored.values()[0].program));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+}
+
+TEST(EqualizerPresetCodec, ValidatesPortableFilesAndPreservesExactBandIdentifiers)
+{
+    using namespace wiola;
+    auto program = std::make_shared<audio::EqualizerProgram>(audio::EqualizerProgram::graphic({}));
+    program->bands[0].id.value = std::numeric_limits<std::uint64_t>::max();
+    app::EqualizerPreset preset{.name = "Test",
+        .mode = audio::EqualizerMode::surround,
+        .program = program};
+    const auto encoded = platform::qt::encode_equalizer_preset(preset);
+    const auto json = QJsonDocument::fromVariant(encoded).toJson();
+    const auto restored =
+        platform::qt::decode_equalizer_preset(QJsonDocument::fromJson(json).toVariant(), 12);
+    ASSERT_TRUE(restored);
+    EXPECT_EQ(*restored->program, *program);
+    EXPECT_EQ(restored->mode, preset.mode);
+    auto bad = encoded;
+    for (const auto& key : {"version", "format", "mode", "program", "name"}) {
+        bad = encoded;
+        bad.remove(key);
+        EXPECT_FALSE(platform::qt::decode_equalizer_preset(bad, 12)) << key;
+    }
+    bad = encoded;
+    bad["name"] = "";
+    EXPECT_FALSE(platform::qt::decode_equalizer_preset(bad, 12));
+    preset.mode.reset();
+    EXPECT_TRUE(platform::qt::decode_equalizer_preset(platform::qt::encode_equalizer_preset(preset),
+        12));
+}
+
+TEST_F(EqualizerControl, CorruptPresetCollectionsNeverRestoreAPartialLibrary)
+{
+    const auto valid = wiola::platform::qt::encode_equalizer_preset({.name = "Valid",
+        .program = std::make_shared<const wiola::audio::EqualizerProgram>()});
+    settings.setValue("equalizer/presets", QVariantList{valid, QVariantMap{}});
+    EXPECT_TRUE(writer.read_presets(12).empty());
+    QVariantList too_many;
+    for (std::size_t index = 0; index <= wiola::app::EqualizerPresets::capacity; ++index)
+        too_many.push_back(valid);
+    settings.setValue("equalizer/presets", too_many);
+    EXPECT_TRUE(writer.read_presets(12).empty());
+}
