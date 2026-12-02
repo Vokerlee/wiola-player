@@ -50,11 +50,14 @@ public:
     ~EqualizerPanel() override;
 
 protected:
+    bool event(QEvent*) override;
+    bool eventFilter(QObject*, QEvent*) override;
     void changeEvent(QEvent*) override;
     void showEvent(QShowEvent*) override;
     void hideEvent(QHideEvent*) override;
 
 private:
+    void end_audition();
     void synchronize();
     void rebuild_rows();
     void select_band(audio::EqualizerBandId id);
@@ -80,6 +83,7 @@ private:
     QCheckBox* enabled_;
     QCheckBox* spectrum_enabled_;
     QCheckBox* freeze_;
+    QPushButton* listen_;
     QPushButton* add_;
     QPushButton* remove_;
     QLabel* preamp_;
