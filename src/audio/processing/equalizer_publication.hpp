@@ -37,9 +37,10 @@ namespace wiola::audio {
 class EqualizerPublication {
 public:
     struct Bank {
-        std::array<BiquadCoefficients, BandLayout::max_count> coefficients{};
-        std::array<EqualizerBandId, BandLayout::max_count> identities{};
-        std::array<FilterKind, BandLayout::max_count> kinds{};
+        std::array<BiquadCoefficients, EqualizerProgram::compiled_capacity> coefficients{};
+        std::array<EqualizerBandId, EqualizerProgram::compiled_capacity> identities{};
+        std::array<FilterKind, EqualizerProgram::compiled_capacity> kinds{};
+        std::array<std::optional<std::size_t>, EqualizerProgram::compiled_capacity> channels{};
         std::uint64_t generation{0};
         double preamp{1.0};
         std::size_t num_bands{0};

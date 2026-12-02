@@ -73,6 +73,9 @@ public:
     /// transient/true-peak bound. Like the gain accessors, serialize it with parameter updates.
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
 
+    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency,
+        std::size_t channel) const noexcept;
+
     void set_enabled(bool enabled) noexcept;
 
     [[nodiscard]] bool enabled() const noexcept;

@@ -32,6 +32,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <vector>
 
 namespace {
 
@@ -64,9 +65,9 @@ TEST(EqualizerProgram, ValidatesCapacityIdentitiesAndEveryBandParameter)
     for (const auto invalid_limit : {0.0F, -1.0F, std::numeric_limits<float>::quiet_NaN()})
         EXPECT_FALSE(program.valid(invalid_limit));
 
-    program.count = EqualizerProgram::capacity + 1;
+    program.count = EqualizerProgram::storage_capacity + 1;
     EXPECT_FALSE(program.valid(12.0F));
-    EXPECT_EQ(program.view().size(), EqualizerProgram::capacity);
+    EXPECT_EQ(program.view().size(), EqualizerProgram::storage_capacity);
 
     program = example();
     program.bands[1].id = program.bands[0].id;
@@ -450,4 +451,97 @@ TEST(EqualizerTransitions, ActivatingAPackedBandRetainsTheOtherBandsHistory)
 
     EXPECT_LT(error, 0.015);
     EXPECT_EQ(edited->num_bands(), EqualizerProgram::capacity);
+}
+
+TEST(EqualizerRouting, ValidatesIdentityAndCapacityWithinEachIndependentRoute)
+{
+    EqualizerProgram program;
+    program.independent = true;
+    program.count = 2;
+    program.bands[0] = {.id = {1}, .frequency = 1_kHz, .channel = 0};
+    program.bands[1] = {.id = {1}, .frequency = 1_kHz, .channel = 1};
+    EXPECT_TRUE(program.valid(12.0F));
+
+    program.bands[1].channel = 0;
+    EXPECT_FALSE(program.valid(12.0F));
+    program.bands[1].channel = EqualizerProgram::max_channels;
+    EXPECT_FALSE(program.valid(12.0F));
+
+    program = {};
+    program.count = EqualizerProgram::capacity + 1;
+    for (std::size_t index = 0; index < program.count; ++index)
+        program.bands[index] = {.id = {index + 1}, .frequency = 1_kHz};
+    EXPECT_FALSE(program.valid(12.0F));
+}
+
+TEST(EqualizerRouting, MonoStereoAndSurroundProcessOnlyTheirAssignedChannels)
+{
+    for (const auto channels : {1U, 2U, 6U}) {
+        const wiola::pcm::StreamSpec spec{.sample_rate = 48_kHz, .num_channels = channels};
+        const auto equalizer = wiola::core::Lease<Equalizer>::make(spec);
+        EqualizerProgram program;
+        program.independent = true;
+        program.count = channels + 1;
+        program.bands[0] = {.id = {1}, .frequency = 1_kHz, .gain_db = 12.0F};
+        for (std::size_t channel = 0; channel < channels; ++channel)
+            program.bands[channel + 1] = {.id = {1},
+                .frequency = 1_kHz,
+                .gain_db = -static_cast<float>(channel + 1),
+                .channel = channel};
+        ASSERT_TRUE(equalizer->apply_program(program));
+        EXPECT_EQ(equalizer->num_bands(), channels);
+        EXPECT_FALSE(equalizer->band_active(0));
+        EXPECT_EQ(equalizer->response_db(1_kHz, channels), std::nullopt);
+
+        std::vector<float> samples(256 * channels);
+        std::vector<double> energy(channels), plain(channels);
+        for (std::size_t block = 0; block < 40; ++block) {
+            for (std::size_t frame = 0; frame < 256; ++frame) {
+                const auto value = static_cast<float>(0.1 *
+                    std::sin(2.0 * std::numbers::pi * 1000.0 *
+                        static_cast<double>(block * 256 + frame) / 48000.0));
+                for (std::size_t channel = 0; channel < channels; ++channel) {
+                    samples[frame * channels + channel] = value;
+                    if (block >= 20)
+                        plain[channel] += static_cast<double>(value) * value;
+                }
+            }
+            equalizer->process(samples);
+            if (block >= 20) {
+                for (std::size_t frame = 0; frame < 256; ++frame) {
+                    for (std::size_t channel = 0; channel < channels; ++channel) {
+                        const double value = samples[frame * channels + channel];
+                        energy[channel] += value * value;
+                    }
+                }
+            }
+        }
+
+        for (std::size_t channel = 0; channel < channels; ++channel) {
+            const auto response = equalizer->response_db(1_kHz, channel);
+            ASSERT_TRUE(response);
+            EXPECT_NEAR(*response, -static_cast<double>(channel + 1), 0.0001);
+            EXPECT_NEAR(10.0 * std::log10(energy[channel] / plain[channel]), *response, 0.01);
+        }
+    }
+}
+
+TEST(EqualizerRouting, SharedHeadroomPreservesRelativeChannelBoosts)
+{
+    const auto equalizer = wiola::core::Lease<Equalizer>::make(stereo);
+    EqualizerProgram program;
+    program.independent = true;
+    program.count = 1;
+    program.bands[0] = {.id = {1}, .frequency = 1_kHz, .gain_db = 6.0F, .channel = 0};
+
+    ASSERT_TRUE(equalizer->apply_program(program));
+    ASSERT_TRUE(equalizer->response_db(1_kHz, 0));
+    ASSERT_TRUE(equalizer->response_db(1_kHz, 1));
+    EXPECT_NEAR(*equalizer->response_db(1_kHz, 0), 0.0, 0.001);
+    EXPECT_NEAR(*equalizer->response_db(1_kHz, 1), -6.0, 0.001);
+
+    program.independent = false;
+    ASSERT_TRUE(equalizer->apply_program(program));
+    EXPECT_EQ(equalizer->num_bands(), 0U);
+    EXPECT_EQ(equalizer->response_db(1_kHz, 0), 0.0);
 }

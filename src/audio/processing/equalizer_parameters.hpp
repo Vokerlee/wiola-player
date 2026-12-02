@@ -68,13 +68,15 @@ public:
 
     [[nodiscard]] float preamp() const noexcept { return preamp_db_; }
 
-    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
+    [[nodiscard]] std::optional<double> response_db(units::Frequency frequency,
+        std::size_t channel = 0) const noexcept;
 
     void set_enabled(bool enabled) noexcept;
 
     [[nodiscard]] bool enabled() const noexcept { return program_.enabled; }
 
 private:
+    [[nodiscard]] bool active(const EqualizerProgram& program, std::size_t index) const noexcept;
     void configure(pcm::StreamSpec spec) noexcept;
     void prepare(std::span<const BiquadCoefficients> coefficients = {}) noexcept;
     void publish() noexcept;

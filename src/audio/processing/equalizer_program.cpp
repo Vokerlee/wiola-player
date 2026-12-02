@@ -47,22 +47,32 @@ bool EqualizerBand::valid(float gain_limit) const noexcept
     return id.value != 0 && std::isfinite(frequency.hz()) && frequency.hz() >= 1.0 &&
         std::isfinite(gain_db) && std::abs(gain_db) <= gain_limit && std::isfinite(quality) &&
         quality >= EqualizerProgram::minimum_quality &&
-        quality <= EqualizerProgram::maximum_quality;
+        quality <= EqualizerProgram::maximum_quality &&
+        (!channel || *channel < EqualizerProgram::max_channels);
 }
 
 bool EqualizerProgram::valid(float gain_limit) const noexcept
 {
-    if (count > capacity || !std::isfinite(gain_limit) || gain_limit <= 0.0F)
+    if (count > storage_capacity || !std::isfinite(gain_limit) || gain_limit <= 0.0F)
         return false;
 
-    for (std::size_t index = 0; index < count; ++index) {
-        if (!bands[index].valid(gain_limit))
+    std::array<std::size_t, max_channels + 1> counts{};
+    std::array<std::array<std::uint64_t, capacity>, max_channels + 1> identities{};
+
+    for (const auto& band : view()) {
+        if (!band.valid(gain_limit))
             return false;
 
-        for (std::size_t previous = 0; previous < index; ++previous) {
-            if (bands[previous].id == bands[index].id)
-                return false;
-        }
+        const auto route = band.channel ? *band.channel + 1 : 0;
+        auto& size = counts[route];
+        if (size == capacity)
+            return false;
+
+        const auto used = std::span{identities[route]}.first(size);
+        if (std::ranges::find(used, band.id.value) != used.end())
+            return false;
+
+        identities[route][size++] = band.id.value;
     }
 
     return true;
@@ -70,7 +80,7 @@ bool EqualizerProgram::valid(float gain_limit) const noexcept
 
 std::span<const EqualizerBand> EqualizerProgram::view() const noexcept
 {
-    return std::span{bands}.first(std::min(count, capacity));
+    return std::span{bands}.first(std::min(count, storage_capacity));
 }
 
 EqualizerProgram EqualizerProgram::graphic(const BandLayout& layout) noexcept

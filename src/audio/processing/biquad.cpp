@@ -334,18 +334,26 @@ void Biquad::process(std::span<double> samples) noexcept
     process_samples(samples);
 }
 
-template<typename Sample>
-void Biquad::process_samples(std::span<Sample> samples) noexcept
+void Biquad::process_channel(std::span<double> samples, std::size_t channel) noexcept
 {
-    if (num_channels_ == 0)
+    process_samples(samples, channel);
+}
+
+template<typename Sample>
+void Biquad::process_samples(std::span<Sample> samples,
+    std::optional<std::size_t> selected) noexcept
+{
+    if (num_channels_ == 0 || (selected && *selected >= num_channels_))
         return;
 
+    const auto first_channel = selected.value_or(0);
+    const auto last_channel = selected ? *selected + 1 : num_channels_;
     const BiquadCoefficients used{coefficients_};
 
     // Frame by frame, so that which channel a sample belongs to is counted rather than divided
     // for.
     for (std::size_t frame = 0; frame + num_channels_ <= samples.size(); frame += num_channels_) {
-        for (std::size_t channel = 0; channel < num_channels_; ++channel) {
+        for (std::size_t channel = first_channel; channel < last_channel; ++channel) {
             auto& history = carried_[channel];
             double& first{history.first};
             double& second{history.second};

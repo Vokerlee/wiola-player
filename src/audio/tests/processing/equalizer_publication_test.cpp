@@ -37,7 +37,7 @@ EqualizerPublication::Bank prepared(std::size_t generation)
     EqualizerPublication::Bank bank;
     const auto marker = static_cast<float>(generation);
     bank.preamp = marker;
-    bank.num_bands = generation % wiola::audio::BandLayout::max_count;
+    bank.num_bands = generation % wiola::audio::EqualizerProgram::compiled_capacity;
     bank.enabled = generation % 2 == 0;
 
     for (auto& coefficient : bank.coefficients)
@@ -51,7 +51,8 @@ bool coherent(const EqualizerPublication::Bank& bank)
     if (!std::isfinite(bank.preamp) || bank.preamp < 0.0F)
         return false;
     return static_cast<float>(bank.num_bands) ==
-        std::fmod(bank.preamp, static_cast<float>(wiola::audio::BandLayout::max_count)) &&
+        std::fmod(bank.preamp,
+            static_cast<float>(wiola::audio::EqualizerProgram::compiled_capacity)) &&
         bank.enabled == (std::fmod(bank.preamp, 2.0F) == 0.0F) &&
         std::all_of(bank.coefficients.begin(), bank.coefficients.end(), [&](const auto& value) {
             return value.b0 == bank.preamp && value.b1 == bank.preamp && value.b2 == bank.preamp &&
