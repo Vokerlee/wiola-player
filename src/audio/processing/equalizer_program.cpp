@@ -51,6 +51,12 @@ bool EqualizerBand::valid(float gain_limit) const noexcept
         (!channel || *channel < EqualizerProgram::max_channels);
 }
 
+bool EqualizerProgram::operator==(const EqualizerProgram& other) const noexcept
+{
+    return count == other.count && enabled == other.enabled && independent == other.independent &&
+        std::ranges::equal(view(), other.view());
+}
+
 bool EqualizerProgram::valid(float gain_limit) const noexcept
 {
     if (count > storage_capacity || !std::isfinite(gain_limit) || gain_limit <= 0.0F)

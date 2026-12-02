@@ -121,6 +121,21 @@ bool Equalizer::apply_program(const EqualizerProgram& program) noexcept
     return impl_->processing->parameters.apply_program(program);
 }
 
+bool Equalizer::preview_program(const EqualizerProgram& program) noexcept
+{
+    return impl_->processing->parameters.preview_program(program);
+}
+
+void Equalizer::cancel_preview() noexcept
+{
+    impl_->processing->parameters.cancel_preview();
+}
+
+bool Equalizer::previewing() const noexcept
+{
+    return impl_->processing->parameters.previewing();
+}
+
 bool Equalizer::band_active(std::size_t index) const noexcept
 {
     return impl_->processing->parameters.band_active(index);

@@ -97,3 +97,9 @@ loudness matching.
 and delete prepare an owned candidate and publish it only after successful storage. Linked
 presets can be reused across modes; independent presets declare their audio mode. The library
 is independent of the working A/B workspace, reset and undo history. Names are UTF-8 data.
+
+Band audition is a temporary native render program. `EqualizerControl` resolves the selected
+band from its current route, builds a bounded frequency window, and never writes it to settings
+or history. Channel selection, undo, redo and reset cancel listening immediately; native stream
+activation also drops preview before rendering the replacement track. Cancellation is allowed
+while shutting down, so releasing a gesture cannot leave a preview latched.

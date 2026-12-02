@@ -254,6 +254,21 @@ bool PlaybackService::apply_equalizer_program(const audio::EqualizerProgram& pro
     return impl_->accepting && impl_->equalizer->apply_program(program);
 }
 
+bool PlaybackService::preview_equalizer_program(const audio::EqualizerProgram& program) noexcept
+{
+    return impl_->accepting && impl_->equalizer->preview_program(program);
+}
+
+void PlaybackService::cancel_equalizer_preview() noexcept
+{
+    impl_->equalizer->cancel_preview();
+}
+
+bool PlaybackService::equalizer_previewing() const noexcept
+{
+    return impl_->equalizer->previewing();
+}
+
 bool PlaybackService::equalizer_band_active(std::size_t index) const noexcept
 {
     return impl_->equalizer->band_active(index);

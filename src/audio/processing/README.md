@@ -419,3 +419,30 @@ first block. Invalid saved programs are rejected as one value.
 Side and rear 5.1 layouts share the saved surround EQ mode, with routes in canonical
 front-left/right, center, LFE, surround-left/right order. Speaker presentation/output mapping
 retains the declared side versus rear role; channel count alone never invents that distinction.
+
+### Temporary frequency audition
+
+`make_band_audition` derives a listening window from a selected center `f0` and quality `Q`.
+Let `B = f0 / Q`. Its edges satisfy `fu - fl = B` and `fl * fu = f0²`:
+
+```
+fl = 2 f0² / (hypot(B, 2 f0) + B)
+fu = fl + B
+Hlisten(z) = Hhighpass(z; fl, 1/sqrt(2)) * Hlowpass(z; fu, 1/sqrt(2))
+```
+
+The rationalized root avoids subtractive cancellation. Edges are clipped to 1 Hz and the
+configured safe frequency ceiling; an empty/invalid window is rejected. Two Butterworth
+sections give second-order skirts without resonant gain. This is a soft frequency window,
+not a brick-wall separation or vocal isolator. It listens to the raw region on every channel.
+
+`EqualizerParameters` keeps a separate temporary render program. Authored layout settings and
+A/B values are never replaced by audition. Publication, transitions and shared headroom use
+the same validated compiler as normal EQ. Ending preview recompiles the **current** authored
+program, never an old snapshot. Any accepted authored edit cancels preview; prepared stream
+activation adopts authored settings only. Preview, cancellation and rendering allocate nothing.
+The frontend owns the momentary gesture and cancels it on release, focus loss and closing.
+
+Program equality compares flags, count and authored bands only. Unused fixed-capacity slots
+are storage, not settings: removing bands and then serializing a preset cannot manufacture an
+EQ change or invalidate undo/redo merely because stale tail values were not serialized.

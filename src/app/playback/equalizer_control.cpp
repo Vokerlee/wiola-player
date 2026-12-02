@@ -20,6 +20,8 @@
 
 #include "equalizer_control.hpp"
 
+#include <wiola/audio/equalizer_audition.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -95,6 +97,7 @@ std::size_t EqualizerControl::channel() const noexcept
 
 void EqualizerControl::select_channel(std::size_t channel)
 {
+    end_audition();
     if (channel < std::min(stream_spec().num_channels, audio::EqualizerProgram::max_channels)) {
         finish_edit();
         channels_[static_cast<std::size_t>(mode())] = channel;
@@ -219,6 +222,7 @@ bool EqualizerControl::set_independent(bool independent)
 
 bool EqualizerControl::reset()
 {
+    end_audition();
     finish_edit();
     auto proposed = history_;
     auto flat = std::make_shared<const audio::EqualizerProgram>(
@@ -229,6 +233,29 @@ bool EqualizerControl::reset()
             .versions = {flat, flat}
     });
     return commit(std::move(proposed));
+}
+
+bool EqualizerControl::audition(audio::EqualizerBandId id) noexcept
+{
+    end_audition();
+    const auto route = program();
+    const auto found = std::ranges::find(route.view(), id, &audio::EqualizerBand::id);
+    if (found == route.view().end())
+        return false;
+
+    const auto preview =
+        audio::make_band_audition(*found, stream_spec(), equalizer_.equalizer_config());
+    return preview && equalizer_.preview_equalizer_program(*preview);
+}
+
+void EqualizerControl::end_audition() noexcept
+{
+    equalizer_.cancel_equalizer_preview();
+}
+
+bool EqualizerControl::auditioning() const noexcept
+{
+    return equalizer_.equalizer_previewing();
 }
 
 bool EqualizerControl::can_undo() const noexcept
@@ -243,12 +270,14 @@ bool EqualizerControl::can_redo() const noexcept
 
 bool EqualizerControl::undo()
 {
+    end_audition();
     auto proposed = history_;
     return proposed.undo(mode()) && commit(std::move(proposed));
 }
 
 bool EqualizerControl::redo()
 {
+    end_audition();
     auto proposed = history_;
     return proposed.redo(mode()) && commit(std::move(proposed));
 }

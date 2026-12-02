@@ -65,6 +65,11 @@ public:
     [[nodiscard]] bool apply_settings(const EqualizerSettings& settings) noexcept;
 
     [[nodiscard]] bool apply_program(const EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool preview_program(const EqualizerProgram& program) noexcept;
+    void cancel_preview() noexcept;
+
+    [[nodiscard]] bool previewing() const noexcept { return preview_.has_value(); }
+
     [[nodiscard]] bool band_active(std::size_t index) const noexcept;
 
     [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept { return spec_; }
@@ -84,6 +89,8 @@ public:
     [[nodiscard]] bool enabled() const noexcept { return program().enabled; }
 
 private:
+    [[nodiscard]] const EqualizerProgram& render_program() const noexcept;
+    [[nodiscard]] bool compile(const EqualizerProgram& program, bool preview) noexcept;
     [[nodiscard]] bool active(const EqualizerProgram& program, std::size_t index) const noexcept;
     void configure(pcm::StreamSpec spec) noexcept;
     void prepare(std::span<const BiquadCoefficients> coefficients = {}) noexcept;
@@ -94,6 +101,7 @@ private:
     pcm::StreamSpec spec_{};
     std::size_t num_bands_{0};
     EqualizerSettings settings_;
+    std::optional<EqualizerProgram> preview_;
     float preamp_db_{0.0F};
 
     std::uint64_t generation_{0};
