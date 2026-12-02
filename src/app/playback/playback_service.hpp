@@ -25,6 +25,7 @@
 
 #include <wiola/audio/equalizer_config.hpp>
 #include <wiola/audio/equalizer_program.hpp>
+#include <wiola/audio/equalizer_settings.hpp>
 #include <wiola/audio/volume_policy.hpp>
 #include <wiola/playback/operation_outcome.hpp>
 #include <wiola/playback/queue_view.hpp>
@@ -75,12 +76,16 @@ public:
     [[nodiscard]] const audio::EqualizerConfig& equalizer_config() const noexcept;
     [[nodiscard]] float equalizer_preamp() const noexcept;
     [[nodiscard]] units::Frequency equalizer_band_center(std::size_t index) const noexcept;
+    [[nodiscard]] audio::EqualizerSettings equalizer_settings() const noexcept;
+    [[nodiscard]] bool apply_equalizer_settings(const audio::EqualizerSettings& settings) noexcept;
     [[nodiscard]] audio::EqualizerProgram equalizer_program() const noexcept;
     [[nodiscard]] bool apply_equalizer_program(const audio::EqualizerProgram& program) noexcept;
     [[nodiscard]] bool equalizer_band_active(std::size_t index) const noexcept;
     [[nodiscard]] pcm::StreamSpec equalizer_stream_spec() const noexcept;
     [[nodiscard]] std::optional<double>
     equalizer_response_db(units::Frequency frequency) const noexcept;
+    [[nodiscard]] std::optional<double> equalizer_response_db(units::Frequency frequency,
+        std::size_t channel) const noexcept;
     [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
     engine::CommandResult toggle_playback() noexcept;

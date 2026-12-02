@@ -22,6 +22,7 @@
 
 #include "equalizer_config.hpp"
 #include "equalizer_publication.hpp"
+#include "equalizer_settings.hpp"
 
 #include <wiola/media/stream_spec.hpp>
 #include <wiola/units.hpp>
@@ -54,7 +55,14 @@ public:
 
     [[nodiscard]] std::size_t num_bands() const noexcept { return num_bands_; }
 
-    [[nodiscard]] const EqualizerProgram& program() const noexcept { return program_; }
+    [[nodiscard]] const EqualizerProgram& program() const noexcept
+    {
+        return settings_.for_stream(spec_);
+    }
+
+    [[nodiscard]] const EqualizerSettings& settings() const noexcept { return settings_; }
+
+    [[nodiscard]] bool apply_settings(const EqualizerSettings& settings) noexcept;
 
     [[nodiscard]] bool apply_program(const EqualizerProgram& program) noexcept;
     [[nodiscard]] bool band_active(std::size_t index) const noexcept;
@@ -73,7 +81,7 @@ public:
 
     void set_enabled(bool enabled) noexcept;
 
-    [[nodiscard]] bool enabled() const noexcept { return program_.enabled; }
+    [[nodiscard]] bool enabled() const noexcept { return program().enabled; }
 
 private:
     [[nodiscard]] bool active(const EqualizerProgram& program, std::size_t index) const noexcept;
@@ -85,7 +93,7 @@ private:
     const EqualizerConfig config_;
     pcm::StreamSpec spec_{};
     std::size_t num_bands_{0};
-    EqualizerProgram program_;
+    EqualizerSettings settings_;
     float preamp_db_{0.0F};
 
     std::uint64_t generation_{0};
