@@ -160,4 +160,50 @@ std::shared_ptr<const audio::EqualizerSettings> decode_equalizer_settings(const 
     return result;
 }
 
+QVariantMap encode_equalizer_workspace(const app::EqualizerWorkspace& workspace)
+{
+    QVariantMap modes;
+    for (std::size_t index = 0; index < workspace.modes.size(); ++index) {
+        const auto& mode = workspace.modes[index];
+        modes.insert(QString::fromLatin1(mode_keys[index]),
+            QVariantMap{
+                {"active", static_cast<int>(mode.active)              },
+                {"a",      encode_equalizer_program(*mode.versions[0])},
+                {"b",      encode_equalizer_program(*mode.versions[1])},
+        });
+    }
+    return {
+        {"version", 1    },
+        {"modes",   modes}
+    };
+}
+
+std::shared_ptr<const app::EqualizerWorkspace> decode_equalizer_workspace(const QVariant& stored,
+    float gain_limit)
+{
+    const auto root = stored.toMap();
+    if (root.value("version").toDouble() != 1 ||
+        root.value("modes").metaType().id() != QMetaType::QVariantMap)
+        return {};
+
+    auto result = std::make_shared<app::EqualizerWorkspace>();
+    const auto modes = root.value("modes").toMap();
+    for (std::size_t index = 0; index < result->modes.size(); ++index) {
+        const auto mode = modes.value(QString::fromLatin1(mode_keys[index])).toMap();
+        if (!mode.contains("active") || mode.value("active").toDouble() < 0 ||
+            mode.value("active").toDouble() > 1 ||
+            mode.value("active").toDouble() != mode.value("active").toInt())
+            return {};
+        auto& comparison = result->modes[index];
+        comparison.active = static_cast<std::size_t>(mode.value("active").toInt());
+        for (std::size_t slot = 0; slot < comparison.versions.size(); ++slot) {
+            const auto program = decode_equalizer_program(mode.value(slot ? "b" : "a"), gain_limit);
+            if (!program)
+                return {};
+            comparison.versions[slot] = std::make_shared<const audio::EqualizerProgram>(*program);
+        }
+    }
+    return result;
+}
+
 } // namespace wiola::platform::qt

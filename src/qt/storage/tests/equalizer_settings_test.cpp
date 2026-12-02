@@ -379,3 +379,59 @@ TEST_F(EqualizerControl, LegacyParametricValuesStillDecodeWithoutJsonIntegerRoun
     EXPECT_FALSE(decoded->independent);
     EXPECT_FALSE(decoded->bands[0].channel);
 }
+
+TEST_F(EqualizerControl, RestoresBothComparisonSlotsAndTheirModeSpecificSelection)
+{
+    Control control{equalizer, writer};
+    control.set_band_gain(0, 3.0F);
+    ASSERT_TRUE(control.select_comparison(1));
+    ASSERT_TRUE(control.set_independent(true));
+    control.select_channel(1);
+    control.set_band_gain(0, -4.0F);
+    const auto expected = control.workspace();
+    settings.sync();
+    Control restored{equalizer, writer};
+    restore(restored);
+    EXPECT_EQ(restored.workspace(), expected);
+    EXPECT_EQ(restored.comparison_slot(), 1U);
+    EXPECT_TRUE(restored.independent());
+    restored.select_channel(1);
+    EXPECT_FLOAT_EQ(restored.band_gain(0), -4);
+    ASSERT_TRUE(restored.select_comparison(0));
+    EXPECT_FLOAT_EQ(restored.band_gain(0), 3);
+}
+
+TEST(EqualizerWorkspaceCodec, JsonRoundTripIsAtomicForBothSlotsInEveryMode)
+{
+    auto workspace = wiola::app::EqualizerWorkspace::from_settings(
+        wiola::audio::EqualizerSettings::defaults({})
+    );
+    auto changed =
+        std::make_shared<wiola::audio::EqualizerProgram>(*workspace.modes[2].versions[1]);
+    changed->bands[0].id.value = std::numeric_limits<std::uint64_t>::max();
+    changed->bands[0].gain_db = 3;
+    workspace.modes[2].versions[1] = changed;
+    workspace.modes[2].active = 1;
+    const auto encoded = wiola::platform::qt::encode_equalizer_workspace(workspace);
+    const auto json = QJsonDocument::fromVariant(encoded).toJson();
+    const auto decoded =
+        wiola::platform::qt::decode_equalizer_workspace(QJsonDocument::fromJson(json).toVariant(),
+            12);
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(*decoded, workspace);
+
+    auto bad = encoded;
+    auto modes = bad.value("modes").toMap();
+    auto stereo = modes.value("stereo").toMap();
+    stereo["active"] = 0.5;
+    modes["stereo"] = stereo;
+    bad["modes"] = modes;
+    EXPECT_FALSE(wiola::platform::qt::decode_equalizer_workspace(bad, 12));
+    bad = encoded;
+    bad["version"] = 2;
+    EXPECT_FALSE(wiola::platform::qt::decode_equalizer_workspace(bad, 12));
+    modes.remove("surround");
+    bad["version"] = 1;
+    bad["modes"] = modes;
+    EXPECT_FALSE(wiola::platform::qt::decode_equalizer_workspace(bad, 12));
+}

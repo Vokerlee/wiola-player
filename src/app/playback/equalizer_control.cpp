@@ -137,7 +137,8 @@ bool EqualizerControl::replace_program(audio::EqualizerProgram program)
 
     auto proposed = history_;
     auto state = comparison();
-    state.slots[state.active] = std::make_shared<const audio::EqualizerProgram>(std::move(program));
+    state.versions[state.active] =
+        std::make_shared<const audio::EqualizerProgram>(std::move(program));
     proposed.replace(mode(), std::move(state));
     return commit(std::move(proposed));
 }
@@ -214,7 +215,7 @@ bool EqualizerControl::reset()
     );
     proposed.replace(mode(),
         EqualizerComparison{
-            .slots = {flat, flat}
+            .versions = {flat, flat}
     });
     return commit(std::move(proposed));
 }
@@ -274,7 +275,7 @@ bool EqualizerControl::copy_comparison()
 {
     auto proposed = history_;
     auto state = comparison();
-    state.slots[1 - state.active] = state.slots[state.active];
+    state.versions[1 - state.active] = state.versions[state.active];
     proposed.replace(mode(), std::move(state));
     return commit(std::move(proposed));
 }

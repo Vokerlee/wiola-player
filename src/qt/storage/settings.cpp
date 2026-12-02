@@ -91,8 +91,16 @@ app::PlayerSettings QtSettingsAdapter::read(const app::VolumeScale& volume,
     for (std::size_t index = 0; index < equalizer.layout.count; ++index)
         settings.band_gains.push_back(stored_gain(settings_, index));
 
+    settings.equalizer_workspace =
+        decode_equalizer_workspace(settings_.value("equalizer/workspace"),
+            equalizer.max_band_gain_db);
     settings.equalizer_settings =
         decode_equalizer_settings(settings_.value("equalizer/layouts"), equalizer.max_band_gain_db);
+    if (settings.equalizer_workspace)
+        settings.equalizer_settings = std::make_shared<const audio::EqualizerSettings>(
+            settings.equalizer_workspace->effective_settings()
+        );
+
     settings.equalizer_program = settings.equalizer_settings
         ? std::optional{settings.equalizer_settings->for_stream(pcm::StreamSpec{})}
         : decode_equalizer_program(settings_.value("equalizer/program"),
@@ -114,6 +122,11 @@ void QtSettingsAdapter::write_boosted(bool boosted)
 void QtSettingsAdapter::write_equalizer_program(const audio::EqualizerProgram& program)
 {
     settings_.setValue("equalizer/program", encode_equalizer_program(program));
+}
+
+void QtSettingsAdapter::write_equalizer_workspace(const app::EqualizerWorkspace& workspace)
+{
+    settings_.setValue("equalizer/workspace", encode_equalizer_workspace(workspace));
 }
 
 void QtSettingsAdapter::write_equalizer_settings(const audio::EqualizerSettings& settings)

@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <wiola/app/playback/equalizer_workspace.hpp>
 #include <wiola/audio/equalizer_settings.hpp>
 
 #include <QVariantMap>
@@ -35,5 +36,9 @@ decode_equalizer_program(const QVariant& stored, float gain_limit);
 [[nodiscard]] QVariantMap encode_equalizer_settings(const audio::EqualizerSettings& settings);
 [[nodiscard]] std::shared_ptr<const audio::EqualizerSettings>
 decode_equalizer_settings(const QVariant& stored, float gain_limit);
+
+[[nodiscard]] QVariantMap encode_equalizer_workspace(const app::EqualizerWorkspace& workspace);
+[[nodiscard]] std::shared_ptr<const app::EqualizerWorkspace>
+decode_equalizer_workspace(const QVariant& stored, float gain_limit);
 
 } // namespace wiola::platform::qt

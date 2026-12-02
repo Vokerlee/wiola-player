@@ -51,6 +51,7 @@ public:
     void write_boosted(bool boosted) override;
     void write_equalizer_program(const audio::EqualizerProgram& program) override;
     void write_equalizer_settings(const audio::EqualizerSettings& settings) override;
+    void write_equalizer_workspace(const app::EqualizerWorkspace& workspace) override;
 
 private:
     QSettings& settings_;
