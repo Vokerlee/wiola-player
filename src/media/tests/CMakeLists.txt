@@ -39,6 +39,8 @@ wiola_media_add_test(media_metadata_writer_test metadata_writer_test.cpp)
 
 wiola_media_add_test(pcm_stream_spec_test stream_spec_test.cpp)
 
+wiola_media_add_test(pcm_channel_layout_test channel_layout_test.cpp)
+
 add_executable(media_consumer_test "${CMAKE_CURRENT_SOURCE_DIR}/consumer.cpp")
 
 target_link_libraries(media_consumer_test PRIVATE wiola::media)

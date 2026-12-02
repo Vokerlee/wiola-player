@@ -38,3 +38,9 @@ Native path composition and reversal live in [the local adapter](local/README.md
 Backend policy requires an explicit `MediaBackendRegistry` backend set; an empty set supports no formats. The registry does not select or link FFmpeg. The host selects `codec::ffmpeg::make_provider()` for the current local-file composition; FFmpeg tests can select `make_registry()` explicitly. Adding another backend changes its implementation and the host composition, rather than a default inside selection policy.
 
 FFmpeg owns its custom I/O context and buffer until after the format context closes. Its C callbacks preserve the first byte-stream failure. Exception translation uses an empty, allocation-free diagnostic so even persistent allocation failure cannot escape a `noexcept` C callback; normal returned errors retain their supplied details.
+
+Channel presentation uses `channel_role(StreamSpec, index)`: mono/stereo can be inferred from
+those unambiguous channel counts, while surround speaker names require the declared layout.
+The canonical 5.1 side order is front left/right, center, LFE, side left/right. Unknown or
+inconsistent multichannel metadata remains numbered; output-device downmix does not rename
+the decoded track's channels. Labels/localization belong to each frontend.
