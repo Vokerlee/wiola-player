@@ -234,6 +234,16 @@ units::Frequency PlaybackService::equalizer_band_center(std::size_t index) const
     return impl_->equalizer->band_center(index);
 }
 
+audio::EqualizerSettings PlaybackService::equalizer_settings() const noexcept
+{
+    return impl_->equalizer->settings();
+}
+
+bool PlaybackService::apply_equalizer_settings(const audio::EqualizerSettings& settings) noexcept
+{
+    return impl_->accepting && impl_->equalizer->apply_settings(settings);
+}
+
 audio::EqualizerProgram PlaybackService::equalizer_program() const noexcept
 {
     return impl_->equalizer->program();
@@ -258,6 +268,12 @@ std::optional<double>
 PlaybackService::equalizer_response_db(units::Frequency frequency) const noexcept
 {
     return impl_->equalizer->response_db(frequency);
+}
+
+std::optional<double> PlaybackService::equalizer_response_db(units::Frequency frequency,
+    std::size_t channel) const noexcept
+{
+    return impl_->equalizer->response_db(frequency, channel);
 }
 
 bool PlaybackService::set_spectrum_enabled(bool enabled) noexcept

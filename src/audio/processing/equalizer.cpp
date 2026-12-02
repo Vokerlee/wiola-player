@@ -101,6 +101,16 @@ const BandLayout& Equalizer::layout() const noexcept
     return impl_->config.layout;
 }
 
+const EqualizerSettings& Equalizer::settings() const noexcept
+{
+    return impl_->processing->parameters.settings();
+}
+
+bool Equalizer::apply_settings(const EqualizerSettings& settings) noexcept
+{
+    return impl_->processing->parameters.apply_settings(settings);
+}
+
 const EqualizerProgram& Equalizer::program() const noexcept
 {
     return impl_->processing->parameters.program();

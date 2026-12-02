@@ -22,6 +22,7 @@
 
 #include "equalizer_config.hpp"
 #include "equalizer_program.hpp"
+#include "equalizer_settings.hpp"
 
 #include <wiola/audio/stage.hpp>
 #include <wiola/media/stream_spec.hpp>
@@ -50,6 +51,9 @@ public:
     [[nodiscard]] const EqualizerConfig& config() const noexcept;
 
     [[nodiscard]] const BandLayout& layout() const noexcept;
+
+    [[nodiscard]] const EqualizerSettings& settings() const noexcept;
+    [[nodiscard]] bool apply_settings(const EqualizerSettings& settings) noexcept;
 
     [[nodiscard]] const EqualizerProgram& program() const noexcept;
     /// Validates the complete authored program and publishes it as one immutable bank.

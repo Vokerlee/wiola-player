@@ -405,3 +405,13 @@ History matching includes the route; an old linked section can seed each corresp
 channel section. New sections seed from preceding same-route signal history. Other channels
 are neither filtered nor used as recursive history. All changes remain bounded, atomic bank
 publications with frame-counted fades. Unknown layouts retain numbered channels.
+
+## Saved channel-layout modes
+
+`EqualizerSettings` retains mono, stereo, declared 5.1 and unknown-layout programs independently.
+Stopped stream activation copies all accepted settings and selects the incoming decoded layout
+before its first callback. Unknown six-channel data is not guessed to be 5.1. Editing one mode
+leaves the others intact. Explicit layout settings enable this behavior; the legacy single-program
+API keeps its cross-format behavior until such settings are supplied. Fixed owned storage keeps
+activation and publication nonthrowing/allocation-free; no UI polling is needed to correct the
+first block. Invalid saved programs are rejected as one value.

@@ -40,17 +40,18 @@ double amplitude(float db) noexcept
 
 EqualizerParameters::EqualizerParameters(pcm::StreamSpec spec, EqualizerConfig config)
     : config_{config}
-    , program_{EqualizerProgram::graphic(config.layout)}
+    , settings_{EqualizerSettings::defaults(config.layout)}
 {
     if (!config_.valid())
         throw std::invalid_argument{"invalid equalizer configuration"};
 
+    settings_.per_layout = false;
     configure(spec);
 }
 
 void EqualizerParameters::adopt_settings(const EqualizerParameters& active) noexcept
 {
-    program_ = active.program_;
+    settings_ = active.settings_;
     prepare();
     publish();
 }
@@ -65,36 +66,36 @@ void EqualizerParameters::configure(pcm::StreamSpec spec) noexcept
 
 units::Frequency EqualizerParameters::band_center(std::size_t index) const noexcept
 {
-    return index < program_.count ? program_.bands[index].frequency : units::Frequency{};
+    return index < program().count ? program().bands[index].frequency : units::Frequency{};
 }
 
 void EqualizerParameters::set_band_gain(std::size_t index, float db) noexcept
 {
-    if (index >= program_.count || !std::isfinite(db))
+    if (index >= program().count || !std::isfinite(db))
         return;
 
     const float limit{config_.max_band_gain_db};
     const float gain = std::clamp(db, -limit, limit);
 
-    if (program_.bands[index].gain_db == gain)
+    if (program().bands[index].gain_db == gain)
         return;
 
-    auto candidate = program_;
+    auto candidate = program();
     candidate.bands[index].gain_db = gain;
     static_cast<void>(apply_program(candidate));
 }
 
 float EqualizerParameters::band_gain(std::size_t index) const noexcept
 {
-    return index < program_.count ? program_.bands[index].gain_db : 0.0F;
+    return index < program().count ? program().bands[index].gain_db : 0.0F;
 }
 
 void EqualizerParameters::set_enabled(bool enabled) noexcept
 {
-    if (program_.enabled == enabled)
+    if (program().enabled == enabled)
         return;
 
-    program_.enabled = enabled;
+    settings_.for_stream(spec_).enabled = enabled;
     publish();
 }
 
@@ -107,7 +108,7 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
     if (!response || channel >= spec_.num_channels)
         return std::nullopt;
 
-    if (!program_.enabled)
+    if (!program().enabled)
         return response;
 
     *response = preamp_db_;
@@ -126,9 +127,18 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
     return response;
 }
 
+bool EqualizerParameters::apply_settings(const EqualizerSettings& settings) noexcept
+{
+    if (!settings.valid(config_.max_band_gain_db) || !apply_program(settings.for_stream(spec_)))
+        return false;
+
+    settings_ = settings;
+    return true;
+}
+
 bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcept
 {
-    if (program == program_)
+    if (program == this->program())
         return true;
 
     if (!program.valid(config_.max_band_gain_db) ||
@@ -162,7 +172,7 @@ bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcep
         }
     }
 
-    program_ = program;
+    settings_.for_stream(spec_) = program;
     prepare(coefficients);
     publish();
 
@@ -171,7 +181,7 @@ bool EqualizerParameters::apply_program(const EqualizerProgram& program) noexcep
 
 bool EqualizerParameters::band_active(std::size_t index) const noexcept
 {
-    return active(program_, index);
+    return active(program(), index);
 }
 
 bool EqualizerParameters::active(const EqualizerProgram& program, std::size_t index) const noexcept
@@ -192,12 +202,12 @@ void EqualizerParameters::prepare(std::span<const BiquadCoefficients> coefficien
     EqualizerPublication::Bank prepared{};
     num_bands_ = 0;
 
-    for (std::size_t index = 0; index < program_.count; ++index) {
+    for (std::size_t index = 0; index < program().count; ++index) {
         if (!band_active(index))
             continue;
 
         ++num_bands_;
-        const auto& band = program_.bands[index];
+        const auto& band = program().bands[index];
         if (band.uses_gain() && band.gain_db == 0.0F)
             continue;
 
@@ -210,7 +220,7 @@ void EqualizerParameters::prepare(std::span<const BiquadCoefficients> coefficien
     }
 
     float peak_db{0.0F};
-    const auto paths = program_.independent
+    const auto paths = program().independent
         ? std::min(spec_.num_channels, EqualizerProgram::max_channels)
         : std::size_t{1};
 
@@ -231,7 +241,7 @@ void EqualizerParameters::prepare(std::span<const BiquadCoefficients> coefficien
 
 void EqualizerParameters::publish() noexcept
 {
-    compiled_.enabled = program_.enabled;
+    compiled_.enabled = program().enabled;
     compiled_.generation = ++generation_;
     publication_.publish(compiled_);
 }
