@@ -43,6 +43,10 @@ void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains
 
 void EqualizerControl::apply_restored(const PlayerSettings& settings) noexcept
 {
+    if (settings.equalizer_settings &&
+        equalizer_.apply_equalizer_settings(*settings.equalizer_settings))
+        return;
+
     if (settings.equalizer_program &&
         equalizer_.apply_equalizer_program(*settings.equalizer_program))
         return;
@@ -60,7 +64,7 @@ bool EqualizerControl::apply_program(const audio::EqualizerProgram& program)
     if (!equalizer_.apply_equalizer_program(program))
         return false;
 
-    settings_.write_equalizer_program(equalizer_.equalizer_program());
+    settings_.write_equalizer_settings(equalizer_.equalizer_settings());
     return true;
 }
 
@@ -92,7 +96,7 @@ std::shared_ptr<const SpectrumSnapshot> EqualizerControl::spectrum() const noexc
 void EqualizerControl::set_enabled(bool enabled)
 {
     equalizer_.set_equalizer_enabled(enabled);
-    settings_.write_equalizer_program(equalizer_.equalizer_program());
+    settings_.write_equalizer_settings(equalizer_.equalizer_settings());
 }
 
 void EqualizerControl::set_band_gain(std::size_t index, float db)
@@ -101,7 +105,7 @@ void EqualizerControl::set_band_gain(std::size_t index, float db)
         return;
 
     equalizer_.set_equalizer_band(index, db);
-    settings_.write_equalizer_program(equalizer_.equalizer_program());
+    settings_.write_equalizer_settings(equalizer_.equalizer_settings());
 }
 
 bool EqualizerControl::enabled() const noexcept

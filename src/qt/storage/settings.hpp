@@ -50,6 +50,7 @@ public:
     void write_volume_position(int position) override;
     void write_boosted(bool boosted) override;
     void write_equalizer_program(const audio::EqualizerProgram& program) override;
+    void write_equalizer_settings(const audio::EqualizerSettings& settings) override;
 
 private:
     QSettings& settings_;

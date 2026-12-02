@@ -73,3 +73,8 @@ Saved EQ layout settings are portable owned values. `PlaybackService` forwards c
 settings and channel response queries; mono/stereo/declared-5.1 selection happens in stopped DSP
 stream activation, not through frontend polling. Legacy single-program callers keep their
 cross-format behavior until explicit per-layout settings are supplied.
+
+Playback settings carry immutable owned layout snapshots. Restoring prefers the complete layout
+collection, then legacy parametric/graphic values. EqualizerControl writes complete collections
+so editing one mode cannot discard another. The Qt driver owns the versioned schema; native
+control/model code has no JSON or QVariant dependency.
