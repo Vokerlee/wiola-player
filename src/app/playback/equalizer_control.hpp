@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "equalizer_history.hpp"
 #include "playback_service.hpp"
 #include "playback_settings.hpp"
 
@@ -34,13 +35,13 @@ namespace wiola::app {
 /// them, or what they are set to is not what comes back.
 class EqualizerControl {
 public:
-    EqualizerControl(app::PlaybackService& equalizer, PlaybackSettingsWriter& settings) noexcept;
+    EqualizerControl(app::PlaybackService& equalizer, PlaybackSettingsWriter& settings);
 
     /// Applies startup values for every layout band without writing them back. Missing gains are
     /// flat, and the domain applies its own gain bounds.
-    void apply_restored(bool enabled, std::span<const float> gains) noexcept;
+    void apply_restored(bool enabled, std::span<const float> gains);
 
-    void apply_restored(const PlayerSettings& settings) noexcept;
+    void apply_restored(const PlayerSettings& settings);
 
     [[nodiscard]] audio::EqualizerProgram program() const noexcept;
     [[nodiscard]] bool apply_program(const audio::EqualizerProgram& program);
@@ -49,6 +50,24 @@ public:
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
     [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
+
+    [[nodiscard]] const EqualizerWorkspace& workspace() const noexcept;
+    [[nodiscard]] audio::EqualizerMode mode() const noexcept;
+    [[nodiscard]] bool independent() const noexcept;
+    [[nodiscard]] std::size_t channel() const noexcept;
+    void select_channel(std::size_t channel);
+    [[nodiscard]] bool set_independent(bool independent);
+    [[nodiscard]] bool reset();
+    [[nodiscard]] bool can_undo() const noexcept;
+    [[nodiscard]] bool can_redo() const noexcept;
+    [[nodiscard]] bool undo();
+    [[nodiscard]] bool redo();
+    void begin_edit();
+    void finish_edit();
+    [[nodiscard]] std::size_t comparison_slot() const noexcept;
+    [[nodiscard]] bool select_comparison(std::size_t slot);
+    [[nodiscard]] bool copy_comparison();
+    [[nodiscard]] bool load_preset(const audio::EqualizerProgram& program);
 
     void set_enabled(bool enabled);
     void set_band_gain(std::size_t index, float db);
@@ -62,8 +81,14 @@ public:
     [[nodiscard]] units::Frequency band_center(std::size_t index) const noexcept;
 
 private:
+    [[nodiscard]] bool commit(EqualizerHistory proposed);
+    [[nodiscard]] bool replace_program(audio::EqualizerProgram program);
+    [[nodiscard]] const EqualizerComparison& comparison() const noexcept;
+
     app::PlaybackService& equalizer_;
     PlaybackSettingsWriter& settings_;
+    EqualizerHistory history_;
+    std::array<std::size_t, audio::EqualizerSettings::mode_count> channels_{};
 };
 
 } // namespace wiola::app
