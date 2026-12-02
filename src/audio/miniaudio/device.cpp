@@ -46,7 +46,13 @@ void set_channel_map(const pcm::StreamSpec& spec, ma_channel* map) noexcept
     case pcm::ChannelLayout::five_point_one_side: {
         constexpr ma_channel channels[]{MA_CHANNEL_FRONT_LEFT, MA_CHANNEL_FRONT_RIGHT,
             MA_CHANNEL_FRONT_CENTER, MA_CHANNEL_LFE, MA_CHANNEL_SIDE_LEFT, MA_CHANNEL_SIDE_RIGHT};
-        std::copy_n(channels, 6, map);
+        std::ranges::copy(channels, map);
+        break;
+    }
+    case pcm::ChannelLayout::five_point_one_back: {
+        constexpr ma_channel channels[]{MA_CHANNEL_FRONT_LEFT, MA_CHANNEL_FRONT_RIGHT,
+            MA_CHANNEL_FRONT_CENTER, MA_CHANNEL_LFE, MA_CHANNEL_BACK_LEFT, MA_CHANNEL_BACK_RIGHT};
+        std::ranges::copy(channels, map);
         break;
     }
     case pcm::ChannelLayout::unspecified:

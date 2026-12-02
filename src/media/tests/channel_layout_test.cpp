@@ -60,3 +60,13 @@ TEST(ChannelLayout, UnknownOrInconsistentMetadataNeverInventsSpeakerPositions)
     );
     EXPECT_EQ(channel_role({.num_channels = 0}, 0), ChannelRole::unknown);
 }
+
+TEST(ChannelLayout, RearSurroundPreservesItsDistinctSpeakerNames)
+{
+    const StreamSpec spec{.num_channels = 6, .channel_layout = ChannelLayout::five_point_one_back};
+    EXPECT_EQ(channel_role(spec, 0), ChannelRole::front_left);
+    EXPECT_EQ(channel_role(spec, 3), ChannelRole::low_frequency);
+    EXPECT_EQ(channel_role(spec, 4), ChannelRole::back_left);
+    EXPECT_EQ(channel_role(spec, 5), ChannelRole::back_right);
+    EXPECT_EQ(channel_role(spec, 6), ChannelRole::unknown);
+}

@@ -415,3 +415,7 @@ leaves the others intact. Explicit layout settings enable this behavior; the leg
 API keeps its cross-format behavior until such settings are supplied. Fixed owned storage keeps
 activation and publication nonthrowing/allocation-free; no UI polling is needed to correct the
 first block. Invalid saved programs are rejected as one value.
+
+Side and rear 5.1 layouts share the saved surround EQ mode, with routes in canonical
+front-left/right, center, LFE, surround-left/right order. Speaker presentation/output mapping
+retains the declared side versus rear role; channel count alone never invents that distinction.

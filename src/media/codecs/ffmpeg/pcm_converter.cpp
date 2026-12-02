@@ -98,6 +98,8 @@ media::Result<void> PcmConverter::configure(const AVFrame& frame)
 
     if (output_.channel_layout == pcm::ChannelLayout::five_point_one_side)
         av_channel_layout_from_mask(&output_layout, AV_CH_LAYOUT_5POINT1);
+    else if (output_.channel_layout == pcm::ChannelLayout::five_point_one_back)
+        av_channel_layout_from_mask(&output_layout, AV_CH_LAYOUT_5POINT1_BACK);
     else
         av_channel_layout_default(&output_layout, static_cast<int>(output_.num_channels));
 
