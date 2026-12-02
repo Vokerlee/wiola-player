@@ -78,3 +78,9 @@ Playback settings carry immutable owned layout snapshots. Restoring prefers the 
 collection, then legacy parametric/graphic values. EqualizerControl writes complete collections
 so editing one mode cannot discard another. The Qt driver owns the versioned schema; native
 control/model code has no JSON or QVariant dependency.
+
+`EqualizerWorkspace` owns A/B slots for each decoded channel mode through immutable shared
+programs. A legacy linked preset is copied to every mode on migration; neither slot borrows
+mutable editor memory. `EqualizerHistory` stores at most 64 undo steps per mode. A complete
+graph gesture is one step, no-op edits preserve redo, and changing one mode never rewrites
+another mode's history. History is session state; complete workspace values are persistent.

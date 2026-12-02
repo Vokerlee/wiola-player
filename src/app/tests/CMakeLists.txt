@@ -124,7 +124,11 @@ if(TARGET wiola_workspace)
 endif()
 
 if(TARGET wiola_playback_service)
-    foreach(test IN ITEMS playback_service playback_preferences)
+    foreach(
+        test
+        IN
+        ITEMS playback_service playback_preferences equalizer_history
+    )
         add_executable(app_${test}_test playback/${test}_test.cpp)
 
         target_link_libraries(
