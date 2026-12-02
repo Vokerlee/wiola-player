@@ -389,3 +389,19 @@ anti-phase/one-sided stereo, silence, malformed windows, invalid plans and non-f
 chunk boundaries, epoch/subscription resets, retained feeds after stream changes, callback
 allocation rejection, unmodified PCM and untorn slow-consumer stress under TSan. Existing EQ
 publication tests also qualify the extracted common handoff.
+
+## Independent channel routes
+
+Authored programs retain a linked route plus independent numbered routes (up to eight decoded
+channels, 64 bands per route). Linked and independent modes retain each other's authored values;
+only the chosen mode is compiled. IDs are scoped to a route. The fixed storage bound is separate
+from the 64-band editor bound and the compiled-section bound. Renderer histories are allocated
+for the actual stream during stopped preparation, never while publishing or rendering.
+
+An independent section processes only its selected interleaved channel. For response `R_c(f)`,
+the common automatic preamp is `-max(0, max_c max_f R_c(f))`. It is deliberately common: normalizing
+each channel separately would erase intended relative gains and alter stereo/surround balance.
+History matching includes the route; an old linked section can seed each corresponding cloned
+channel section. New sections seed from preceding same-route signal history. Other channels
+are neither filtered nor used as recursive history. All changes remain bounded, atomic bank
+publications with frame-counted fades. Unknown layouts retain numbered channels.

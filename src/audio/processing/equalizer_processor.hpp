@@ -57,7 +57,7 @@ private:
     EqualizerParameters& parameters_;
 
     struct State {
-        std::array<Biquad, BandLayout::max_count> filters{};
+        std::vector<Biquad> filters;
         Biquad input_history;
         EqualizerPublication::Bank settings{};
 

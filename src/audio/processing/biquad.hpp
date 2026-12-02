@@ -96,10 +96,13 @@ public:
     /// Shapes whole frames of `samples` in place.
     void process(std::span<float> samples) noexcept;
     void process(std::span<double> samples) noexcept;
+    /// Shape only one interleaved channel; leave other samples and histories untouched.
+    void process_channel(std::span<double> samples, std::size_t channel) noexcept;
 
 private:
     template<typename Sample>
-    void process_samples(std::span<Sample> samples) noexcept;
+    void process_samples(std::span<Sample> samples,
+        std::optional<std::size_t> channel = std::nullopt) noexcept;
 
     BiquadCoefficients coefficients_;
 

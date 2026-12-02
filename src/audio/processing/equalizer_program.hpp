@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace wiola::audio {
@@ -39,7 +40,7 @@ enum class FilterKind {
     notch,
 };
 
-/// Stable within an authored program, independent of a band's row or frequency.
+/// Stable within one channel route, independent of a band's row or frequency.
 struct EqualizerBandId {
     std::uint64_t value{0};
     constexpr bool operator==(const EqualizerBandId&) const = default;
@@ -52,6 +53,8 @@ struct EqualizerBand {
     float gain_db{0.0F};
     double quality{1.0};
     bool enabled{true};
+    /// No target means the linked route; a value identifies one interleaved channel.
+    std::optional<std::size_t> channel;
 
     [[nodiscard]] bool uses_gain() const noexcept;
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
@@ -61,12 +64,16 @@ struct EqualizerBand {
 /// One bounded, owned control value; applying it never exposes a partially edited preset.
 struct EqualizerProgram {
     static constexpr std::size_t capacity{BandLayout::max_count};
+    static constexpr std::size_t max_channels{8};
+    static constexpr std::size_t storage_capacity{capacity * (max_channels + 1)};
+    static constexpr std::size_t compiled_capacity{capacity * max_channels};
     static constexpr double minimum_quality{0.1};
     static constexpr double maximum_quality{20.0};
 
-    std::array<EqualizerBand, capacity> bands{};
+    std::array<EqualizerBand, storage_capacity> bands{};
     std::size_t count{0};
     bool enabled{true};
+    bool independent{false};
 
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
     [[nodiscard]] std::span<const EqualizerBand> view() const noexcept;

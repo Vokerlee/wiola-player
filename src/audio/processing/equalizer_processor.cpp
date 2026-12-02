@@ -49,18 +49,33 @@ void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank,
         std::size_t old_index{0};
 
         if (retain) {
-            while (old_index < previous->settings.num_bands &&
-                (settings.identities[index] != previous->settings.identities[old_index] ||
-                    settings.kinds[index] != previous->settings.kinds[old_index]))
-                ++old_index;
+            const auto matches = [&](std::size_t candidate) {
+                return settings.identities[index] == previous->settings.identities[candidate] &&
+                    settings.kinds[index] == previous->settings.kinds[candidate] &&
+                    (settings.channels[index] == previous->settings.channels[candidate] ||
+                        !previous->settings.channels[candidate]);
+            };
+            if (index < previous->settings.num_bands && matches(index))
+                old_index = index;
+            else {
+                while (old_index < previous->settings.num_bands && !matches(old_index))
+                    ++old_index;
+            }
         }
 
         if (retain && old_index < previous->settings.num_bands)
             filter.inherit_history(previous->filters[old_index], scale);
-        else if (previous)
-            filter.inherit_output(index == 0 ? input_history : filters[index - 1],
-                index == 0 ? settings.preamp : 1.0);
-        else
+        else if (previous) {
+            const Biquad* upstream = &input_history;
+            for (std::size_t preceding = index; preceding > 0; --preceding) {
+                const auto target = settings.channels[preceding - 1];
+                if (!target || target == settings.channels[index]) {
+                    upstream = &filters[preceding - 1];
+                    break;
+                }
+            }
+            filter.inherit_output(*upstream, upstream == &input_history ? settings.preamp : 1.0);
+        } else
             filter.reset();
     }
 }
@@ -75,8 +90,12 @@ void EqualizerProcessor::State::process(std::span<double> samples) noexcept
     for (auto& sample : samples)
         sample *= settings.preamp;
 
-    for (std::size_t index = 0; index < settings.num_bands; ++index)
-        filters[index].process(samples);
+    for (std::size_t index = 0; index < settings.num_bands; ++index) {
+        if (settings.channels[index])
+            filters[index].process_channel(samples, *settings.channels[index]);
+        else
+            filters[index].process(samples);
+    }
 }
 
 void EqualizerProcessor::configure(pcm::StreamSpec spec)
@@ -88,6 +107,8 @@ void EqualizerProcessor::configure(pcm::StreamSpec spec)
 
     for (auto& state : states_) {
         state.input_history.configure({}, channels_);
+        state.filters.resize(EqualizerProgram::capacity *
+            std::max(std::size_t{1}, std::min(channels_, EqualizerProgram::max_channels)));
 
         for (auto& filter : state.filters)
             filter.configure({}, channels_);

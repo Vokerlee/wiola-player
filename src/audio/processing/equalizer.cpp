@@ -136,6 +136,12 @@ std::optional<double> Equalizer::response_db(units::Frequency frequency) const n
     return impl_->processing->parameters.response_db(frequency);
 }
 
+std::optional<double> Equalizer::response_db(units::Frequency frequency,
+    std::size_t channel) const noexcept
+{
+    return impl_->processing->parameters.response_db(frequency, channel);
+}
+
 bool Equalizer::enabled() const noexcept
 {
     return impl_->processing->parameters.enabled();

@@ -642,3 +642,19 @@ TEST(Biquad, IncompatibleChannelHistoryResetsRatherThanCrossingChannelShapes)
         EXPECT_EQ(silence, (std::array<double, 4>{}));
     }
 }
+
+TEST(Biquad, SelectedChannelProcessingLeavesOtherChannelsAndIncompleteFramesUntouched)
+{
+    Biquad filter;
+    filter.configure(peaking(100_Hz, 1.0, 6.0), 2);
+    std::array<double, 5> samples{0.25, 0.5, 0.125, -0.25, 0.75};
+    const auto original = samples;
+    filter.process_channel(samples, 2);
+    EXPECT_EQ(samples, original);
+
+    filter.process_channel(samples, 0);
+    EXPECT_NE(samples[0], original[0]);
+    EXPECT_EQ(samples[1], original[1]);
+    EXPECT_EQ(samples[3], original[3]);
+    EXPECT_EQ(samples[4], original[4]);
+}
