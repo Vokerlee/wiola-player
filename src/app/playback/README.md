@@ -103,3 +103,6 @@ band from its current route, builds a bounded frequency window, and never writes
 or history. Channel selection, undo, redo and reset cancel listening immediately; native stream
 activation also drops preview before rendering the replacement track. Cancellation is allowed
 while shutting down, so releasing a gesture cannot leave a preview latched.
+
+Completing an unchanged gesture performs no settings write and keeps the redo branch intact.
+Selecting a band alone therefore cannot migrate preferences or manufacture an undo action.

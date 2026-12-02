@@ -27,7 +27,10 @@
 
 #include <wiola/units.hpp>
 
+#include <array>
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <span>
 
 namespace wiola::app {

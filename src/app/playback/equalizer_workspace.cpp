@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Owned equalizer comparison values for each audio mode.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *

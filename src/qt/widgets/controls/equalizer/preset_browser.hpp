@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The window a listener shapes the sound from.
+ * @brief Named equalizer preset selection and management.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -25,6 +25,8 @@
 #endif
 
 #include <QWidget>
+
+#include <string>
 
 class QComboBox;
 class QLineEdit;

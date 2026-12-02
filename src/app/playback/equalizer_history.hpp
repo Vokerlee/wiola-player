@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Bounded per-mode equalizer edit history.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -24,6 +24,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace wiola::app {
@@ -39,7 +40,8 @@ public:
     [[nodiscard]] const EqualizerWorkspace& workspace() const noexcept;
     void replace(audio::EqualizerMode mode, EqualizerComparison comparison);
     void begin(audio::EqualizerMode mode);
-    void finish();
+    /// Returns true only when the gesture committed an actual change.
+    bool finish();
     [[nodiscard]] bool grouped() const noexcept;
     [[nodiscard]] bool can_undo(audio::EqualizerMode mode) const noexcept;
     [[nodiscard]] bool can_redo(audio::EqualizerMode mode) const noexcept;

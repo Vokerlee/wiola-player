@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Named equalizer presets and their persistence port.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -33,7 +33,7 @@ namespace wiola::app {
 struct EqualizerPreset {
     std::string name;
     /// Linked presets are portable across modes; independent routes require their saved mode.
-    std::optional<audio::EqualizerMode> mode;
+    std::optional<audio::EqualizerMode> mode{};
     std::shared_ptr<const audio::EqualizerProgram> program;
 
     [[nodiscard]] bool valid(float gain_limit) const noexcept;

@@ -49,6 +49,8 @@
 #include <cmath>
 #include <exception>
 #include <limits>
+#include <utility>
+#include <vector>
 
 namespace wiola::gui {
 

@@ -736,7 +736,7 @@ TEST_F(EqualizerUi, DetectedLayoutsShowHonestSpeakerNamesAndKeepResetAvailable)
                 : spec.num_channels == 4 ? "Channel 1"
                                          : "Front left");
         if (spec.num_channels == 6) {
-            EXPECT_EQ(channel->itemText(2), "Center");
+            EXPECT_EQ(channel->itemText(2), "Front center");
             EXPECT_EQ(channel->itemText(3), "Subwoofer (LFE)");
             EXPECT_EQ(channel->itemText(4),
                 spec.channel_layout == pcm::ChannelLayout::five_point_one_side ? "Side left"
@@ -852,7 +852,11 @@ TEST_F(EqualizerUi, AWrongLayoutPresetCannotReplaceTheCurrentSound)
 
 TEST_F(EqualizerUi, PresetFileDialogsExportAndImportWithoutChangingPlayback)
 {
-#ifdef WIOLA_TEST_TSAN
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+#elif defined(__SANITIZE_THREAD__)
     GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
 #endif
     const auto program = std::make_shared<const audio::EqualizerProgram>(control.program());
@@ -969,4 +973,53 @@ TEST_F(EqualizerUi, StreamReplacementEndsListeningAndUnavailableBandsCannotBeAud
     ASSERT_TRUE(control.apply_program(program));
     ASSERT_TRUE(await_gui([&] { return !listen->isEnabled(); }));
     EXPECT_FALSE(control.auditioning());
+}
+
+TEST_F(EqualizerUi, RussianRecoveryLabelsUpdateWithoutChangingTheSoundOrDrafts)
+{
+    QSettings language_settings{data_.filePath("language.ini"), QSettings::IniFormat};
+    Localization language{language_settings, {"en"}};
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    control.set_band_gain(0, 3);
+    const auto before = control.workspace();
+    auto* name = find<QLineEdit>(panel, "equalizerPresetName");
+    name->setText("Мой черновик");
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(find<QPushButton>(panel, "equalizerReset")->text(), "Сбросить эквалайзер");
+    EXPECT_EQ(find<QPushButton>(panel, "equalizerAudition")->text(),
+        "Удерживайте для прослушивания");
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerMode")->text().contains("Стерео"));
+    EXPECT_EQ(name->text(), "Мой черновик");
+    EXPECT_EQ(control.workspace(), before);
+}
+
+TEST_F(EqualizerUi, ChangedSoundsAreClearlyCustomAndOtherModePresetsCanStillBeManaged)
+{
+    auto saved = std::make_shared<const audio::EqualizerProgram>(control.program());
+    ASSERT_TRUE(presets.save({.name = "Original", .program = saved}));
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    choice->setCurrentIndex(choice->findData("Original"));
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, choice->currentIndex())));
+    control.set_band_gain(0, 3);
+    ASSERT_TRUE(await_gui([&] { return choice->currentText() == "Custom sound"; }));
+    auto surround = std::make_shared<audio::EqualizerProgram>();
+    surround->independent = true;
+    ASSERT_TRUE(presets.save(
+        {.name = "Surround", .mode = audio::EqualizerMode::surround, .program = surround}
+    ));
+    panel.hide();
+    panel.show();
+    choice->setCurrentIndex(choice->findData("Surround"));
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, choice->currentIndex())));
+    auto* rename = find<QPushButton>(panel, "equalizerRenamePreset");
+    EXPECT_TRUE(rename->isEnabled());
+    find<QLineEdit>(panel, "equalizerPresetName")->setText("Surround renamed");
+    const auto before = control.workspace();
+    rename->click();
+    EXPECT_NE(presets.find("Surround renamed"), nullptr);
+    EXPECT_EQ(control.workspace(), before);
 }

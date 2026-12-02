@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The window a listener shapes the sound from.
+ * @brief Named equalizer preset selection and management.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -32,6 +32,7 @@
 #include <QVBoxLayout>
 
 #include <exception>
+#include <utility>
 
 namespace wiola::gui {
 
@@ -130,7 +131,15 @@ void EqualizerPresetBrowser::refresh()
         }
     }
     const auto index = presets_->findData(selected);
-    presets_->setCurrentIndex(selected.isEmpty() || index < 0 ? 0 : index);
+    const auto* library = control_.presets();
+    const auto* saved_preset = library ? library->find(selected.toStdString()) : nullptr;
+    const auto& current =
+        control_.workspace().modes[static_cast<std::size_t>(control_.mode())].program();
+    const bool matches = saved_preset && *saved_preset->program == current;
+    int current_index = current.count == 0 ? 1 : 0;
+    if (matches && index >= 0)
+        current_index = index;
+    presets_->setCurrentIndex(current_index);
     const bool saved = !selected_name().empty();
     rename_->setEnabled(saved);
     remove_->setEnabled(saved);
@@ -138,11 +147,15 @@ void EqualizerPresetBrowser::refresh()
 
 void EqualizerPresetBrowser::load(int index)
 {
+    rename_->setEnabled(!selected_name().empty());
+    remove_->setEnabled(!selected_name().empty());
     if (index == 0)
         return;
     try {
         const auto* library = control_.presets();
         const auto* preset = library ? library->find(selected_name()) : nullptr;
+        if (preset)
+            name_->setText(QString::fromStdString(preset->name));
         if (preset && !preset->supports(control_.mode())) {
             emit message(Text::tr(
                 "This preset is for a different channel layout. The current sound is kept."
@@ -154,8 +167,6 @@ void EqualizerPresetBrowser::load(int index)
             emit message(Text::tr("Could not apply this preset. The current sound is kept."));
             return;
         }
-        if (preset)
-            name_->setText(QString::fromStdString(preset->name));
         emit changed();
         refresh();
     } catch (const std::exception&) {

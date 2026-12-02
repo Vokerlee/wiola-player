@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Lift and cut, one band at a time.
+ * @brief Temporary frequency-region listening programs.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
