@@ -26,3 +26,8 @@ Application persistence workflows own when a snapshot is accepted or a save is a
 `settings.hpp/cpp` owns QSettings key conversion for the application playback/queue ports. Link `wiola::qt_settings` and include `<wiola/qt/storage/settings.hpp>`. The adapter exports its actual typed preference and audio configuration dependencies; native path conversion remains a private implementation dependency. PlaybackPreferences publicly links this target because its public declaration owns an adapter. No legacy settings header remains in the parent folder, and stored keys/values are unchanged.
 
 Library restore targets the transactional catalog port, not a particular record store. The composition root chooses the in-memory implementation. Playlist import owns one backend-provided edit, so late parse failures and rejected persistence abandon only touched records rather than copying the full catalog.
+
+The `equalizer/workspace` value stores both A/B slots and the selected slot for every mode.
+Its versioned codec rejects an incomplete or invalid collection as a whole; startup falls
+back to layout settings, then legacy parametric/graphic preferences. User-visible reset
+changes the working mode only. Undo history is intentionally not serialized.

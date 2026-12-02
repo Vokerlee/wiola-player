@@ -27,9 +27,9 @@
 
 namespace wiola::app {
 
-/// Immutable slots keep history cheap to copy, including full surround programs.
+/// Immutable versions keep history cheap to copy, including full surround programs.
 struct EqualizerComparison {
-    std::array<std::shared_ptr<const audio::EqualizerProgram>, 2> slots;
+    std::array<std::shared_ptr<const audio::EqualizerProgram>, 2> versions;
     std::size_t active{0};
 
     [[nodiscard]] bool valid(float gain_limit) const noexcept;

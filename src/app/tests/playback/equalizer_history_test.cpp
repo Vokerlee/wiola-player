@@ -16,7 +16,7 @@ app::EqualizerComparison changed(app::EqualizerComparison state, float gain)
 {
     auto program = std::make_shared<audio::EqualizerProgram>(state.program());
     program->bands[0].gain_db = gain;
-    state.slots[state.active] = std::move(program);
+    state.versions[state.active] = std::move(program);
     return state;
 }
 
@@ -29,8 +29,8 @@ TEST(EqualizerWorkspace, MigratesLegacyAcrossModesAndKeepsBothSlotsOwned)
     ASSERT_TRUE(value.valid(12));
 
     for (const auto& mode : value.modes) {
-        EXPECT_EQ(*mode.slots[0], settings.programs[0]);
-        EXPECT_EQ(mode.slots[0], mode.slots[1]);
+        EXPECT_EQ(*mode.versions[0], settings.programs[0]);
+        EXPECT_EQ(mode.versions[0], mode.versions[1]);
     }
 
     EXPECT_TRUE(value.effective_settings().per_layout);
@@ -39,7 +39,7 @@ TEST(EqualizerWorkspace, MigratesLegacyAcrossModesAndKeepsBothSlotsOwned)
     invalid.modes[0].active = 2;
     EXPECT_FALSE(invalid.valid(12));
     invalid = value;
-    invalid.modes[0].slots[1].reset();
+    invalid.modes[0].versions[1].reset();
     EXPECT_FALSE(invalid.valid(12));
     EXPECT_NE(invalid, value);
 }

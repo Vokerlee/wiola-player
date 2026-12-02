@@ -26,15 +26,15 @@ namespace wiola::app {
 
 bool EqualizerComparison::valid(float gain_limit) const noexcept
 {
-    return active < slots.size() &&
+    return active < versions.size() &&
         std::ranges::all_of(
-            slots, [gain_limit](const auto& slot) { return slot && slot->valid(gain_limit); }
+            versions, [gain_limit](const auto& slot) { return slot && slot->valid(gain_limit); }
         );
 }
 
 const audio::EqualizerProgram& EqualizerComparison::program() const noexcept
 {
-    return *slots[active];
+    return *versions[active];
 }
 
 bool EqualizerComparison::operator==(const EqualizerComparison& other) const
@@ -42,9 +42,10 @@ bool EqualizerComparison::operator==(const EqualizerComparison& other) const
     if (active != other.active)
         return false;
 
-    for (std::size_t index = 0; index < slots.size(); ++index) {
-        if (slots[index] != other.slots[index] &&
-            (!slots[index] || !other.slots[index] || *slots[index] != *other.slots[index]))
+    for (std::size_t index = 0; index < versions.size(); ++index) {
+        if (versions[index] != other.versions[index] &&
+            (!versions[index] || !other.versions[index] ||
+                *versions[index] != *other.versions[index]))
             return false;
     }
 
@@ -59,7 +60,7 @@ EqualizerWorkspace EqualizerWorkspace::from_settings(const audio::EqualizerSetti
         auto program = std::make_shared<const audio::EqualizerProgram>(
             settings.programs[settings.per_layout ? index : 0]
         );
-        result.modes[index].slots = {program, program};
+        result.modes[index].versions = {program, program};
     }
 
     return result;
