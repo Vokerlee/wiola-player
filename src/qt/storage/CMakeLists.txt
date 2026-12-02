@@ -1,6 +1,11 @@
 include(headers)
 
-add_library(wiola_qt_settings settings.cpp equalizer_codec.cpp)
+add_library(
+    wiola_qt_settings
+    settings.cpp
+    equalizer_codec.cpp
+    equalizer_preset_file.cpp
+)
 
 add_library(wiola::qt_settings ALIAS wiola_qt_settings)
 
@@ -15,7 +20,7 @@ target_link_libraries(
 wiola_target_headers(
     wiola_qt_settings
     wiola/qt/storage
-    HEADERS settings.hpp equalizer_codec.hpp
+    HEADERS settings.hpp equalizer_codec.hpp equalizer_preset_file.hpp
 )
 
 wiola_apply_build_controls(wiola_qt_settings)

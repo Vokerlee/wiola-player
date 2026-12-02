@@ -24,9 +24,11 @@
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/media/stream_spec.hpp>
 #include <wiola/qt/storage/equalizer_codec.hpp>
+#include <wiola/qt/storage/equalizer_preset_file.hpp>
 #include <wiola/qt/storage/settings.hpp>
 #include <wiola/units.hpp>
 
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -498,4 +500,36 @@ TEST_F(EqualizerControl, CorruptPresetCollectionsNeverRestoreAPartialLibrary)
         too_many.push_back(valid);
     settings.setValue("equalizer/presets", too_many);
     EXPECT_TRUE(writer.read_presets(12).empty());
+}
+
+TEST(EqualizerPresetFile, RoundTripsPortableFilesAndRejectsUnreadableInvalidOrOversizedInput)
+{
+    using namespace wiola;
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const auto path = directory.filePath("Мой звук.wiola-eq.json");
+    auto program = std::make_shared<audio::EqualizerProgram>(audio::EqualizerProgram::graphic({}));
+    program->bands[0].gain_db = 3;
+    const app::EqualizerPreset preset{.name = "Мой звук", .program = program};
+    using File = platform::qt::EqualizerPresetFile;
+    EXPECT_TRUE(File::write(path, preset, 12));
+    const auto read = File::read(path, 12);
+    ASSERT_TRUE(read);
+    EXPECT_EQ(read->name, preset.name);
+    EXPECT_EQ(*read->program, *preset.program);
+    EXPECT_FALSE(File::read(directory.filePath("missing"), 12));
+    EXPECT_FALSE(File::write(directory.path(), preset, 12));
+    auto invalid = preset;
+    invalid.name.clear();
+    EXPECT_FALSE(File::write(path, invalid, 12));
+    EXPECT_TRUE(File::read(path, 12));
+    QFile data{path};
+    ASSERT_TRUE(data.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    ASSERT_GT(data.write("not json"), 0);
+    data.close();
+    EXPECT_FALSE(File::read(path, 12));
+    ASSERT_TRUE(data.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    ASSERT_TRUE(data.resize(File::maximum_bytes + 1));
+    data.close();
+    EXPECT_FALSE(File::read(path, 12));
 }
