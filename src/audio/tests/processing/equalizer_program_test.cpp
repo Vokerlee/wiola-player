@@ -545,3 +545,23 @@ TEST(EqualizerRouting, SharedHeadroomPreservesRelativeChannelBoosts)
     EXPECT_EQ(equalizer->num_bands(), 0U);
     EXPECT_EQ(equalizer->response_db(1_kHz, 0), 0.0);
 }
+
+TEST(EqualizerProgram, EqualityUsesAuthoredBandsRatherThanUnusedStorage)
+{
+    auto first = EqualizerProgram::graphic({});
+    first.count = 1;
+    auto second = first;
+    second.bands[5].gain_db = 9;
+    EXPECT_EQ(first, second);
+    second.bands[0].gain_db = 1;
+    EXPECT_NE(first, second);
+    second = first;
+    second.enabled = false;
+    EXPECT_NE(first, second);
+    second = first;
+    second.independent = true;
+    EXPECT_NE(first, second);
+    second = first;
+    second.count = 2;
+    EXPECT_NE(first, second);
+}

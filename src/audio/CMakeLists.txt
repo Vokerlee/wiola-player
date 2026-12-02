@@ -29,6 +29,7 @@ add_library(
     processing/cascade_peak.cpp
     processing/equalizer.cpp
     processing/equalizer_program.cpp
+    processing/equalizer_audition.cpp
     processing/equalizer_parameters.cpp
     processing/equalizer_processor.cpp
     processing/equalizer_publication.cpp
@@ -53,6 +54,7 @@ wiola_target_headers(
         processing/equalizer.hpp
         processing/equalizer_config.hpp
         processing/equalizer_program.hpp
+        processing/equalizer_audition.hpp
         processing/equalizer_settings.hpp
         processing/output_sanitizer.hpp
         processing/processing_chain.hpp

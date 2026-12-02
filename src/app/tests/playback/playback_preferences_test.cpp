@@ -635,3 +635,31 @@ TEST_F(PlaybackPreferencesPolicy, StoredComparisonsRestoreWithoutCreatingHistory
     ASSERT_TRUE(second.select_comparison(0));
     EXPECT_FLOAT_EQ(second.band_gain(0), 3);
 }
+
+TEST_F(PlaybackPreferencesPolicy, TemporaryListeningIsNeverSavedAndCannotOverwriteANewerEdit)
+{
+    app::EqualizerControl control{playback, store};
+    const auto id = control.program().bands[3].id;
+    const auto before = control.workspace();
+    ASSERT_TRUE(control.audition(id));
+    EXPECT_TRUE(control.auditioning());
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_EQ(store.writes, 0U);
+    control.end_audition();
+    EXPECT_FALSE(control.auditioning());
+    EXPECT_FALSE(control.audition({99999}));
+    ASSERT_TRUE(control.audition(id));
+    control.set_band_gain(3, -3);
+    EXPECT_FALSE(control.auditioning());
+    control.end_audition();
+    EXPECT_FLOAT_EQ(control.band_gain(3), -3);
+    ASSERT_TRUE(control.audition(id));
+    control.select_channel(1);
+    EXPECT_FALSE(control.auditioning());
+    ASSERT_TRUE(control.audition(id));
+    ASSERT_TRUE(control.reset());
+    EXPECT_FALSE(control.auditioning());
+    playback.stop_accepting();
+    EXPECT_FALSE(control.audition(id));
+    control.end_audition();
+}

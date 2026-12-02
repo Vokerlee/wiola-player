@@ -80,6 +80,9 @@ public:
     [[nodiscard]] bool apply_equalizer_settings(const audio::EqualizerSettings& settings) noexcept;
     [[nodiscard]] audio::EqualizerProgram equalizer_program() const noexcept;
     [[nodiscard]] bool apply_equalizer_program(const audio::EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool preview_equalizer_program(const audio::EqualizerProgram& program) noexcept;
+    void cancel_equalizer_preview() noexcept;
+    [[nodiscard]] bool equalizer_previewing() const noexcept;
     [[nodiscard]] bool equalizer_band_active(std::size_t index) const noexcept;
     [[nodiscard]] pcm::StreamSpec equalizer_stream_spec() const noexcept;
     [[nodiscard]] std::optional<double>

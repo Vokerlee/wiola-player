@@ -9,6 +9,7 @@ foreach(
         equalizer
         equalizer_program
         equalizer_settings
+        equalizer_audition
         equalizer_parameters
         equalizer_publication
         processing_chain
@@ -41,6 +42,7 @@ foreach(
         audio_equalizer_test
         audio_equalizer_program_test
         audio_equalizer_settings_test
+        audio_equalizer_audition_test
         audio_processing_chain_test
 )
     target_link_libraries(${target} PRIVATE wiola_test_allocation_failure)

@@ -54,7 +54,7 @@ struct EqualizerBand {
     double quality{1.0};
     bool enabled{true};
     /// No target means the linked route; a value identifies one interleaved channel.
-    std::optional<std::size_t> channel;
+    std::optional<std::size_t> channel{};
 
     [[nodiscard]] bool uses_gain() const noexcept;
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
@@ -78,7 +78,7 @@ struct EqualizerProgram {
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
     [[nodiscard]] std::span<const EqualizerBand> view() const noexcept;
     [[nodiscard]] static EqualizerProgram graphic(const BandLayout& layout) noexcept;
-    bool operator==(const EqualizerProgram&) const = default;
+    bool operator==(const EqualizerProgram& other) const noexcept;
 };
 
 } // namespace wiola::audio

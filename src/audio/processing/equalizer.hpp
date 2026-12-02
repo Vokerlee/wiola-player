@@ -59,6 +59,9 @@ public:
     /// Validates the complete authored program and publishes it as one immutable bank.
     /// Invalid programs leave settings, pending updates and processing history unchanged.
     [[nodiscard]] bool apply_program(const EqualizerProgram& program) noexcept;
+    [[nodiscard]] bool preview_program(const EqualizerProgram& program) noexcept;
+    void cancel_preview() noexcept;
+    [[nodiscard]] bool previewing() const noexcept;
     [[nodiscard]] bool band_active(std::size_t index) const noexcept;
     [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept;
 
