@@ -145,7 +145,8 @@ protected:
     app::PlaybackService playback{device.factory(), tones()};
     QSettings settings{data_.filePath("eq.ini"), QSettings::IniFormat};
     platform::qt::QtSettingsAdapter writer{settings};
-    app::EqualizerControl control{playback, writer};
+    app::EqualizerPresets presets{writer, 12};
+    app::EqualizerControl control{playback, writer, &presets};
 };
 
 TEST_F(EqualizerUi, NumericEditingAddsRemovesAndPersistsEveryFilterType)
@@ -779,4 +780,67 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     QTest::mouseMove(graph, origin + QPoint{15, -15});
     QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, origin + QPoint{15, -15});
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+}
+
+TEST_F(EqualizerUi, PresetPickerSavesCopiesRenamesLoadsAndDeletesWithoutTouchingOtherSounds)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    auto* name = find<QLineEdit>(panel, "equalizerPresetName");
+    auto* save = find<QPushButton>(panel, "equalizerSavePreset");
+    EXPECT_FALSE(name->isVisible());
+    control.set_band_gain(0, 3);
+    find<QPushButton>(panel, "equalizerSavePresetAs")->click();
+    ASSERT_TRUE(name->isVisible());
+    name->setText("My sound");
+    save->click();
+    ASSERT_NE(presets.find("My sound"), nullptr);
+    EXPECT_EQ(choice->currentData().toString(), "My sound");
+    name->setText("Copy");
+    save->click();
+    ASSERT_EQ(presets.values().size(), 2U);
+    name->setText("Renamed");
+    find<QPushButton>(panel, "equalizerRenamePreset")->click();
+    ASSERT_NE(presets.find("Renamed"), nullptr);
+    choice->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
+    EXPECT_EQ(control.program().count, 0U);
+    const auto index = choice->findData("My sound");
+    ASSERT_GE(index, 2);
+    choice->setCurrentIndex(index);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, index)));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+    find<QPushButton>(panel, "equalizerReset")->click();
+    EXPECT_EQ(presets.values().size(), 2U);
+    choice->setCurrentIndex(choice->findData("Renamed"));
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, choice->currentIndex())));
+    find<QPushButton>(panel, "equalizerDeletePreset")->click();
+    EXPECT_EQ(presets.find("Renamed"), nullptr);
+    EXPECT_NE(presets.find("My sound"), nullptr);
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+    name->clear();
+    save->click();
+    EXPECT_EQ(presets.values().size(), 1U);
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("unique name"));
+}
+
+TEST_F(EqualizerUi, AWrongLayoutPresetCannotReplaceTheCurrentSound)
+{
+    auto surround = std::make_shared<audio::EqualizerProgram>();
+    surround->independent = true;
+    ASSERT_TRUE(presets.save(
+        {.name = "Surround", .mode = audio::EqualizerMode::surround, .program = surround}
+    ));
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    const auto before = control.workspace();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    const auto index = choice->findData("Surround");
+    choice->setCurrentIndex(index);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, index)));
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_TRUE(
+        find<QLabel>(panel, "equalizerStatus")->text().contains("different channel layout")
+    );
 }

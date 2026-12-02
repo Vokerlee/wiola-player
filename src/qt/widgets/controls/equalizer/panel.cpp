@@ -20,6 +20,7 @@
 
 #include "band_editor.hpp"
 #include "panel.hpp"
+#include "preset_browser.hpp"
 #include "response_graph.hpp"
 #include "session_tools.hpp"
 
@@ -56,9 +57,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
           parent, Qt::Window
 }
     , equalizer_{equalizer}
-    , session_tools_{new EqualizerSessionTools{equalizer, this}},
-    graph_{new EqualizerGraph{this}}, editor_{new EqualizerBandEditor{this}},
-    bands_{new QListWidget{this}},
+    , presets_{new EqualizerPresetBrowser{equalizer, this}},
+    session_tools_{new EqualizerSessionTools{equalizer, this}}, graph_{new EqualizerGraph{this}},
+    editor_{new EqualizerBandEditor{this}}, bands_{new QListWidget{this}},
     enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); })},
     spectrum_enabled_{Text::make<QCheckBox>(this, [] { return Text::tr("Live spectrum"); })},
     freeze_{Text::make<QCheckBox>(this, [] { return Text::tr("Freeze spectrum"); })},
@@ -105,7 +106,10 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     toolbar->addWidget(freeze_, 1, 1);
     toolbar->setColumnStretch(1, 1);
     layout->addLayout(toolbar);
+    layout->addWidget(presets_);
     layout->addWidget(session_tools_);
+    connect(presets_, &EqualizerPresetBrowser::changed, this, &EqualizerPanel::synchronize);
+    connect(presets_, &EqualizerPresetBrowser::message, status_, &QLabel::setText);
     connect(session_tools_, &EqualizerSessionTools::changed, this, &EqualizerPanel::synchronize);
     connect(session_tools_, &EqualizerSessionTools::failed, status_, &QLabel::setText);
 
@@ -261,6 +265,7 @@ void EqualizerPanel::select_band(audio::EqualizerBandId id)
 
 void EqualizerPanel::synchronize()
 {
+    presets_->refresh();
     session_tools_->refresh();
     program_ = equalizer_.program();
     spec_ = equalizer_.stream_spec();
