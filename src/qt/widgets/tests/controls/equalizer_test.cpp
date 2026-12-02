@@ -35,6 +35,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
+#include <QFocusEvent>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
@@ -891,4 +892,81 @@ TEST_F(EqualizerUi, PresetFileDialogsExportAndImportWithoutChangingPlayback)
         find<QPushButton>(panel, "equalizerImportPreset")->click();
     }
     EXPECT_EQ(presets.values().size(), 2U);
+}
+
+TEST_F(EqualizerUi, HoldingListenNeverPersistsAndReleaseRestoresAuthoredSettings)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    QCoreApplication::processEvents();
+    const auto before = control.workspace();
+    const auto keys = settings.allKeys();
+    auto* listen = find<QPushButton>(panel, "equalizerAudition");
+    ASSERT_TRUE(listen->isEnabled());
+    QTest::mousePress(listen, Qt::LeftButton);
+    EXPECT_TRUE(control.auditioning());
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Release to return"));
+    EXPECT_EQ(control.workspace(), before);
+    QTest::mouseRelease(listen, Qt::LeftButton);
+    EXPECT_FALSE(control.auditioning());
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_EQ(settings.allKeys(), keys);
+    QTest::keyPress(listen, Qt::Key_Space);
+    EXPECT_TRUE(control.auditioning());
+    QTest::keyRelease(listen, Qt::Key_Space);
+    EXPECT_FALSE(control.auditioning());
+}
+
+TEST_F(EqualizerUi, ListeningCannotRemainLatchedAfterFocusLossHideOrReset)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    QCoreApplication::processEvents();
+    auto* listen = find<QPushButton>(panel, "equalizerAudition");
+    for (const auto type : {QEvent::Leave, QEvent::FocusOut}) {
+        QTest::mousePress(listen, Qt::LeftButton);
+        ASSERT_TRUE(control.auditioning());
+        if (type == QEvent::FocusOut) {
+            QFocusEvent event{type, Qt::OtherFocusReason};
+            QApplication::sendEvent(listen, &event);
+        } else {
+            QEvent event{type};
+            QApplication::sendEvent(listen, &event);
+        }
+        EXPECT_FALSE(control.auditioning());
+        EXPECT_FALSE(listen->isDown());
+    }
+    QTest::mousePress(listen, Qt::LeftButton);
+    ASSERT_TRUE(control.auditioning());
+    QEvent deactivate{QEvent::WindowDeactivate};
+    QApplication::sendEvent(&panel, &deactivate);
+    EXPECT_FALSE(control.auditioning());
+    QTest::mousePress(listen, Qt::LeftButton);
+    ASSERT_TRUE(control.auditioning());
+    panel.hide();
+    EXPECT_FALSE(control.auditioning());
+    panel.show();
+    QCoreApplication::processEvents();
+    QTest::mousePress(listen, Qt::LeftButton);
+    ASSERT_TRUE(control.auditioning());
+    find<QPushButton>(panel, "equalizerReset")->click();
+    EXPECT_FALSE(control.auditioning());
+    EXPECT_FALSE(listen->isDown());
+}
+
+TEST_F(EqualizerUi, StreamReplacementEndsListeningAndUnavailableBandsCannotBeAuditioned)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    QCoreApplication::processEvents();
+    auto* listen = find<QPushButton>(panel, "equalizerAudition");
+    QTest::mousePress(listen, Qt::LeftButton);
+    ASSERT_TRUE(control.auditioning());
+    open_tone(playback);
+    ASSERT_TRUE(await_gui([&] { return !control.auditioning() && !listen->isDown(); }));
+    auto program = control.program();
+    program.bands[0].frequency = units::Frequency{100000};
+    ASSERT_TRUE(control.apply_program(program));
+    ASSERT_TRUE(await_gui([&] { return !listen->isEnabled(); }));
+    EXPECT_FALSE(control.auditioning());
 }

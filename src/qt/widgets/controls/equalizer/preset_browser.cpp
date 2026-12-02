@@ -241,15 +241,11 @@ void EqualizerPresetBrowser::import_file()
             ));
             return;
         }
-        const auto named = QString::fromStdString(preset->name);
         const bool accepted = library->save(std::move(*preset));
         report(accepted);
         if (accepted) {
-            presets_->setCurrentIndex(presets_->findData(named));
-            name_->setText(named);
-            emit message(
-                Text::tr("Preset imported. Select it to listen; playback settings are unchanged.")
-            );
+            emit message(Text::tr("Preset imported. Choose it from the list to listen; playback "
+                                  "settings are unchanged."));
         }
     } catch (const std::exception&) {
         report(false);

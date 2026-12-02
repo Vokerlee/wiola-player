@@ -99,3 +99,10 @@ Import adds a validated preset to the named library without changing the current
 Export writes an owned snapshot of the selected saved preset, so dialog event processing
 cannot invalidate the value. Both operations are under Saved presets; failed/cancelled file
 operations preserve playback and existing presets.
+
+Hold to listen temporarily isolates the selected frequency region on all decoded channels;
+it never changes saved settings, A/B values, named presets or history. Release returns to the
+latest authored EQ. Mouse leave, focus loss, window deactivation, hiding, destruction, reset,
+channel selection and stream replacement all end audition. Unsupported/disabled bands cannot
+start listening. The button also supports holding Space and displays an explicit temporary
+listening status. The native processing README defines the window's physical response.
