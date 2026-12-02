@@ -71,6 +71,12 @@ public:
             bands[index] = program.bands[index].gain_db;
     }
 
+    void write_equalizer_settings(const audio::EqualizerSettings& settings) override
+    {
+        write_equalizer_program(settings.for_stream(pcm::StreamSpec{}));
+        values.equalizer_settings = std::make_shared<const audio::EqualizerSettings>(settings);
+    }
+
     app::PlayerSettings values;
     std::map<std::size_t, float> bands;
     std::size_t writes{};

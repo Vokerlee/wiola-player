@@ -23,9 +23,12 @@
 #include <fakes/provider.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/media/stream_spec.hpp>
+#include <wiola/qt/storage/equalizer_codec.hpp>
 #include <wiola/qt/storage/settings.hpp>
 #include <wiola/units.hpp>
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QVariantList>
@@ -282,4 +285,97 @@ TEST_F(EqualizerControl, RejectsProgramsWithTooManyStoredBands)
             {"enabled", true     }
     });
     EXPECT_FALSE(writer.read({}, equalizer.equalizer_config()).equalizer_program);
+}
+
+TEST_F(EqualizerControl, PersistsAllLayoutProgramsAndExactIdentifiersThroughJson)
+{
+    using namespace wiola;
+    auto profiles = audio::EqualizerSettings::defaults(equalizer.equalizer_config().layout);
+    for (std::size_t mode = 0; mode < profiles.programs.size(); ++mode) {
+        auto& program = profiles.programs[mode];
+        program.bands[0].id = {std::numeric_limits<std::uint64_t>::max()};
+        program.bands[0].gain_db = -static_cast<float>(mode + 1);
+    }
+    auto& surround = profiles.programs[static_cast<std::size_t>(audio::EqualizerMode::surround)];
+    surround.independent = true;
+    for (std::size_t channel = 0; channel < 6; ++channel)
+        surround.bands[surround.count++] = {.id = {1},
+            .frequency = wiola::units::Frequency{1000.0},
+            .gain_db = -static_cast<float>(channel + 1),
+            .channel = channel};
+
+    writer.write_equalizer_settings(profiles);
+    settings.sync();
+    QSettings reopened{settings.fileName(), QSettings::IniFormat};
+    platform::qt::QtSettingsAdapter storage{reopened};
+    const auto restored = storage.read({}, equalizer.equalizer_config());
+    ASSERT_TRUE(restored.equalizer_settings);
+    EXPECT_EQ(*restored.equalizer_settings, profiles);
+
+    const auto bytes =
+        QJsonDocument{
+            QJsonObject::fromVariantMap(platform::qt::encode_equalizer_settings(profiles))}
+            .toJson();
+    const auto decoded = platform::qt::decode_equalizer_settings(
+        QJsonDocument::fromJson(bytes).object().toVariantMap(), 12.0F
+    );
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(*decoded, profiles);
+
+    Control control{equalizer, writer};
+    control.apply_restored(restored);
+    EXPECT_EQ(equalizer.equalizer_settings(), profiles);
+}
+
+TEST_F(EqualizerControl, MalformedLayoutAndRouteDataCannotProducePartialSettings)
+{
+    using namespace wiola;
+    const auto profiles = audio::EqualizerSettings::defaults(equalizer.equalizer_config().layout);
+    auto root = platform::qt::encode_equalizer_settings(profiles);
+    root["version"] = 2;
+    EXPECT_FALSE(platform::qt::decode_equalizer_settings(root, 12.0F));
+
+    root = platform::qt::encode_equalizer_settings(profiles);
+    auto modes = root.value("programs").toMap();
+    modes.remove("stereo");
+    root["programs"] = modes;
+    EXPECT_FALSE(platform::qt::decode_equalizer_settings(root, 12.0F));
+
+    const auto valid = platform::qt::encode_equalizer_program(profiles.programs[0]);
+    for (const QVariant invalid :
+        {QVariant{-1}, QVariant{0.5}, QVariant{8}, QVariant{QString{"oops"}}}) {
+        auto program = valid;
+        auto bands = program.value("bands").toList();
+        auto band = bands.front().toMap();
+        band["channel"] = invalid;
+        bands[0] = band;
+        program["bands"] = bands;
+        EXPECT_FALSE(platform::qt::decode_equalizer_program(program, 12.0F));
+    }
+}
+
+TEST_F(EqualizerControl, LegacyParametricValuesStillDecodeWithoutJsonIntegerRounding)
+{
+    using namespace wiola;
+    const auto maximum = std::numeric_limits<std::uint64_t>::max();
+    const QVariantMap band{
+        {"id",        QVariant::fromValue<qulonglong>(maximum)},
+        {"kind",      0                                       },
+        {"frequency", 1000.0                                  },
+        {"gain",      -3.0F                                   },
+        {"quality",   1.0                                     },
+        {"enabled",   true                                    }
+    };
+    const QVariantMap legacy{
+        {"version", 1                 },
+        {"enabled", true              },
+        {"bands",   QVariantList{band}}
+    };
+
+    const auto decoded = platform::qt::decode_equalizer_program(legacy, 12.0F);
+
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(decoded->bands[0].id.value, maximum);
+    EXPECT_FALSE(decoded->independent);
+    EXPECT_FALSE(decoded->bands[0].channel);
 }

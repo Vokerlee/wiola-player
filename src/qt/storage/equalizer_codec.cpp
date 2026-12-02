@@ -1,0 +1,163 @@
+/**
+ * @file
+ * @brief Versioned channel-aware equalizer value encoding.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "equalizer_codec.hpp"
+
+#include <QString>
+#include <QVariantList>
+
+#include <array>
+#include <cmath>
+
+namespace wiola::platform::qt {
+
+namespace {
+
+constexpr std::array mode_keys{"mono", "stereo", "surround", "other"};
+static_assert(mode_keys.size() == audio::EqualizerSettings::mode_count);
+
+} // namespace
+
+QVariantMap encode_equalizer_program(const audio::EqualizerProgram& program)
+{
+    QVariantList bands;
+    for (const auto& band : program.view()) {
+        bands.push_back(QVariantMap{
+            {"id",        QString::number(band.id.value)      },
+            {"kind",      static_cast<int>(band.kind)         },
+            {"frequency", band.frequency.hz()                 },
+            {"gain",      band.gain_db                        },
+            {"quality",   band.quality                        },
+            {"enabled",   band.enabled                        },
+            {"channel",
+             band.channel ? QVariant::fromValue<qulonglong>(*band.channel)
+                             : QVariant{QStringLiteral("all")}}
+        });
+    }
+    return {
+        {"version",     2                  },
+        {"enabled",     program.enabled    },
+        {"independent", program.independent},
+        {"bands",       bands              }
+    };
+}
+
+std::optional<audio::EqualizerProgram> decode_equalizer_program(const QVariant& stored,
+    float gain_limit)
+{
+    const auto object = stored.toMap();
+    const int version = object.value("version").toInt();
+    if ((version != 1 && version != 2) || object.value("version").toDouble() != version ||
+        !object.contains("enabled") ||
+        object.value("bands").metaType().id() != QMetaType::QVariantList ||
+        (version == 2 &&
+            (object.value("independent").metaType().id() != QMetaType::Bool ||
+                object.value("enabled").metaType().id() != QMetaType::Bool)))
+        return std::nullopt;
+
+    const auto bands = object.value("bands").toList();
+    const auto limit = version == 1 ? audio::EqualizerProgram::capacity
+                                    : audio::EqualizerProgram::storage_capacity;
+    if (bands.size() > static_cast<qsizetype>(limit))
+        return std::nullopt;
+
+    audio::EqualizerProgram program;
+    program.enabled = object.value("enabled").toBool();
+    program.independent = version == 2 && object.value("independent").toBool();
+    program.count = static_cast<std::size_t>(bands.size());
+
+    for (std::size_t index = 0; index < program.count; ++index) {
+        const auto band = bands[static_cast<qsizetype>(index)].toMap();
+        bool id_ok{}, frequency_ok{}, gain_ok{}, quality_ok{}, kind_ok{};
+        const auto id = band.value("id").toULongLong(&id_ok);
+        const auto frequency = band.value("frequency").toDouble(&frequency_ok);
+        const auto gain = band.value("gain").toFloat(&gain_ok);
+        const auto quality = band.value("quality").toDouble(&quality_ok);
+        const auto kind = band.value("kind").toInt(&kind_ok);
+        if (!id_ok || !frequency_ok || !gain_ok || !quality_ok || !kind_ok ||
+            !band.contains("enabled"))
+            return std::nullopt;
+
+        std::optional<std::size_t> channel;
+        if (version == 2) {
+            if (!band.contains("channel") ||
+                band.value("id").metaType().id() != QMetaType::QString ||
+                band.value("enabled").metaType().id() != QMetaType::Bool)
+                return std::nullopt;
+            const auto route = band.value("channel");
+            if (route.toString() != QStringLiteral("all")) {
+                bool numeric{};
+                const auto number = route.toULongLong(&numeric);
+                if (!numeric || route.metaType().id() == QMetaType::QString ||
+                    number >= audio::EqualizerProgram::max_channels ||
+                    route.toDouble() != static_cast<double>(number))
+                    return std::nullopt;
+                channel = static_cast<std::size_t>(number);
+            }
+        }
+
+        program.bands[index] = {.id = {id},
+            .kind = static_cast<audio::FilterKind>(kind),
+            .frequency = units::Frequency{frequency},
+            .gain_db = gain,
+            .quality = quality,
+            .enabled = band.value("enabled").toBool(),
+            .channel = channel};
+    }
+    return program.valid(gain_limit) ? std::optional{program} : std::nullopt;
+}
+
+QVariantMap encode_equalizer_settings(const audio::EqualizerSettings& settings)
+{
+    QVariantMap modes;
+    for (std::size_t index = 0; index < settings.programs.size(); ++index)
+        modes.insert(QString::fromLatin1(mode_keys[index]),
+            encode_equalizer_program(settings.programs[index]));
+    return {
+        {"version",   1                  },
+        {"perLayout", settings.per_layout},
+        {"programs",  modes              }
+    };
+}
+
+std::shared_ptr<const audio::EqualizerSettings> decode_equalizer_settings(const QVariant& stored,
+    float gain_limit)
+{
+    const auto root = stored.toMap();
+    if (root.value("version").toDouble() != 1.0 ||
+        root.value("perLayout").metaType().id() != QMetaType::Bool ||
+        root.value("programs").metaType().id() != QMetaType::QVariantMap)
+        return {};
+
+    const auto modes = root.value("programs").toMap();
+    auto result = std::make_shared<audio::EqualizerSettings>();
+    result->per_layout = root.value("perLayout").toBool();
+    for (std::size_t index = 0; index < result->programs.size(); ++index) {
+        const auto program =
+            decode_equalizer_program(modes.value(QString::fromLatin1(mode_keys[index])),
+                gain_limit);
+        if (!program)
+            return {};
+        result->programs[index] = *program;
+    }
+    return result;
+}
+
+} // namespace wiola::platform::qt
