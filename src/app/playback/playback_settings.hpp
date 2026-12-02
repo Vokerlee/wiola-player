@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "equalizer_workspace.hpp"
+
 #include <wiola/audio/equalizer_program.hpp>
 #include <wiola/audio/equalizer_settings.hpp>
 
@@ -37,6 +39,7 @@ struct PlayerSettings {
     std::vector<float> band_gains;
     std::optional<audio::EqualizerProgram> equalizer_program;
     std::shared_ptr<const audio::EqualizerSettings> equalizer_settings;
+    std::shared_ptr<const EqualizerWorkspace> equalizer_workspace;
 };
 
 /// Semantic writes; the storage adapter owns key names, encoding and flush diagnostics.
@@ -47,6 +50,11 @@ public:
     virtual void write_boosted(bool boosted) = 0;
     virtual void write_equalizer_program(const audio::EqualizerProgram& program) = 0;
     virtual void write_equalizer_settings(const audio::EqualizerSettings& settings) = 0;
+
+    virtual void write_equalizer_workspace(const EqualizerWorkspace& workspace)
+    {
+        write_equalizer_settings(workspace.effective_settings());
+    }
 };
 
 } // namespace wiola::app

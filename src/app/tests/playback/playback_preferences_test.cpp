@@ -560,3 +560,78 @@ TEST_F(PlaybackPreferencesPolicy, SpectrumStartupFailureBecomesARejectedApplicat
     EXPECT_TRUE(control.set_spectrum_enabled(false));
 }
 #endif
+
+TEST_F(PlaybackPreferencesPolicy, ChannelEditsAreIsolatedAndResetCanBeUndone)
+{
+    app::EqualizerControl control{playback, store};
+    const auto flat = control.program();
+    control.set_band_gain(0, 3);
+    ASSERT_TRUE(control.set_independent(true));
+    EXPECT_TRUE(control.independent());
+    control.select_channel(1);
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+    control.set_band_gain(0, -4);
+    control.select_channel(0);
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+    const auto other_modes = control.workspace();
+    ASSERT_TRUE(control.reset());
+    EXPECT_FALSE(control.independent());
+    EXPECT_EQ(control.program(), flat);
+    EXPECT_EQ(control.comparison_slot(), 0U);
+    ASSERT_TRUE(control.undo());
+    EXPECT_TRUE(control.independent());
+    control.select_channel(1);
+    EXPECT_FLOAT_EQ(control.band_gain(0), -4);
+    ASSERT_TRUE(control.redo());
+    EXPECT_EQ(control.program(), flat);
+    EXPECT_EQ(control.workspace().modes[0], other_modes.modes[0]);
+    EXPECT_EQ(control.workspace().modes[2], other_modes.modes[2]);
+    EXPECT_FALSE(control.select_comparison(2));
+}
+
+TEST_F(PlaybackPreferencesPolicy, ComparisonEditsAndGroupedDragsHaveOneUndoStep)
+{
+    app::EqualizerControl control{playback, store};
+    control.begin_edit();
+    control.set_band_gain(0, 1);
+    control.set_band_gain(0, 2);
+    control.set_band_gain(0, 3);
+    EXPECT_EQ(store.writes, 0U);
+    control.finish_edit();
+    EXPECT_EQ(store.writes, 1U);
+    ASSERT_TRUE(control.undo());
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    EXPECT_FALSE(control.can_undo());
+    ASSERT_TRUE(control.redo());
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+    ASSERT_TRUE(control.select_comparison(1));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 0);
+    control.set_band_gain(0, -4);
+    ASSERT_TRUE(control.copy_comparison());
+    ASSERT_TRUE(control.select_comparison(0));
+    EXPECT_FLOAT_EQ(control.band_gain(0), -4);
+    ASSERT_TRUE(control.undo());
+    ASSERT_TRUE(control.undo());
+    ASSERT_TRUE(control.select_comparison(0));
+    EXPECT_FLOAT_EQ(control.band_gain(0), 3);
+}
+
+TEST_F(PlaybackPreferencesPolicy, StoredComparisonsRestoreWithoutCreatingHistory)
+{
+    app::EqualizerControl first{playback, store};
+    first.set_band_gain(0, 3);
+    ASSERT_TRUE(first.select_comparison(1));
+    first.set_band_gain(0, -4);
+    auto restored = store.values;
+    restored.equalizer_workspace =
+        std::make_shared<const app::EqualizerWorkspace>(first.workspace());
+    app::EqualizerControl second{playback, store};
+    const auto writes = store.writes;
+    second.apply_restored(restored);
+    EXPECT_FALSE(second.can_undo());
+    EXPECT_EQ(second.comparison_slot(), 1U);
+    EXPECT_FLOAT_EQ(second.band_gain(0), -4);
+    EXPECT_EQ(store.writes, writes);
+    ASSERT_TRUE(second.select_comparison(0));
+    EXPECT_FLOAT_EQ(second.band_gain(0), 3);
+}

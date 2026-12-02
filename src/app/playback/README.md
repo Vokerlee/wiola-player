@@ -84,3 +84,11 @@ programs. A legacy linked preset is copied to every mode on migration; neither s
 mutable editor memory. `EqualizerHistory` stores at most 64 undo steps per mode. A complete
 graph gesture is one step, no-op edits preserve redo, and changing one mode never rewrites
 another mode's history. History is session state; complete workspace values are persistent.
+
+`EqualizerControl` presents only the selected channel route to the frontend. Unlinking first
+clones linked bands to each decoded channel; relinking preserves independent edits. Reset
+replaces both comparison slots of the current mode with linked flat bands, remains undoable,
+and leaves other modes alone. Each accepted change is recorded before persistence, so even a
+failed settings write leaves the audible edit recoverable. A grouped graph edit renders live
+and writes once when finished. A/B selects complete authored values; it does not claim measured
+loudness matching.
