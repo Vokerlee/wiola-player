@@ -15,6 +15,7 @@ wiola_target_headers(
         artwork_reference.hpp
         audio_decoder.hpp
         byte_stream.hpp
+        channel_layout.hpp
         error.hpp
         metadata.hpp
         operation_context.hpp
