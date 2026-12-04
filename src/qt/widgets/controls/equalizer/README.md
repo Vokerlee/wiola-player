@@ -106,3 +106,10 @@ latest authored EQ. Mouse leave, focus loss, window deactivation, hiding, destru
 channel selection and stream replacement all end audition. Unsupported/disabled bands cannot
 start listening. The button also supports holding Space and displays an explicit temporary
 listening status. The native processing README defines the window's physical response.
+
+The default listening view offers independent Bass/Warmth/Brightness controls,
+compact input/output peak/RMS meters, overload indicators, actual peak-protection
+reduction and one loudness-matching checkbox. Advanced manual bands are collapsible;
+changing visibility never changes audio. Reset tone affects only the three gentle
+controls and is undoable. Comparison waits for measured audio and never boosts volume.
+Meters and loudness matching are independent of live spectrum subscription/freeze.
