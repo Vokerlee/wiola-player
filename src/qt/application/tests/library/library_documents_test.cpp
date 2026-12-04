@@ -19,6 +19,7 @@
  */
 
 #include <fakes/repository.hpp>
+#include <fixtures/unavailable_current_directory.hpp>
 #include <qt/application/library/library_documents.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
@@ -150,6 +151,24 @@ TEST(LibraryDocuments, OversizedSparseImportIsRejectedWithoutAllocatingOrCreatin
     EXPECT_TRUE(repository.tracks().empty());
     EXPECT_TRUE(repository.playlists().empty());
 }
+
+#ifndef _WIN32
+TEST(LibraryDocuments, UnavailableCurrentDirectoryCannotPublishARelativeWorkspace)
+{
+    library::InMemoryRepository repository;
+    int saves{};
+    app::LibraryDocuments documents{repository, [&](const auto&) {
+                                        ++saves;
+                                        return true;
+                                    }};
+    {
+        wiola::testing::UnavailableCurrentDirectory unavailable;
+        EXPECT_EQ(documents.open_folder("music").error, app::LibraryDocumentError::invalid);
+    }
+    EXPECT_EQ(saves, 0);
+    EXPECT_TRUE(repository.workspaces().empty());
+}
+#endif
 
 } // namespace
 
