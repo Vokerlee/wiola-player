@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <allocation_failure.hpp>
 #include <wiola/app/playback/comparison_monitor.hpp>
 
 #include <gtest/gtest.h>
@@ -128,3 +129,47 @@ TEST(ComparisonMonitor, InvalidWorkspaceIsRejectedWithoutDereferencingEmptyVersi
     );
     EXPECT_FALSE(monitor.levels().unavailable);
 }
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST(ComparisonMonitor, StartupAllocationFailuresNeverLeaveAnUnconsumedCaptureSubscription)
+{
+    auto workspace = app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    workspace.match_loudness = true;
+    auto alternate = std::make_shared<audio::EqualizerProgram>();
+    alternate->tones.warmth = 3;
+    for (auto& mode : workspace.modes)
+        mode.versions[1] = alternate;
+
+    bool startup_failure{}, recovered{};
+    constexpr std::size_t allocation_search_limit{64};
+    for (std::size_t allocation = 0; allocation < allocation_search_limit; ++allocation) {
+        const auto capture = core::Lease<audio::SpectrumCapture>::make();
+        audio::Stage::configure(capture, {.sample_rate = 48_kHz, .num_channels = 1});
+        app::ComparisonMonitor monitor{capture};
+        bool allocation_threw{};
+        try {
+            wiola::testing::AllocationFailure fail{allocation,
+                wiola::testing::AllocationFailure::Mode::once};
+            monitor.configure(workspace);
+        } catch (const std::bad_alloc&) {
+            allocation_threw = true;
+        }
+
+        if (!allocation_threw && !monitor.levels().unavailable) {
+            recovered = true;
+            monitor.stop();
+            break;
+        }
+        startup_failure = startup_failure || !allocation_threw;
+        std::vector<float> samples(audio::SpectrumFeed::window_frames, .1F);
+        capture->process(samples);
+        audio::SpectrumWindow window;
+        EXPECT_FALSE(capture->feed()->take_latest(window));
+        monitor.configure(workspace);
+        EXPECT_FALSE(monitor.levels().unavailable);
+        monitor.stop();
+    }
+    EXPECT_TRUE(startup_failure);
+    EXPECT_TRUE(recovered);
+}
+#endif

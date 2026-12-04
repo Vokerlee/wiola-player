@@ -159,6 +159,11 @@ endif()
 
 if(TARGET app_playback_preferences_test)
     target_link_libraries(
+        app_comparison_monitor_test
+        PRIVATE wiola_test_allocation_failure
+    )
+
+    target_link_libraries(
         app_playback_preferences_test
         PRIVATE wiola_test_allocation_failure
     )
