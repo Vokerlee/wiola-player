@@ -181,6 +181,26 @@ TEST(TagFilterPanel, UnavailableFiltersStayHiddenWhenRestoredOrPlacedInACustomLa
     EXPECT_TRUE(panel.findChild<QPushButton*>("tagFilterChip")->isVisible());
 }
 
+TEST(TagFilterPanel, EmbeddedNullValuesCannotCreateAFilterOrDiscardTheDraft)
+{
+    wiola::gui::TagFilterPanel panel;
+    auto* key = panel.findChild<QLineEdit*>("tagFilterKey");
+    auto* value = panel.findChild<QLineEdit*>("tagFilterValue");
+    auto* include = panel.findChild<QPushButton*>("includeTagFilter");
+    ASSERT_NE(key, nullptr);
+    ASSERT_NE(value, nullptr);
+    ASSERT_NE(include, nullptr);
+    int edits{};
+    panel.on_edit([&](auto) { ++edits; });
+    const auto invalid = QString::fromUtf8("bad\0tag", 7);
+    key->setText("Mood");
+    value->setText(invalid);
+    include->click();
+    EXPECT_EQ(edits, 0);
+    EXPECT_EQ(key->text(), "Mood");
+    EXPECT_EQ(value->text(), invalid);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
