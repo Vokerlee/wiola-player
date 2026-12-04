@@ -32,6 +32,7 @@
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
+#include <QDragLeaveEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QFrame>
@@ -40,6 +41,7 @@
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QTest>
 #include <QTimer>
 #include <gtest/gtest.h>
@@ -648,6 +650,82 @@ TEST(TrackTableView, ReorderingRejectsMixedOccurrencesAndInvalidDropActions)
     EXPECT_FALSE(invalid.isAccepted());
     EXPECT_TRUE(table.findChild<QFrame*>("playlistDropIndicator")->isHidden());
     EXPECT_EQ(requests, 0);
+}
+
+TEST(TrackTableView, PerPixelAnchorRestorationPreservesTheVisibleTrackOffset)
+{
+    using namespace wiola::gui;
+    auto rows = reorder_rows();
+    rows.resize(100, rows.front());
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        rows[i].id = wiola::library::PlaylistEntryId{std::to_string(i)};
+    TrackTableView view;
+    view.setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    view.resize(view.sizeHint().width(),
+        view.horizontalHeader()->height() + view.verticalHeader()->defaultSectionSize() * 2);
+    view.show_rows(rows);
+    view.show();
+    QApplication::processEvents();
+    const auto index = view.model()->index(1, 0);
+    view.scrollTo(index, QAbstractItemView::PositionAtTop);
+    view.verticalScrollBar()->setValue(view.verticalScrollBar()->value() + view.rowHeight(1) / 2);
+    const auto saved = view.capture_browser_state();
+    ASSERT_TRUE(saved.anchor);
+    ASSERT_GT(view.verticalScrollBar()->value(), 0);
+    ASSERT_LT(saved.anchor_offset, 0);
+
+    view.verticalScrollBar()->setValue(0);
+    view.restore_browser_state(saved);
+    view.finish_browser_restore();
+    const auto restored = view.capture_browser_state();
+    EXPECT_EQ(restored.anchor, saved.anchor);
+    EXPECT_EQ(restored.anchor_offset, saved.anchor_offset);
+}
+
+TEST(TrackTableView, FilteringAwayTheKeyboardCurrentTrackClearsItsCurrentIndex)
+{
+    using namespace wiola::gui;
+    TrackTableView view;
+    const auto rows = reorder_rows();
+    view.show_rows(rows);
+    view.setCurrentIndex(view.model()->index(0, 0));
+    ASSERT_TRUE(view.currentIndex().isValid());
+
+    TrackViewState filtered;
+    filtered.query.title = "not present";
+    view.set_view_state(filtered);
+    EXPECT_FALSE(view.currentIndex().isValid());
+    EXPECT_TRUE(view.chosen_rows().empty());
+    EXPECT_EQ(view.visible_count(), 0);
+}
+
+TEST(TrackTableView, LeavingAnAcceptedDragClearsItsInsertionFeedbackWithoutSubmitting)
+{
+    using namespace wiola::gui;
+    TrackTableView view;
+    view.set_capabilities(TrackCapabilities::playlist());
+    auto rows = reorder_rows();
+    view.show_rows(rows);
+    view.show();
+    QApplication::processEvents();
+    TrackReorderData data{view, {std::get<wiola::library::PlaylistEntryId>(rows.front().id)}};
+    const auto point = view.visualRect(view.model()->index(1, 0)).center();
+    QDragEnterEvent enter{point, Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier};
+    QApplication::sendEvent(view.viewport(), &enter);
+    ASSERT_TRUE(enter.isAccepted());
+    QDragMoveEvent move{point, Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier};
+    QApplication::sendEvent(view.viewport(), &move);
+    auto* indicator = view.findChild<QFrame*>("playlistDropIndicator");
+    ASSERT_NE(indicator, nullptr);
+    ASSERT_FALSE(indicator->isHidden());
+
+    int submitted{};
+    QObject::connect(&view, &TrackTableView::reorder_requested, [&](auto) { ++submitted; });
+    QDragLeaveEvent leave;
+    QApplication::sendEvent(view.viewport(), &leave);
+    EXPECT_TRUE(indicator->isHidden());
+    EXPECT_EQ(submitted, 0);
+    EXPECT_EQ(view.displayed_rows().size(), rows.size());
 }
 
 } // namespace
