@@ -416,6 +416,27 @@ TEST_F(PlaybackPreferencesPolicy, ToneEditsKeepManualBandsAndMetersRemainAvailab
     EXPECT_FALSE(playback.equalizer_settings().preserve_volume);
 }
 
+TEST_F(PlaybackPreferencesPolicy,
+    InvalidPresetsAndUnavailableBandQueriesCannotChangeAcceptedSettings)
+{
+    app::EqualizerControl control{playback, store};
+    const auto accepted = control.workspace();
+    const auto writes = store.writes;
+    auto invalid = control.program();
+    invalid.count = invalid.bands.size() + 1;
+    EXPECT_FALSE(control.load_preset(invalid));
+    EXPECT_EQ(control.workspace(), accepted);
+    EXPECT_EQ(store.writes, writes);
+
+    const auto route = control.program();
+    for (std::size_t band = 0; band < route.count; ++band)
+        EXPECT_EQ(control.band_center(band), route.bands[band].frequency);
+    EXPECT_EQ(control.band_center(route.count), units::Frequency{});
+    const units::Frequency frequency{1000};
+    EXPECT_EQ(playback.equalizer_response_db(frequency),
+        playback.equalizer_response_db(frequency, 0));
+}
+
 } // namespace
 
 TEST_F(PlaybackPreferencesPolicy, CompleteProgramsArePersistedAndRejectedAfterShutdown)
