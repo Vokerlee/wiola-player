@@ -34,17 +34,29 @@ add_subdirectory(projection)
 
 add_subdirectory(widgets)
 
+wiola_add_library(wiola_desktop_session SOURCES desktop_session.cpp)
+
+target_include_directories(
+    wiola_desktop_session
+    PUBLIC "${PROJECT_SOURCE_DIR}/src"
+)
+
+target_link_libraries(
+    wiola_desktop_session
+    PRIVATE wiola::qt_widgets wiola_player_application wiola_queue_migration
+)
+
 add_executable(wiola-player main.cpp)
 
 target_link_libraries(
     wiola-player
     PRIVATE
         wiola_coverage
-        wiola::qt_widgets
+        wiola_desktop_session
+        Qt6::Widgets
         wiola_player_application
         wiola::ffmpeg
         wiola::audio_miniaudio
-        wiola_queue_migration
         wiola_sanitizer
         wiola_warnings
 )

@@ -18,16 +18,14 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <qt/application/library/queue_library_migration.hpp>
+#include "desktop_session.hpp"
+
 #include <qt/application/player_application.hpp>
-#include <qt/localization/localization.hpp>
-#include <qt/widgets/shell/main_window.hpp>
 #include <wiola/audio/miniaudio/device.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/version.hpp>
 
 #include <QApplication>
-#include <QDebug>
 #include <QSettings>
 
 #include <iostream>
@@ -73,28 +71,5 @@ int main(int argc, char** argv)
     const QApplication app{argc, argv};
 
     QSettings settings{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"};
-    auto localization = std::make_shared<wiola::gui::Localization>(settings);
-    const wiola::app::QueueLibraryMigration migration{settings};
-
-    if (migration.migrate(settings) != wiola::persistence::qt::LibraryStoreResult{})
-        qWarning("Could not migrate the queued tracks into the library");
-
-    wiola::app::PlayerApplication player{desktop_runtime()};
-    wiola::gui::MainWindow window{player.playback(), player.library(), player.preferences(),
-        localization};
-
-    player.observe(
-        window, [&window](const auto& presentation) { window.update_after_pump(presentation); },
-        [&window] { window.refresh(); }
-    );
-    window.show();
-
-    const int result = QApplication::exec();
-
-    if (!player.shutdown()) {
-        qCritical("Could not flush player data during shutdown");
-        return 1;
-    }
-
-    return result;
+    return wiola::app::run_desktop_session(settings, desktop_runtime());
 }
