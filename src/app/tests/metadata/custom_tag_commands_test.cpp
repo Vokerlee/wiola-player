@@ -19,6 +19,7 @@
  */
 
 #include <app/metadata/custom_tag_commands.hpp>
+#include <fakes/repository.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/tags.hpp>
 
@@ -170,6 +171,36 @@ TEST_F(CustomTagCommands, InvalidEditAndRemoveCommandsNeverPersistOrChangeExisti
     }
     EXPECT_EQ(*repository.track(media), before);
     EXPECT_EQ(saves, 2);
+}
+
+TEST(CustomTagRepository, RefusedMutationsDoNotSaveOrLosePreviouslyAcceptedTags)
+{
+    using namespace wiola;
+    wiola::testing::ForwardingRepository repository;
+    library::TrackRecord track;
+    track.id = {"media"};
+    track.tags = {
+        {.id = {"tag"}, .key = "Mood", .value = "Calm"}
+    };
+    ASSERT_TRUE(repository.put_track(track));
+    int saves{};
+    app::CustomTagCommands commands{repository, [&](const auto&) {
+                                        ++saves;
+                                        return true;
+                                    }};
+
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::add_tag;
+    EXPECT_EQ(commands.add(track.id, "Genre", "Jazz").error, app::CustomTagError::invalid_value);
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::track;
+    EXPECT_EQ(commands.edit(track.id, track.tags.front().id, "Mood", "Loud").error,
+        app::CustomTagError::invalid_value);
+    EXPECT_EQ(*repository.track(track.id), track);
+
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::remove_tag;
+    EXPECT_EQ(commands.remove(track.id, track.tags.front().id).error,
+        app::CustomTagError::missing_tag);
+    EXPECT_EQ(*repository.track(track.id), track);
+    EXPECT_EQ(saves, 0);
 }
 
 } // namespace
