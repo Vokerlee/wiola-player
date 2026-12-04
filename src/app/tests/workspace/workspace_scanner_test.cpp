@@ -421,4 +421,45 @@ TEST(WorkspaceScanner, InvalidLimitsAndObserverFailuresCannotClaimSuccessfulComp
     EXPECT_EQ(captured.batches.back().error, app::WorkspaceScanError::io);
 }
 
+TEST(WorkspaceScanner, RestartsJoinThePreviousScanAndIgnoreThePlayersOwnStagedOutputs)
+{
+    wiola::testing::TemporaryDirectory directory;
+    file(directory.path() / "song.wav");
+    file(directory.path() / "song.wiola-writing.wav");
+    wiola::app::WorkspaceScanner scanner;
+    ScanCapture first;
+    const wiola::library::WorkspaceRecord workspace{.id = {"folder"},
+        .root = directory.path(),
+        .recursive = false};
+    scanner.start(workspace, {".wav"}, [&](auto batch) { first.accept(std::move(batch)); });
+    ASSERT_TRUE(first.wait());
+
+    ScanCapture second;
+    scanner.start(workspace, {".wav"}, [&](auto batch) { second.accept(std::move(batch)); });
+    ASSERT_TRUE(second.wait());
+    scanner.stop();
+    std::vector<std::filesystem::path> paths;
+    for (const auto& batch : second.batches)
+        for (const auto& entry : batch.entries)
+            paths.push_back(entry.location);
+    EXPECT_EQ(paths, (std::vector{directory.path() / "song.wav"}));
+}
+
+#ifndef _WIN32
+TEST(WorkspaceScanner, BrokenDirectoryEntryReportsIoInsteadOfClaimingACompleteScan)
+{
+    wiola::testing::TemporaryDirectory directory;
+    const auto link = directory.path() / "loop";
+    std::filesystem::create_symlink("loop", link);
+    wiola::app::WorkspaceScanner scanner;
+    ScanCapture captured;
+    scanner.start({.id = {"folder"}, .root = directory.path(), .recursive = false}, {".wav"},
+        [&](auto batch) { captured.accept(std::move(batch)); });
+    ASSERT_TRUE(captured.wait());
+    scanner.stop();
+    EXPECT_EQ(captured.batches.back().status, wiola::app::WorkspaceScanStatus::failed);
+    EXPECT_EQ(captured.batches.back().error, wiola::app::WorkspaceScanError::io);
+}
+#endif
+
 } // namespace
