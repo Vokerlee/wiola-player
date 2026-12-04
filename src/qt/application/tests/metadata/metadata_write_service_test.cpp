@@ -408,6 +408,111 @@ TEST(MetadataWriteService, ValidationDriverFailuresRetainSourceAndTerminateEachA
     }
 }
 
+TEST(MetadataWriteService, ReentrantHandoffReloadAndRestoreMayReleaseTheServiceSafely)
+{
+    using namespace wiola;
+    enum class CloseAt {
+        handoff,
+        reloading,
+        restoring,
+    };
+
+    for (const auto close_at : {CloseAt::handoff, CloseAt::reloading, CloseAt::restoring}) {
+        SCOPED_TRACE(static_cast<int>(close_at));
+        QTemporaryDir directory;
+        const auto source = platform::qt::QtPathAdapter::from_qt(directory.filePath("source.mp3"));
+        std::filesystem::copy_file(std::filesystem::path{WIOLA_TEST_DATA_DIR} / "tone.mp3", source);
+        const auto before = media::fingerprint_media(source);
+        library::InMemoryRepository repository;
+        library::TrackRecord track;
+        track.id = {"media"};
+        track.locations = {source};
+        ASSERT_TRUE(repository.put_track(track));
+        auto edit = app::MetadataEditSession::capture({repository.track(track.id)});
+        library::StandardMetadataPatch patch;
+        patch.title = "Replacement title";
+        edit.set_draft(patch);
+        auto replacement = media::native_file_replacement(media::fingerprint_media);
+        std::unique_ptr<app::MetadataWriteService> service;
+        service = std::make_unique<app::MetadataWriteService>(
+            *QCoreApplication::instance(), codec::ffmpeg::make_provider(), repository, *replacement,
+            [](const auto&) { return true; },
+            [&](const auto& result) {
+                if (close_at == CloseAt::reloading &&
+                    result.stage == app::MetadataWriteStage::reloading)
+                    service.reset();
+            }
+        );
+        service->set_handoff([&](const auto&) -> app::MetadataWriteService::Restore {
+            if (close_at == CloseAt::handoff) {
+                service.reset();
+                return {};
+            }
+            return [&] {
+                if (close_at == CloseAt::restoring)
+                    service.reset();
+            };
+        });
+
+        ASSERT_EQ(service->submit(edit).size(), 1);
+        ASSERT_TRUE(pump([&] { return !service; }));
+        if (close_at == CloseAt::restoring)
+            EXPECT_NE(media::fingerprint_media(source), before);
+        else
+            EXPECT_EQ(media::fingerprint_media(source), before);
+        QCoreApplication::processEvents();
+        EXPECT_EQ(service, nullptr);
+    }
+}
+
+TEST(MetadataWriteService, FailedCatalogAcceptanceAfterCommitExplainsThatTheSourceWasModified)
+{
+    using namespace wiola;
+    for (const bool remove_record : {false, true}) {
+        SCOPED_TRACE(remove_record);
+        QTemporaryDir directory;
+        const auto source = platform::qt::QtPathAdapter::from_qt(directory.filePath("source.mp3"));
+        std::filesystem::copy_file(std::filesystem::path{WIOLA_TEST_DATA_DIR} / "tone.mp3", source);
+        const auto before = media::fingerprint_media(source);
+        library::InMemoryRepository repository;
+        library::TrackRecord track;
+        track.id = {"media"};
+        track.locations = {source};
+        ASSERT_TRUE(repository.put_track(track));
+        auto edit = app::MetadataEditSession::capture({repository.track(track.id)});
+        library::StandardMetadataPatch patch;
+        patch.title = "Replacement title";
+        edit.set_draft(patch);
+        auto replacement = media::native_file_replacement(media::fingerprint_media);
+        std::vector<app::MetadataWriteResult> terminal;
+        app::MetadataWriteService service{*QCoreApplication::instance(),
+            codec::ffmpeg::make_provider(), repository, *replacement,
+            [](const auto&) { return false; },
+            [&](const auto& result) {
+                if (remove_record && result.stage == app::MetadataWriteStage::reloading)
+                    EXPECT_TRUE(repository.replace_all({}, {}, {}));
+                if (result.stage == app::MetadataWriteStage::failed)
+                    terminal.push_back(result);
+            }};
+
+        ASSERT_EQ(service.submit(edit).size(), 1);
+        ASSERT_TRUE(pump([&] { return !terminal.empty(); }));
+        EXPECT_EQ(terminal.size(), 1);
+        EXPECT_TRUE(terminal.front().outcome.source_modified);
+        EXPECT_EQ(terminal.front().outcome.error, media::MetadataWriteError::io);
+        EXPECT_NE(media::fingerprint_media(source), before);
+        if (remove_record) {
+            EXPECT_EQ(repository.track(track.id), nullptr);
+            EXPECT_NE(terminal.front().outcome.detail.find("removed"), std::string::npos);
+        } else {
+            ASSERT_NE(repository.track(track.id), nullptr);
+            EXPECT_TRUE(repository.track(track.id)->embedded.title.empty());
+            EXPECT_NE(terminal.front().outcome.detail.find("accepting"), std::string::npos);
+        }
+        service.stop();
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
