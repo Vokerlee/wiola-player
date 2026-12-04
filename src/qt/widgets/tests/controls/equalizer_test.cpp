@@ -34,7 +34,9 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QDoubleSpinBox>
+#include <QFile>
 #include <QFileDialog>
 #include <QFocusEvent>
 #include <QImage>
@@ -796,7 +798,7 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
         }
     } unavailable;
 
-    app::EqualizerControl editing{playback, unavailable};
+    app::EqualizerControl editing{playback, unavailable, &presets};
     EqualizerPanel panel{editing, nullptr};
     panel.show();
     show_advanced(panel);
@@ -811,6 +813,15 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, origin);
     QTest::mouseMove(graph, origin + QPoint{15, -15});
     QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, origin + QPoint{15, -15});
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    choice->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
+    EXPECT_EQ(editing.program().count, 0);
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+
+    find<QSlider>(panel, "equalizerBass")->setValue(25);
+    EXPECT_FLOAT_EQ(editing.program().tones.bass, 2.5F);
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
 }
 
@@ -1219,4 +1230,158 @@ TEST_F(EqualizerUi, RussianListeningLabelsSwitchWithoutEditingAudio)
     EXPECT_EQ(find<QToolButton>(panel, "equalizerAdvancedBands")->text(),
         QString::fromUtf8("Настройка полос"));
     EXPECT_EQ(control.workspace(), before);
+}
+
+namespace {
+
+class PresetWriteFailureStore final : public app::EqualizerPresetStore {
+public:
+    std::vector<app::EqualizerPreset> values;
+    bool fail{false};
+
+    std::vector<app::EqualizerPreset> read_presets(float) const override { return values; }
+
+    bool write_presets(const std::vector<app::EqualizerPreset>& proposed) override
+    {
+        if (fail)
+            throw std::runtime_error{"preset storage unavailable"};
+        values = proposed;
+        return true;
+    }
+};
+
+} // namespace
+
+TEST_F(EqualizerUi, PresetPersistenceExceptionsKeepThePreviousLibraryAndSound)
+{
+    PresetWriteFailureStore store;
+    store.values = {
+        {.name = "Original",
+         .program = std::make_shared<const audio::EqualizerProgram>(control.program())}
+    };
+    app::EqualizerPresets library{store, control.max_band_gain()};
+    app::EqualizerControl editing{playback, writer, &library};
+    EqualizerPanel panel{editing, nullptr};
+    panel.show();
+    const auto before = editing.workspace();
+    find<QPushButton>(panel, "equalizerManagePresets")->click();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    choice->setCurrentIndex(choice->findData("Original"));
+    auto* name = find<QLineEdit>(panel, "equalizerPresetName");
+    store.fail = true;
+
+    for (const auto* command :
+        {"equalizerSavePreset", "equalizerRenamePreset", "equalizerDeletePreset"}) {
+        name->setText("New name");
+        find<QPushButton>(panel, command)->click();
+        EXPECT_EQ(library.values().size(), 1);
+        EXPECT_NE(library.find("Original"), nullptr);
+        EXPECT_EQ(editing.workspace(), before);
+        EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not save"));
+        choice->setCurrentIndex(choice->findData("Original"));
+    }
+}
+
+TEST_F(EqualizerUi, RejectedPresetAndToneCommandsRestoreTheAcceptedControls)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    const auto before = control.workspace();
+    playback.stop_accepting();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    choice->setCurrentIndex(0);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 0)));
+    EXPECT_EQ(control.workspace(), before);
+    choice->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not apply"));
+
+    find<QSlider>(panel, "equalizerBass")->setValue(20);
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_EQ(find<QSlider>(panel, "equalizerBass")->value(), 0);
+    find<QCheckBox>(panel, "equalizerKeepVolume")->setChecked(false);
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_TRUE(find<QCheckBox>(panel, "equalizerKeepVolume")->isChecked());
+}
+
+TEST_F(EqualizerUi, StaleSelectedBandCannotLatchAudition)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    show_advanced(panel);
+    auto* listen = find<QPushButton>(panel, "equalizerAudition");
+    ASSERT_TRUE(listen->isEnabled());
+    ASSERT_TRUE(control.apply_program({}));
+    ASSERT_TRUE(QMetaObject::invokeMethod(listen, "pressed"));
+
+    EXPECT_FALSE(control.auditioning());
+    EXPECT_FALSE(listen->isDown());
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Select an enabled band"));
+}
+
+TEST_F(EqualizerUi, InvalidPresetImportsAndCancelledExportsKeepTheWorkingSound)
+{
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+#elif defined(__SANITIZE_THREAD__)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+    PresetWriteFailureStore store;
+    const app::EqualizerPreset original{.name = "Original",
+        .program = std::make_shared<const audio::EqualizerProgram>(control.program())};
+    store.values = {original};
+    app::EqualizerPresets library{store, control.max_band_gain()};
+    app::EqualizerControl editing{playback, writer, &library};
+    EqualizerPanel panel{editing, nullptr};
+    panel.show();
+    find<QPushButton>(panel, "equalizerManagePresets")->click();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    auto* status = find<QLabel>(panel, "equalizerStatus");
+    const auto before = editing.workspace();
+    find<QPushButton>(panel, "equalizerExportPreset")->click();
+    EXPECT_TRUE(status->text().contains("Select a saved preset"));
+    choice->setCurrentIndex(choice->findData("Original"));
+    {
+        wiola::testing::ModalAnswer<QFileDialog> cancel{[](auto& dialog) { dialog.reject(); }};
+        find<QPushButton>(panel, "equalizerExportPreset")->click();
+    }
+    const auto path = data_.filePath("incoming.wiola-eq.json");
+    {
+        QFile invalid{path};
+        ASSERT_TRUE(invalid.open(QIODevice::WriteOnly));
+        invalid.write("not a preset");
+    }
+    const auto choose = [&path](QFileDialog& dialog) {
+        dialog.selectFile(path);
+        static_cast<QDialog&>(dialog).accept();
+    };
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{choose};
+        find<QPushButton>(panel, "equalizerImportPreset")->click();
+    }
+    EXPECT_TRUE(status->text().contains("not a supported EQ preset"));
+    auto imported = original;
+    imported.name = "Imported";
+    ASSERT_TRUE(platform::qt::EqualizerPresetFile::write(path, imported, control.max_band_gain()));
+    store.fail = true;
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{choose};
+        find<QPushButton>(panel, "equalizerImportPreset")->click();
+    }
+    EXPECT_TRUE(status->text().contains("Could not save"));
+    const auto output = data_.filePath("export.wiola-eq.json");
+    choice->setCurrentIndex(choice->findData("Original"));
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{[&](QFileDialog& dialog) {
+            dialog.selectFile(output);
+            static_cast<QDialog&>(dialog).accept();
+            QDir{}.mkdir(output);
+        }};
+        find<QPushButton>(panel, "equalizerExportPreset")->click();
+    }
+    EXPECT_TRUE(status->text().contains("Could not export"));
+    EXPECT_EQ(editing.workspace(), before);
+    EXPECT_EQ(library.values().size(), 1);
 }
