@@ -45,6 +45,7 @@ add_library(
     equalizer_control.cpp
     equalizer_history.cpp
     spectrum_monitor.cpp
+    comparison_monitor.cpp
 )
 
 add_library(wiola::playback_service ALIAS wiola_playback_service)
@@ -70,6 +71,7 @@ wiola_target_headers(
         equalizer_control.hpp
         equalizer_history.hpp
         spectrum_monitor.hpp
+        comparison_monitor.hpp
 )
 
 wiola_apply_build_controls(wiola_playback_service)

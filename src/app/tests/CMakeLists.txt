@@ -130,6 +130,7 @@ if(TARGET wiola_playback_service)
         ITEMS
             playback_service
             playback_preferences
+            comparison_monitor
             equalizer_history
             equalizer_presets
     )

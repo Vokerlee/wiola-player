@@ -106,3 +106,14 @@ while shutting down, so releasing a gesture cannot leave a preview latched.
 
 Completing an unchanged gesture performs no settings write and keeps the redo branch intact.
 Selecting a band alone therefore cannot migrate preferences or manufacture an undo action.
+
+`ComparisonMonitor` owns an optional worker and a dedicated transparent capture;
+it never competes with the spectrum display for its single-consumer feed. The
+worker renders A and B against identical fresh source frames, after their peak
+protection, and measures three-second K-weighted loudness. It attenuates only:
+gᵢ = 10^((min(Lₐ,Lᵦ) − Lᵢ)/20). It does not normalize the song to a target LUFS.
+Identical versions and disabled matching require no worker. Immutable curve
+snapshots exclude the active-slot selection, so switching A/B reuses measurements.
+Changed curves, source epochs or missing capture intervals reset analysis. Stale
+results are never applied. All rendering, allocating and loudness analysis here
+happen on the worker; the playback callback only publishes preallocated PCM.
