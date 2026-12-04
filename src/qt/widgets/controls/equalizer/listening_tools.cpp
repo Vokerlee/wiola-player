@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The window a listener shapes the sound from.
+ * @brief Simple tone controls and live equalizer measurements.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -129,8 +129,8 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
     for (auto* check : {preserve_, match_})
         connect(check, &QCheckBox::toggled, this, [this] {
             run([this] {
-                static_cast<void>(control_.set_options(preserve_->isChecked(),
-                    match_->isChecked()));
+                if (!control_.set_options(preserve_->isChecked(), match_->isChecked()))
+                    emit failed(Text::tr("Could not apply these filter settings."));
             });
         });
 
@@ -147,6 +147,7 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
         Text::bind(*meter, &QWidget::setAccessibleName, [label] { return label->text(); });
         meters_[index] = meter;
         levels_[index] = new QLabel{this};
+        levels_[index]->setObjectName(index == 0 ? "equalizerInputLevel" : "equalizerOutputLevel");
 
         metering->addWidget(label, static_cast<int>(index), 0);
         metering->addWidget(meter, static_cast<int>(index), 1);
@@ -161,8 +162,6 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
     connect(clear, &QPushButton::clicked, this, [this] {
         const auto readings = control_.readings();
         clip_baselines_ = {readings.input.overloads, readings.output.overloads};
-        for (auto& clock : clocks_)
-            clock.invalidate();
         poll();
     });
     Text::on_change(*this, [this] {
@@ -209,6 +208,8 @@ void EqualizerListeningTools::poll()
         if (level.epoch != epochs_[index]) {
             epochs_[index] = level.epoch;
             clip_baselines_[index] = 0;
+            sequences_[index] = 0;
+            clocks_[index].invalidate();
         }
         if (level.sequence != sequences_[index]) {
             sequences_[index] = level.sequence;
@@ -224,22 +225,27 @@ void EqualizerListeningTools::poll()
                       .arg(locale().toString(audio::LevelSnapshot::dbfs(level.held_peak), 'f', 1),
                           locale().toString(audio::LevelSnapshot::dbfs(level.rms), 'f', 1),
                           clipping ? Text::tr(" · Overload") : QString{})
-                : Text::tr("No audio"));
+                : Text::tr("No audio") + (clipping ? Text::tr(" · Overload") : QString{}));
         levels_[index]->setAccessibleName(levels_[index]->text());
     }
     protection_->setText(Text::tr("Peak protection: %1 dB reduction")
             .arg(locale().toString(reading.reduction_db, 'f', 1)));
-    bool different{false};
     const auto& comparison = control_.workspace().modes[static_cast<std::size_t>(control_.mode())];
-    different = *comparison.versions[0] != *comparison.versions[1];
-    comparison_->setText(!match_->isChecked() ? QString{}
-            : !different                      ? Text::tr("A/B are identical")
-            : reading.comparison.unavailable  ? Text::tr("Matching unavailable")
-            : reading.comparison.ready
-            ? Text::tr("Matched · %1 dB")
-                  .arg(locale().toString(20 * std::log10(std::max(reading.comparison_gain, 1e-12F)),
-                      'f', 1))
-            : Text::tr("Listening to match…"));
+    QString status;
+
+    if (match_->isChecked()) {
+        if (*comparison.versions[0] == *comparison.versions[1])
+            status = Text::tr("A/B are identical");
+        else if (reading.comparison.unavailable)
+            status = Text::tr("Matching unavailable");
+        else if (reading.comparison.ready) {
+            const double trim_db = 20 * std::log10(std::max(reading.comparison_gain, 1e-12F));
+            status = Text::tr("Matched · %1 dB").arg(locale().toString(trim_db, 'f', 1));
+        } else
+            status = Text::tr("Listening to match…");
+    }
+
+    comparison_->setText(status);
 }
 
 } // namespace wiola::gui

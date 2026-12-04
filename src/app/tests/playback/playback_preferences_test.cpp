@@ -467,11 +467,12 @@ TEST(SpectrumMonitor, PublishesSpectraAndStopsBeforeReleasingCaptureDependencies
     const auto first = monitor.snapshot();
     EXPECT_NEAR(first->before->bins[0].dbfs(), 20.0 * std::log10(0.25), 1e-6);
 
+    monitor.set_smoothing(false);
     samples.assign(samples.size(), 0.5F);
     before->process(samples);
     after->process(samples);
     ASSERT_TRUE(wait_for([&] { return monitor.snapshot()->revision > first->revision; }));
-    EXPECT_GT(monitor.snapshot()->before->bins[0].power, first->before->bins[0].power);
+    EXPECT_NEAR(monitor.snapshot()->before->bins[0].power, .25, 1e-8);
 
     before->reset();
     after->reset();
@@ -480,6 +481,7 @@ TEST(SpectrumMonitor, PublishesSpectraAndStopsBeforeReleasingCaptureDependencies
         return view && !view->before && !view->after;
     }));
 
+    EXPECT_GT(monitor.snapshot()->discontinuity, first->discontinuity);
     audio::Stage::configure(before, {.sample_rate = units::Frequency{44100.0}, .num_channels = 1});
     audio::Stage::configure(after, {.sample_rate = units::Frequency{44100.0}, .num_channels = 1});
     before->process(samples);

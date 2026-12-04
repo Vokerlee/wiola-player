@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Lift and cut, one band at a time.
+ * @brief K-weighted short-term loudness measurement.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -32,6 +32,7 @@ namespace wiola::audio {
 /// One analysis owner; configure may allocate, process and reset never allocate.
 class LoudnessMeter {
 public:
+    [[nodiscard]] static bool supports(pcm::StreamSpec spec) noexcept;
     explicit LoudnessMeter(pcm::StreamSpec spec);
     ~LoudnessMeter();
     void reset() noexcept;

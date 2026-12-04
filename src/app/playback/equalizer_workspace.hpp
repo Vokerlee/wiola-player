@@ -41,7 +41,7 @@ struct EqualizerComparison {
 struct EqualizerWorkspace {
     std::array<EqualizerComparison, audio::EqualizerSettings::mode_count> modes;
     bool preserve_volume{true};
-    bool match_loudness{true};
+    bool match_loudness{false};
 
     [[nodiscard]] static EqualizerWorkspace from_settings(const audio::EqualizerSettings& settings);
     [[nodiscard]] audio::EqualizerSettings effective_settings() const noexcept;

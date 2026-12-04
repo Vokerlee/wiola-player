@@ -40,6 +40,7 @@ TEST(ComparisonMonitor, MeasuresBothCurvesOnTheSameSourceAndInvalidatesEditsAndS
     audio::Stage::configure(capture, spec);
     app::ComparisonMonitor monitor{capture};
     auto workspace = app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    workspace.match_loudness = true;
     auto louder = std::make_shared<audio::EqualizerProgram>();
     louder->tones.warmth = 6;
     for (auto& mode : workspace.modes)
@@ -78,8 +79,8 @@ TEST(ComparisonMonitor, IdenticalProgramsAndShutdownNeedNoAnalysis)
 {
     const auto capture = core::Lease<audio::SpectrumCapture>::make();
     app::ComparisonMonitor monitor{capture};
-    const auto workspace =
-        app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    auto workspace = app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    workspace.match_loudness = true;
     monitor.configure(workspace);
     EXPECT_FALSE(monitor.levels().ready);
     monitor.stop();
@@ -88,3 +89,42 @@ TEST(ComparisonMonitor, IdenticalProgramsAndShutdownNeedNoAnalysis)
 }
 
 } // namespace
+
+TEST(ComparisonMonitor, UnsupportedStreamsDoNotPoisonTheNextTrack)
+{
+    const auto capture = core::Lease<audio::SpectrumCapture>::make();
+    audio::Stage::configure(capture, {.sample_rate = 4_kHz, .num_channels = 1});
+    app::ComparisonMonitor monitor{capture};
+    auto workspace = app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    workspace.match_loudness = true;
+    auto edited = std::make_shared<audio::EqualizerProgram>();
+    edited->tones.bass = 1;
+    for (auto& mode : workspace.modes)
+        mode.versions[1] = edited;
+    monitor.configure(workspace);
+    std::vector<float> pcm(audio::SpectrumFeed::window_frames, .1F);
+    capture->process(pcm);
+    const auto wait_for = [](auto predicate) {
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+        while (!predicate() && std::chrono::steady_clock::now() < limit)
+            std::this_thread::sleep_for(std::chrono::milliseconds{2});
+        return predicate();
+    };
+    ASSERT_TRUE(wait_for([&] { return monitor.levels().unavailable; }));
+    audio::Stage::configure(capture, {.sample_rate = 48_kHz, .num_channels = 1});
+    capture->process(pcm);
+    EXPECT_TRUE(wait_for([&] { return !monitor.levels().unavailable; }));
+    EXPECT_FALSE(monitor.levels().ready);
+}
+
+TEST(ComparisonMonitor, InvalidWorkspaceIsRejectedWithoutDereferencingEmptyVersions)
+{
+    const auto capture = core::Lease<audio::SpectrumCapture>::make();
+    app::ComparisonMonitor monitor{capture};
+    monitor.configure({});
+    EXPECT_TRUE(monitor.levels().unavailable);
+    monitor.configure(
+        app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}))
+    );
+    EXPECT_FALSE(monitor.levels().unavailable);
+}

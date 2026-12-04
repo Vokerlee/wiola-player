@@ -1122,3 +1122,101 @@ TEST_F(EqualizerUi, WidthHandlesAndSelectedBandResetAreUndoableAndKeepOtherBands
     graph->set_spectrum({}, {});
     EXPECT_FALSE(graph->grab().isNull());
 }
+
+TEST_F(EqualizerUi, PlaybackMetersAndMeasuredComparisonWorkWithoutLiveSpectrum)
+{
+    auto route = control.program();
+    route = {};
+    ASSERT_TRUE(control.apply_program(route));
+    ASSERT_TRUE(control.copy_comparison());
+    ASSERT_TRUE(control.select_comparison(1));
+    route.tones.warmth = 6;
+    ASSERT_TRUE(control.apply_program(route));
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    find<QCheckBox>(panel, "equalizerSpectrumEnabled")->setChecked(false);
+    find<QCheckBox>(panel, "equalizerMatchVolume")->setChecked(true);
+    open_tone(playback);
+    for (int block = 0; block < 140 && !control.readings().comparison.ready; ++block) {
+        device.advance(audio::SpectrumFeed::hop_frames);
+        playback.pump();
+        QTest::qWait(25);
+    }
+    playback.pump();
+    const auto reading = control.readings();
+    ASSERT_TRUE(reading.comparison.ready);
+    EXPECT_LT(reading.comparison_gain, 1);
+    EXPECT_GT(reading.input.rms, 0);
+    EXPECT_GT(reading.output.rms, 0);
+    EXPECT_FALSE(control.spectrum());
+    ASSERT_TRUE(await_gui([&] {
+        return find<QLabel>(panel, "equalizerMatchStatus")->text().contains("Matched");
+    }));
+    EXPECT_GT(find<QProgressBar>(panel, "equalizerInputMeter")->value(), -600);
+
+    find<QCheckBox>(panel, "equalizerMatchVolume")->setChecked(false);
+    EXPECT_EQ(control.readings().comparison_gain, 1);
+    auto boosted = control.program();
+    boosted.count = 1;
+    boosted.bands[0] = {.id = {1}, .frequency = units::Frequency{1000}, .gain_db = 12};
+    ASSERT_TRUE(control.apply_program(boosted));
+    playback.set_volume(playback.volume_policy().max_boost);
+    device.advance();
+    const auto overloaded = control.readings();
+    EXPECT_GT(overloaded.output.overloads, 0);
+    QTest::qWait(50);
+    ASSERT_TRUE(await_gui([&] {
+        return find<QLabel>(panel, "equalizerOutputLevel")->text().contains("Overload");
+    }));
+    find<QPushButton>(panel, "equalizerClearPeaks")->click();
+    EXPECT_FALSE(find<QLabel>(panel, "equalizerOutputLevel")->text().contains("Overload"));
+    find<QCheckBox>(panel, "equalizerMatchVolume")->setChecked(false);
+    EXPECT_EQ(control.readings().comparison_gain, 1);
+    EXPECT_EQ(control.program().tones.warmth, 6);
+    playback.stop();
+}
+
+TEST_F(EqualizerUi, SpectrumPeakHoldIsOptionalAndClearsWhenDisabled)
+{
+    EqualizerGraph graph;
+    graph.resize(graph.sizeHint());
+    graph.show();
+    auto loud = std::make_shared<audio::Spectrum>();
+    loud->spec = {};
+    loud->bins = {
+        {units::Frequency{100},   .01 },
+        {units::Frequency{1000},  .1  },
+        {units::Frequency{10000}, .001}
+    };
+    auto quiet = std::make_shared<audio::Spectrum>(*loud);
+    for (auto& bin : quiet->bins)
+        bin.power *= 1e-4;
+    graph.set_peak_hold(true);
+    graph.set_spectrum(loud, loud);
+    graph.set_spectrum(quiet, quiet);
+    const auto held = graph.grab().toImage();
+    graph.set_peak_hold(false);
+    const auto live = graph.grab().toImage();
+    EXPECT_NE(held, live);
+    graph.set_spectrum({}, {});
+    EXPECT_FALSE(graph.grab().isNull());
+}
+
+TEST_F(EqualizerUi, RussianListeningLabelsSwitchWithoutEditingAudio)
+{
+    Localization language{settings, {"en"}};
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    const auto before = control.workspace();
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(find<QCheckBox>(panel, "equalizerKeepVolume")->text(),
+        QString::fromUtf8("Сохранять громкость"));
+    EXPECT_EQ(find<QCheckBox>(panel, "equalizerMatchVolume")->text(),
+        QString::fromUtf8("Выровнять громкость A/B"));
+    EXPECT_EQ(find<QToolButton>(panel, "equalizerAdvancedBands")->text(),
+        QString::fromUtf8("Настройка полос"));
+    EXPECT_EQ(control.workspace(), before);
+}

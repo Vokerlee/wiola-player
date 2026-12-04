@@ -495,7 +495,7 @@ mixed output of both banks during the 10 ms edit crossfade, before conversion to
 float; this also protects transition overshoot. Its single linked envelope keeps
 channel balance intact. It adds no lookahead latency. The lock-free reduction
 reading reports actual sample-peak attenuation in dB. It is not true-peak or
-inter-sample protection. See the envelope equations below. The native legacy
+inter-sample protection. See the `PeakGuard` envelope equations. The native legacy
 policy remains available with the option off; the player opts into preservation.
 
 ### Short-term loudness for comparisons
@@ -508,6 +508,23 @@ Q = 0.5003270373238773), bilinearly transformed at the decoded sample rate. The
 high-pass numerator is (1, −2, 1), without denominator normalization of that numerator.
 The implementation follows the design constants also used by libebur128 and
 FFmpeg's `ebur128` filter.
+
+For the shelf, let k = tan(π f₀/fₛ), H = 10^(G/20),
+V = H^0.4996667741545416 and d = 1 + k/Q + k². The normalized coefficients are:
+
+```text
+b₀ = (H + V k/Q + k²)/d
+b₁ = 2(k² − H)/d
+b₂ = (H − V k/Q + k²)/d
+a₁ = 2(k² − 1)/d
+a₂ = (1 − k/Q + k²)/d
+```
+
+For the RLB high pass use its own f₀ and Q, with h = tan(π f₀/fₛ) and
+d = 1 + h/Q + h²: b = (1, −2, 1), a₁ = 2(h² − 1)/d and
+a₂ = (1 − h/Q + h²)/d. Both sections use denominator 1 + a₁z⁻¹ + a₂z⁻².
+These equations make rate conversion explicit; no coefficients are reused across
+sample rates. They implement the frequency weighting before channel energies add.
 
 For weighted mean squares Eᵢ, L = −0.691 + 10 log₁₀(Σ wᵢ Eᵢ) LUFS.
 Front/mono weights are 1, surround weights 1.41 and LFE is excluded. Unknown
@@ -527,3 +544,7 @@ These edges are nominal width controls, not a claim that every filter has the sa
 −3 dB boundary. Audition and graph handles share this geometry. The isolated band
 response uses the same native coefficients as rendering, excluding other bands,
 common tones, preamp, dynamic peak protection and comparison trim.
+
+The comparison consumer queries `LoudnessMeter::supports` before analysis. Unsupported
+sample rates or unknown speaker layouts disable matching only for that stream;
+the next supported stream can recover without restarting the player or worker.

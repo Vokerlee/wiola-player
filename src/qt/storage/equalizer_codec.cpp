@@ -220,7 +220,7 @@ std::shared_ptr<const app::EqualizerWorkspace> decode_equalizer_workspace(const 
         if (root.contains(key) && root.value(key).metaType().id() != QMetaType::Bool)
             return {};
     result->preserve_volume = root.value("preserveVolume", true).toBool();
-    result->match_loudness = root.value("matchLoudness", true).toBool();
+    result->match_loudness = root.value("matchLoudness", false).toBool();
     const auto modes = root.value("modes").toMap();
     for (std::size_t index = 0; index < result->modes.size(); ++index) {
         const auto mode = modes.value(QString::fromLatin1(mode_keys[index])).toMap();

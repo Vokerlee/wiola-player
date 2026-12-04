@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Off-thread loudness comparison of equalizer versions on the same source.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
