@@ -1,4 +1,5 @@
-# LLVM reads mappings directly from instrumented objects, including code no test links.
+# LLVM reads linked images for executables and shared libraries.
+# Static/object libraries retain every instrumented object, including code no test links.
 # Follow the existing instrumentation links instead of maintaining a source/target inventory.
 function(wiola_coverage_targets directory result)
     get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
@@ -33,7 +34,11 @@ set(object_flag)
 foreach(target IN LISTS coverage_targets)
     get_target_property(kind "${target}" TYPE)
 
-    if(kind STREQUAL "EXECUTABLE")
+    if(
+        kind STREQUAL "EXECUTABLE"
+        OR kind STREQUAL "SHARED_LIBRARY"
+        OR kind STREQUAL "MODULE_LIBRARY"
+    )
         set(objects "$<TARGET_FILE:${target}>")
     else()
         set(objects "$<TARGET_OBJECTS:${target}>")
