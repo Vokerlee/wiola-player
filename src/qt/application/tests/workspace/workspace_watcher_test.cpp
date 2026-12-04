@@ -25,6 +25,7 @@
 #include <QEventLoop>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QTimer>
 #include <gtest/gtest.h>
 
 #include <fstream>
@@ -328,6 +329,84 @@ TEST(WorkspaceWatcher, InvalidPoliciesClosedSubscriptionsAndDroppedNativeWatches
     native->change(root);
     watcher.directories_discovered(id, {root}, true, true);
     EXPECT_FALSE(watcher.watch({.id = id, .root = root, .recursive = true}));
+}
+
+TEST(WorkspaceWatcher, DiscoveryRepairsANativeSubscriptionDroppedWithoutANotification)
+{
+    QTemporaryDir directory;
+    const auto root = wiola::platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto child = root / "child";
+    std::filesystem::create_directory(child);
+    auto backend = std::make_unique<FakeWatchBackend>();
+    auto* native = backend.get();
+    wiola::app::WorkspaceWatcher watcher{std::move(backend),
+        {.debounce = std::chrono::milliseconds{0}}};
+    const wiola::library::WorkspaceId id{"workspace"};
+    ASSERT_TRUE(watcher.watch({.id = id, .root = root, .recursive = true}));
+    watcher.directories_discovered(id, {root, child}, true, true);
+
+    native->installed.erase(child);
+    watcher.scan_started(id);
+    watcher.directories_discovered(id, {root, child}, true, true);
+
+    EXPECT_TRUE(native->contains(child));
+    EXPECT_EQ(native->adds[child], 2);
+    EXPECT_FALSE(watcher.coverage(id)->partial);
+}
+
+TEST(WorkspaceWatcher, MissingNestedRootUsesItsExistingAncestorAndReportsLaterDeletion)
+{
+    QTemporaryDir directory;
+    const auto ancestor = wiola::platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto root = ancestor / "missing" / "nested";
+    auto backend = std::make_unique<FakeWatchBackend>();
+    auto* native = backend.get();
+    native->refused.insert(root);
+    wiola::app::WorkspaceWatcher watcher{std::move(backend),
+        {.debounce = std::chrono::milliseconds{0}}};
+    const wiola::library::WorkspaceId id{"workspace"};
+    EXPECT_FALSE(watcher.watch({.id = id, .root = root, .recursive = true}));
+    EXPECT_TRUE(native->contains(ancestor));
+
+    std::filesystem::create_directories(root);
+    native->refused.clear();
+    watcher.scan_started(id);
+    watcher.directories_discovered(id, {root}, true, true);
+    EXPECT_FALSE(watcher.coverage(id)->partial);
+
+    std::filesystem::remove(root);
+    native->installed.erase(root);
+    native->refused.insert(root);
+    native->change(root);
+
+    ASSERT_TRUE(watcher.coverage(id));
+    EXPECT_TRUE(watcher.coverage(id)->root_missing);
+    EXPECT_TRUE(watcher.coverage(id)->partial);
+    EXPECT_TRUE(native->contains(root.parent_path()));
+}
+
+TEST(WorkspaceWatcher, AQueuedTimeoutAfterUnwatchCannotNotifyTheRetiredRegistration)
+{
+    QTemporaryDir directory;
+    const auto root = wiola::platform::qt::QtPathAdapter::from_qt(directory.path());
+    auto backend = std::make_unique<FakeWatchBackend>();
+    auto* native = backend.get();
+    wiola::app::WorkspaceWatcher watcher{std::move(backend),
+        {.debounce = std::chrono::milliseconds{0}}};
+    const wiola::library::WorkspaceId id{"workspace"};
+    ASSERT_TRUE(watcher.watch({.id = id, .root = root, .recursive = false}));
+    int notifications{};
+    watcher.on_changed([&](auto) { ++notifications; });
+    native->change(root);
+    auto* pending = watcher.findChild<QTimer*>();
+    ASSERT_NE(pending, nullptr);
+
+    // The timer is deferred for deletion; an already queued signal may still be delivered.
+    watcher.unwatch(id);
+    ASSERT_TRUE(QMetaObject::invokeMethod(pending, "timeout", Qt::DirectConnection));
+    QCoreApplication::processEvents();
+    EXPECT_EQ(notifications, 0);
+    EXPECT_FALSE(watcher.coverage(id));
 }
 
 } // namespace
