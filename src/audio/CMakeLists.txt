@@ -36,6 +36,7 @@ add_library(
     processing/output_sanitizer.cpp
     processing/processing_chain.cpp
     processing/volume.cpp
+    processing/level_meter.cpp
 )
 
 add_library(wiola::audio_dsp ALIAS wiola_audio_dsp)
@@ -58,6 +59,7 @@ wiola_target_headers(
         processing/equalizer_settings.hpp
         processing/output_sanitizer.hpp
         processing/processing_chain.hpp
+        processing/level_meter.hpp
         processing/volume.hpp
         processing/volume_policy.hpp
 )
