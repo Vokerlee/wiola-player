@@ -2244,8 +2244,20 @@
         <translation>Выход</translation>
     </message>
     <message>
-        <source>Clear overloads</source>
-        <translation>Сбросить перегрузки</translation>
+        <source>Tone</source>
+        <translation>Тембр</translation>
+    </message>
+    <message>
+        <source>Levels and volume</source>
+        <translation>Уровни и громкость</translation>
+    </message>
+    <message>
+        <source>Clear clipping warnings</source>
+        <translation>Убрать предупреждения о перегрузке</translation>
+    </message>
+    <message>
+        <source>Dismiss recorded warnings that the signal exceeded the maximum audio level. This does not change the sound or prevent distortion.</source>
+        <translation>Убрать записанные предупреждения о превышении максимального уровня сигнала. Звучание не меняется; искажения не устраняются.</translation>
     </message>
     <message>
         <source>%1 dB</source>

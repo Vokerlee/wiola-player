@@ -1072,6 +1072,38 @@ TEST_F(EqualizerUi, ChangedSoundsAreClearlyCustomAndOtherModePresetsCanStillBeMa
     EXPECT_EQ(control.workspace(), before);
 }
 
+TEST_F(EqualizerUi, ResponseGraphPrecedesOptionalComparisonAndLevelDetails)
+{
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    QCoreApplication::processEvents();
+
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    auto* bass = find<QSlider>(panel, "equalizerBass");
+    auto* compare = find<QToolButton>(panel, "equalizerComparisonSettings");
+    auto* levels = find<QToolButton>(panel, "equalizerLevelSettings");
+    auto* version = find<QPushButton>(panel, "equalizerCompareB");
+    auto* meter = find<QProgressBar>(panel, "equalizerInputMeter");
+    EXPECT_LT(graph->mapTo(&panel, graph->rect().bottomLeft()).y(),
+        bass->mapTo(&panel, QPoint{}).y());
+    EXPECT_FALSE(version->isVisible());
+    EXPECT_FALSE(meter->isVisible());
+    EXPECT_TRUE(find<QPushButton>(panel, "equalizerReset")->isVisible());
+    const auto original = control.workspace();
+
+    compare->click();
+    levels->click();
+    EXPECT_TRUE(version->isVisible());
+    EXPECT_TRUE(meter->isVisible());
+
+    compare->click();
+    levels->click();
+    EXPECT_FALSE(version->isVisible());
+    EXPECT_FALSE(meter->isVisible());
+    EXPECT_EQ(control.workspace(), original);
+}
+
 TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesNotChangeSound)
 {
     EqualizerPanel panel{control, nullptr};
@@ -1180,8 +1212,14 @@ TEST_F(EqualizerUi, PlaybackMetersAndMeasuredComparisonWorkWithoutLiveSpectrum)
     ASSERT_TRUE(await_gui([&] {
         return find<QLabel>(panel, "equalizerOutputLevel")->text().contains("Overload");
     }));
-    find<QPushButton>(panel, "equalizerClearPeaks")->click();
+    const auto before_dismiss = control.workspace();
+    auto* dismiss = find<QPushButton>(panel, "equalizerClearPeaks");
+    EXPECT_EQ(dismiss->text(), "Clear clipping warnings");
+    EXPECT_TRUE(dismiss->toolTip().contains("does not change the sound"));
+    dismiss->click();
     EXPECT_FALSE(find<QLabel>(panel, "equalizerOutputLevel")->text().contains("Overload"));
+    EXPECT_EQ(control.workspace(), before_dismiss);
+    EXPECT_EQ(control.readings().output.overloads, overloaded.output.overloads);
     find<QCheckBox>(panel, "equalizerMatchVolume")->setChecked(false);
     EXPECT_EQ(control.readings().comparison_gain, 1);
     EXPECT_EQ(control.program().tones.warmth, 6);
