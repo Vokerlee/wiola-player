@@ -11,3 +11,16 @@ wiola_add_test(
 )
 
 add_subdirectory(compatibility)
+
+wiola_add_test(
+    qt_desktop_session_test
+    SOURCES desktop_session_test.cpp
+    LIBS
+        wiola_desktop_session
+        wiola_player_application
+        wiola::qt_widgets
+        wiola::ffmpeg
+        Qt6::Test
+)
+
+target_link_libraries(qt_desktop_session_test PRIVATE wiola::qt_paths)
