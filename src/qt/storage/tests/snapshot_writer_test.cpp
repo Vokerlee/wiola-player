@@ -81,4 +81,13 @@ TEST(QtSnapshotWriter, WritesThroughThePortablePortAndPreservesTheStoredSnapshot
     EXPECT_EQ(restored.tracks.front(), track);
 }
 
+TEST(QtSnapshotWriter, UnknownSchemaFailuresAreNeverReportedAsASuccess)
+{
+    const auto result = persistence::qt::snapshot_write_result(
+        {.schema = static_cast<persistence::qt::LibraryJsonError>(-1)}
+    );
+    EXPECT_EQ(result.error, app::SnapshotWriteError::invalid_snapshot);
+    EXPECT_FALSE(result.succeeded());
+}
+
 } // namespace

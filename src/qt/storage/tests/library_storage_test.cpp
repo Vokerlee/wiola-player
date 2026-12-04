@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <stdexcept>
 
 namespace {
 
@@ -338,6 +339,24 @@ TEST_F(LibraryStorage, InterruptedPrimaryWritesRetainBothLastGoodCopiesAndAllowR
         EXPECT_EQ(restored.tracks.front().embedded.title, "Recovered");
         EXPECT_EQ(bytes.read(FileSlot::backup).bytes, primary);
     }
+}
+
+TEST(AtomicFileStore, InvalidLimitsAndOversizedWritesDoNotOpenAnOutput)
+{
+    QTemporaryDir directory;
+    const auto path = std::filesystem::path{directory.filePath("bytes").toStdString()};
+    AtomicFileStore empty_only{path, 0};
+    EXPECT_EQ(empty_only.write(FileSlot::primary, QByteArray{"x"}), FileStoreError::too_large);
+    EXPECT_THROW(static_cast<void>(AtomicFileStore{path, -1}), std::invalid_argument);
+    bool opened{false};
+    AtomicFileStore store{path, 3, [&](const auto&) -> std::unique_ptr<AtomicOutput> {
+                              opened = true;
+                              return {};
+                          }};
+
+    EXPECT_EQ(store.write(FileSlot::primary, QByteArray{"four"}), FileStoreError::too_large);
+    EXPECT_FALSE(opened);
+    EXPECT_FALSE(std::filesystem::exists(path));
 }
 
 } // namespace
