@@ -46,6 +46,7 @@ public:
         double preamp{1.0};
         std::size_t num_bands{0};
         bool enabled{true};
+        bool preserve_volume{false};
     };
 
     EqualizerPublication() = default;

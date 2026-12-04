@@ -136,8 +136,15 @@ std::optional<double> EqualizerParameters::response_db(units::Frequency frequenc
 
 bool EqualizerParameters::apply_settings(const EqualizerSettings& settings) noexcept
 {
-    if (!settings.valid(config_.max_band_gain_db) || !apply_program(settings.for_stream(spec_)))
+    if (!settings.valid(config_.max_band_gain_db))
         return false;
+
+    const bool previous = settings_.preserve_volume;
+    settings_.preserve_volume = settings.preserve_volume;
+    if (!compile(settings.for_stream(spec_), false, previous != settings.preserve_volume)) {
+        settings_.preserve_volume = previous;
+        return false;
+    }
 
     settings_ = settings;
     return true;
@@ -168,9 +175,10 @@ void EqualizerParameters::cancel_preview() noexcept
     publish();
 }
 
-bool EqualizerParameters::compile(const EqualizerProgram& program, bool preview) noexcept
+bool EqualizerParameters::compile(const EqualizerProgram& program, bool preview,
+    bool force) noexcept
 {
-    if (!preview && !preview_ && program == this->program())
+    if (!force && !preview && !preview_ && program == this->program())
         return true;
 
     if (!program.valid(config_.max_band_gain_db) ||
@@ -295,7 +303,8 @@ void EqualizerParameters::prepare(std::span<const BiquadCoefficients> coefficien
         peak_db = std::max(peak_db, cascade_peak_db(std::span{path}.first(count)));
     }
 
-    preamp_db_ = -peak_db;
+    prepared.preserve_volume = settings_.preserve_volume;
+    preamp_db_ = prepared.preserve_volume ? 0.0F : -peak_db;
     prepared.preamp = amplitude(preamp_db_);
     compiled_ = prepared;
 }

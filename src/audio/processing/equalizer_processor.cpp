@@ -102,6 +102,7 @@ void EqualizerProcessor::State::process(std::span<double> samples) noexcept
 void EqualizerProcessor::configure(pcm::StreamSpec spec)
 {
     channels_ = spec.num_channels;
+    protection_.configure(spec);
     scratch_.resize(2 * chunk_frames * channels_);
     const auto duration = spec.checked_frames_at(units::Time{transition_seconds});
     transition_frames_ = duration ? std::max(std::size_t{1}, duration->count()) : 1;
@@ -126,6 +127,8 @@ void EqualizerProcessor::reset() noexcept
     for (auto& state : states_)
         state.accept(bank);
 
+    protection_.reset();
+    reduction_.store(0, std::memory_order_relaxed);
     active_ = 0;
     progress_ = 0;
     transitioning_ = false;
@@ -153,6 +156,8 @@ void EqualizerProcessor::process(std::span<float> samples) noexcept
         std::ranges::copy(output, current.begin());
         states_[active_].process(current);
 
+        const bool protect = states_[active_].settings.preserve_volume ||
+            (transitioning_ && states_[active_ ^ 1].settings.preserve_volume);
         if (transitioning_) {
             auto candidate = std::span{scratch_}.subspan(chunk_frames * channels_, output.size());
             std::ranges::copy(output, candidate.begin());
@@ -174,6 +179,12 @@ void EqualizerProcessor::process(std::span<float> samples) noexcept
                 transitioning_ = false;
             }
         }
+
+        if (protect)
+            protection_.process(current);
+        else
+            protection_.reset();
+        reduction_.store(protection_.reduction_db(), std::memory_order_relaxed);
 
         std::ranges::transform(current, output.begin(),
             [](double sample) { return static_cast<float>(sample); });

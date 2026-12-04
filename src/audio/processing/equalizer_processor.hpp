@@ -23,10 +23,12 @@
 #include "biquad.hpp"
 #include "equalizer_config.hpp"
 #include "equalizer_publication.hpp"
+#include "peak_guard.hpp"
 
 #include <wiola/media/stream_spec.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -53,7 +55,15 @@ public:
     /// Applies one complete prepared bank at this block boundary.
     void process(std::span<float> samples) noexcept;
 
+    [[nodiscard]] float reduction_db() const noexcept
+    {
+        return reduction_.load(std::memory_order_relaxed);
+    }
+
 private:
+    PeakGuard protection_;
+    static_assert(std::atomic<float>::is_always_lock_free);
+    std::atomic<float> reduction_{0};
     EqualizerParameters& parameters_;
 
     struct State {

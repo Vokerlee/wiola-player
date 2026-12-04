@@ -617,3 +617,54 @@ TEST(EqualizerTones, MaximumIndependentRoutesLeaveRoomForCommonToneSections)
     }
     EXPECT_TRUE(std::ranges::all_of(samples, [](float x) { return std::isfinite(x); }));
 }
+
+TEST(EqualizerProtection, BoostingTrebleKeepsQuietBassVolumeAndProtectsActualOverloads)
+{
+    for (const auto channels : {1U, 2U, 6U}) {
+        const wiola::pcm::StreamSpec spec{.sample_rate = 48_kHz, .num_channels = channels};
+        const auto eq = wiola::core::Lease<Equalizer>::make(spec);
+        auto settings = eq->settings();
+        settings.preserve_volume = true;
+        auto& program = settings.for_stream(spec);
+        program = {};
+        program.count = 1;
+        program.bands[0] = {.id = {1}, .frequency = 10_kHz, .gain_db = 12};
+        ASSERT_TRUE(eq->apply_settings(settings));
+        EXPECT_EQ(eq->preamp(), 0);
+        EXPECT_GT(*eq->response_db(100_Hz), -.01);
+
+        std::vector<float> samples(480 * channels);
+        double energy{0};
+        for (std::size_t block = 0; block < 100; ++block) {
+            for (std::size_t frame = 0; frame < 480; ++frame) {
+                const auto x = static_cast<float>(.1 *
+                    std::sin(2 * std::numbers::pi * 100 * (block * 480 + frame) / 48000.));
+                std::fill_n(samples.begin() + frame * channels, channels, x);
+            }
+            eq->process(samples);
+            if (block >= 50)
+                for (float x : samples)
+                    energy += double(x) * x;
+        }
+        EXPECT_NEAR(energy / (50 * 480 * channels), .005, .00001);
+        EXPECT_NEAR(eq->reduction_db(), 0, .001);
+
+        samples.assign(samples.size(), 8);
+        eq->process(samples);
+        EXPECT_TRUE(std::ranges::all_of(samples,
+            [](float x) { return std::isfinite(x) && std::abs(x) <= 1; }));
+        EXPECT_GT(eq->reduction_db(), 10);
+        for (std::size_t frame = 0; frame < 480; ++frame)
+            for (std::size_t channel = 1; channel < channels; ++channel)
+                EXPECT_EQ(samples[frame * channels], samples[frame * channels + channel]);
+
+        settings.preserve_volume = false;
+        ASSERT_TRUE(eq->apply_settings(settings));
+        EXPECT_LT(eq->preamp(), -11.9);
+        settings.preserve_volume = true;
+        ASSERT_TRUE(eq->apply_settings(settings));
+        EXPECT_EQ(eq->preamp(), 0);
+        eq->reset();
+        EXPECT_EQ(eq->reduction_db(), 0);
+    }
+}
