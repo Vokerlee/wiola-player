@@ -23,7 +23,6 @@
 #include <QWidget>
 
 class QLabel;
-class QTabWidget;
 class QTimer;
 
 namespace wiola::app {
@@ -56,7 +55,6 @@ private:
     app::EqualizerControl& equalizer_;
     DjToneControls* tones_;
     DjFilterControls* filters_;
-    QTabWidget* pages_;
     QLabel* unavailable_;
     QTimer* timer_;
 };

@@ -24,8 +24,11 @@
 #include <wiola/qt/storage/equalizer_preset_file.hpp>
 
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QHideEvent>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -39,6 +42,7 @@ namespace wiola::gui {
 EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, QWidget* parent)
     : QWidget{parent}
     , control_{control}
+    , details_{new QDialog{this}}
     , presets_{new QComboBox{this}}
     , name_{new QLineEdit{this}}
     , rename_{Text::make<QPushButton>(this, [] { return Text::tr("Rename"); })}
@@ -60,14 +64,12 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     save_as->setObjectName("equalizerSavePresetAs");
     auto* manage = Text::make<QPushButton>(this, [] { return Text::tr("Saved presets"); });
     manage->setObjectName("equalizerManagePresets");
-    manage->setCheckable(true);
     picker->addWidget(save_as);
     picker->addWidget(manage);
     layout->addLayout(picker);
-    auto* details = new QWidget{this};
-    details->setObjectName("equalizerPresetDetails");
-    auto* editing = new QVBoxLayout{details};
-    editing->setContentsMargins(0, 0, 0, 0);
+    details_->setObjectName("equalizerPresetDetails");
+    Text::bind(*details_, &QWidget::setWindowTitle, [] { return Text::tr("Saved presets"); });
+    auto* editing = new QVBoxLayout{details_};
     auto* naming = new QHBoxLayout;
     naming->addWidget(name_, 1);
     auto* save = Text::make<QPushButton>(this, [] { return Text::tr("Save current sound"); });
@@ -87,11 +89,16 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     connect(export_preset, &QPushButton::clicked, this, &EqualizerPresetBrowser::export_file);
     operations->addStretch();
     editing->addLayout(operations);
-    details->hide();
-    layout->addWidget(details);
-    connect(manage, &QPushButton::toggled, details, &QWidget::setVisible);
-    connect(save_as, &QPushButton::clicked, this, [this, manage] {
-        manage->setChecked(true);
+    auto* close = new QDialogButtonBox{QDialogButtonBox::Close, details_};
+    editing->addWidget(close);
+    connect(close, &QDialogButtonBox::rejected, details_, &QDialog::hide);
+    connect(manage, &QPushButton::clicked, this, [this] {
+        details_->show();
+        details_->raise();
+    });
+    connect(save_as, &QPushButton::clicked, this, [this] {
+        details_->show();
+        details_->raise();
         name_->clear();
         name_->setFocus();
     });
@@ -108,6 +115,12 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     save_as->setEnabled(control_.presets() != nullptr);
     manage->setEnabled(control_.presets() != nullptr);
     refresh();
+}
+
+void EqualizerPresetBrowser::hideEvent(QHideEvent* event)
+{
+    details_->hide();
+    QWidget::hideEvent(event);
 }
 
 std::string EqualizerPresetBrowser::selected_name() const

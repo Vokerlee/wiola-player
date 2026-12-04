@@ -18,7 +18,6 @@
 #include <QScrollArea>
 #include <QSignalSpy>
 #include <QSlider>
-#include <QTabWidget>
 #include <QTimer>
 
 #include <stdexcept>
@@ -41,6 +40,25 @@ protected:
     platform::qt::QtSoundToolsStore filter_store{settings};
     app::SoundToolsControl filters{playback.sound_tools(), filter_store};
 };
+
+TEST_F(DjUi, ToneAndFiltersAreVisibleTogetherWithoutChangingPagesOrAudio)
+{
+    DjPanel panel{equalizer, filters, nullptr};
+    watch(panel);
+    panel.show();
+    const auto original = filters.settings();
+
+    for (const auto* name : {"djBass", "djWarmth", "djBrightness", "djDeesser", "djCompression",
+             "djRumbleCut", "djResetTone", "djResetFilters"}) {
+        auto* widget = panel.findChild<QWidget*>(name);
+        ASSERT_NE(widget, nullptr) << name;
+        EXPECT_TRUE(widget->isVisible()) << name;
+    }
+    auto* bass = panel.findChild<QSlider*>("djBass");
+    auto* deesser = panel.findChild<QGroupBox*>("djDeesser");
+    EXPECT_LT(bass->mapTo(&panel, QPoint{}).x(), deesser->mapTo(&panel, QPoint{}).x());
+    EXPECT_EQ(filters.settings(), original);
+}
 
 TEST_F(DjUi, FadersShareSavedEqualizerHistoryWithoutChangingManualBands)
 {
@@ -118,7 +136,7 @@ TEST_F(DjUi, BypassedToneFadersExplainTheirDependencyAndCanRequestTheEqualizer)
     EXPECT_FALSE(equalizer.enabled());
 }
 
-TEST_F(DjUi, LiveLanguageSelectionPreservesToneAndUpdatesThePageTitle)
+TEST_F(DjUi, LiveLanguageSelectionPreservesToneAndUpdatesItsHeading)
 {
     Localization language{settings, {"en"}};
     DjPanel panel{equalizer, filters, nullptr};
@@ -130,7 +148,7 @@ TEST_F(DjUi, LiveLanguageSelectionPreservesToneAndUpdatesThePageTitle)
     ASSERT_EQ(language.select("ru"), LanguageError::none);
     QCoreApplication::processEvents();
     EXPECT_EQ(panel.windowTitle(), QString::fromUtf8("DJ-инструменты"));
-    EXPECT_EQ(panel.findChild<QTabWidget*>("djPages")->tabText(0), QString::fromUtf8("Тембр"));
+    EXPECT_EQ(panel.findChild<QLabel*>("djToneTitle")->text(), QString::fromUtf8("Тембр"));
     EXPECT_EQ(equalizer.workspace(), before);
 }
 
@@ -141,7 +159,6 @@ TEST_F(DjUi, FiltersPersistIndependentlyAndResetKeepsToneAndManualBands)
     ASSERT_TRUE(equalizer.apply_program(tone));
     DjPanel panel{equalizer, filters, nullptr};
     panel.show();
-    panel.findChild<QTabWidget*>("djPages")->setCurrentIndex(1);
     EXPECT_FALSE(panel.findChild<QGroupBox*>("djDeesser")->isChecked());
 
     panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
@@ -175,7 +192,6 @@ TEST_F(DjUi, DisplayPollingKeepsAnUncommittedFrequencyDraft)
     ASSERT_TRUE(filters.apply(value));
     DjPanel panel{equalizer, filters, nullptr};
     panel.show();
-    panel.findChild<QTabWidget*>("djPages")->setCurrentIndex(1);
     auto* frequency = panel.findChild<QDoubleSpinBox*>("djDeesserFrequency");
     auto* input = frequency->findChild<QLineEdit*>();
     frequency->setFocus();
@@ -264,7 +280,7 @@ TEST_F(DjUi, ReadingsDescribeReductionAndWaitForSuitableLowRateAudio)
     EXPECT_TRUE(filters.settings().deesser.enabled);
 }
 
-TEST_F(DjUi, FilterPageCanScrollToResetAtLargeFontsAndKeepsRussianLabelsLive)
+TEST_F(DjUi, WholeWindowCanScrollToResetAtLargeFontsAndKeepsRussianLabelsLive)
 {
     Localization language{settings, {"en"}};
     DjPanel panel{equalizer, filters, nullptr};
@@ -273,16 +289,15 @@ TEST_F(DjUi, FilterPageCanScrollToResetAtLargeFontsAndKeepsRussianLabelsLive)
     panel.setFont(font);
     panel.resize(480, 400);
     panel.show();
-    auto* pages = panel.findChild<QTabWidget*>("djPages");
-    pages->setCurrentIndex(1);
     ASSERT_EQ(language.select("ru"), LanguageError::none);
     QCoreApplication::processEvents();
-    EXPECT_EQ(pages->tabText(1), QString::fromUtf8("Фильтры"));
+    EXPECT_EQ(panel.findChild<QCheckBox*>("djFiltersEnabled")->text(),
+        QString::fromUtf8("Дополнительные фильтры"));
     auto* open = panel.findChild<QPushButton*>("djOpenEqualizer");
     ASSERT_TRUE(wiola::testing::await_gui([&] {
         return open->width() >= open->sizeHint().width();
     }));
-    auto* viewport = static_cast<QScrollArea*>(pages->currentWidget());
+    auto* viewport = panel.findChild<QScrollArea*>("djWindowScroll");
     auto* reset = panel.findChild<QPushButton*>("djResetFilters");
     viewport->ensureWidgetVisible(reset);
     QCoreApplication::processEvents();

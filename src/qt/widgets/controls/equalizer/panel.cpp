@@ -29,7 +29,6 @@
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <wiola/audio/spectrum_capture.hpp>
 
-#include <QAction>
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -37,7 +36,6 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
-#include <QMenu>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -46,7 +44,6 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QTimer>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -98,6 +95,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     status_->setWordWrap(true);
     spectrum_enabled_->setChecked(true);
     bands_->setTextElideMode(Qt::ElideRight);
+    bands_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     bands_->setMinimumWidth(fontMetrics().averageCharWidth() * 14);
 
     constexpr PresentationTokens tokens;
@@ -125,30 +123,21 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     layout->addLayout(toolbar);
     layout->addWidget(presets_);
 
-    auto* spectrum_tools = new QHBoxLayout;
-    spectrum_tools->addWidget(spectrum_enabled_);
-    spectrum_tools->addWidget(freeze_);
-    spectrum_tools->addStretch();
-    auto* options = Text::make<QToolButton>(this, [] { return Text::tr("Spectrum options"); });
-    options->setObjectName("equalizerSpectrumOptions");
-    options->setPopupMode(QToolButton::InstantPopup);
-    auto* menu = new QMenu{options};
-    options->setMenu(menu);
-    auto* smooth = new QAction{menu};
-    auto* hold = new QAction{menu};
-    Text::bind(*smooth, &QAction::setText, [] { return Text::tr("Smooth spectrum"); });
-    Text::bind(*hold, &QAction::setText, [] { return Text::tr("Hold spectrum peaks"); });
+    auto* spectrum_tools = new QGridLayout;
+    spectrum_tools->addWidget(spectrum_enabled_, 0, 0);
+    spectrum_tools->addWidget(freeze_, 0, 1);
+    auto* smooth = Text::make<QCheckBox>(this, [] { return Text::tr("Smooth spectrum"); });
+    auto* hold = Text::make<QCheckBox>(this, [] { return Text::tr("Hold spectrum peaks"); });
     smooth->setObjectName("equalizerSpectrumSmooth");
     hold->setObjectName("equalizerSpectrumHold");
-    smooth->setCheckable(true);
     smooth->setChecked(true);
-    hold->setCheckable(true);
-    menu->addAction(smooth);
-    menu->addAction(hold);
-    connect(smooth, &QAction::toggled, this,
+    spectrum_tools->addWidget(smooth, 1, 0);
+    spectrum_tools->addWidget(hold, 1, 1);
+    spectrum_tools->setColumnStretch(0, 1);
+    spectrum_tools->setColumnStretch(1, 1);
+    connect(smooth, &QCheckBox::toggled, this,
         [this](bool on) { equalizer_.set_spectrum_smoothing(on); });
-    connect(hold, &QAction::toggled, graph_, &EqualizerGraph::set_peak_hold);
-    spectrum_tools->addWidget(options);
+    connect(hold, &QCheckBox::toggled, graph_, &EqualizerGraph::set_peak_hold);
 
     connect(listening_, &EqualizerListeningTools::changed, this, &EqualizerPanel::synchronize);
     connect(listening_, &EqualizerListeningTools::failed, status_, &QLabel::setText);
@@ -157,11 +146,19 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     connect(session_tools_, &EqualizerSessionTools::changed, this, &EqualizerPanel::synchronize);
     connect(session_tools_, &EqualizerSessionTools::failed, status_, &QLabel::setText);
 
-    auto* panes = new QSplitter{Qt::Vertical, this};
-    panes->setObjectName("equalizerVerticalSplitter");
-    panes->setChildrenCollapsible(false);
-    panes->addWidget(graph_);
-    auto* lower = new QSplitter{Qt::Horizontal, panes};
+    auto* workspace = new QSplitter{Qt::Horizontal, content};
+    workspace->setObjectName("equalizerWorkspace");
+    workspace->setChildrenCollapsible(false);
+    auto* graph_area = new QWidget{workspace};
+    auto* graph_layout = new QVBoxLayout{graph_area};
+    graph_layout->setContentsMargins(0, 0, 0, 0);
+    graph_layout->addWidget(graph_, 1);
+    auto* sidebar = new QWidget{workspace};
+    auto* sidebar_layout = new QVBoxLayout{sidebar};
+    sidebar_layout->setContentsMargins(0, 0, 0, 0);
+    sidebar_layout->addWidget(session_tools_);
+
+    auto* lower = new QSplitter{Qt::Vertical, sidebar};
     lower->setObjectName("equalizerBandSplitter");
     lower->setChildrenCollapsible(false);
     auto* list_pane = new QWidget{lower};
@@ -169,7 +166,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     list_layout->setContentsMargins(0, 0, 0, 0);
     list_layout->addWidget(Text::make<QLabel>(list_pane, [] { return Text::tr("Bands"); }));
     list_layout->addWidget(bands_, 1);
-    auto* buttons = new QVBoxLayout;
+    auto* buttons = new QGridLayout;
     Text::bind(*listen_, &QWidget::setToolTip, [] {
         return Text::tr("Hold to hear only this frequency range on all channels. Release to return "
                         "to your EQ. Nothing is saved.");
@@ -186,9 +183,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
         refresh_status();
     });
     connect(listen_, &QPushButton::released, this, &EqualizerPanel::end_audition);
-    buttons->addWidget(add_);
-    buttons->addWidget(remove_);
-    buttons->addWidget(reset_band_);
+    buttons->addWidget(add_, 0, 0);
+    buttons->addWidget(remove_, 0, 1);
+    buttons->addWidget(reset_band_, 1, 0, 1, 2);
     Text::bind(*reset_band_, &QWidget::setToolTip, [] {
         return Text::tr("Return this band to a flat Bell at the same frequency. Other bands are "
                         "kept. Undo restores changes.");
@@ -199,44 +196,29 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
             edit_band({.id = found->id, .frequency = found->frequency, .channel = found->channel});
     });
     list_layout->addLayout(buttons);
-    list_layout->addWidget(listen_);
-    auto* inspector = new QScrollArea{lower};
-    inspector->setObjectName("equalizerBandScroll");
-    inspector->setWidgetResizable(true);
-    inspector->setFrameShape(QFrame::NoFrame);
-    inspector->setWidget(editor_);
+    buttons->addWidget(listen_, 2, 0, 1, 2);
     lower->addWidget(list_pane);
-    lower->addWidget(inspector);
+    lower->addWidget(editor_);
     lower->setStretchFactor(0, 1);
-    lower->setStretchFactor(1, 1);
-    panes->addWidget(lower);
-    auto* advanced = Text::make<QToolButton>(this, [] { return Text::tr("Advanced bands"); });
-    advanced->setObjectName("equalizerAdvancedBands");
-    advanced->setCheckable(true);
-    advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    advanced->setArrowType(Qt::RightArrow);
-    lower->hide();
-    listen_->hide();
-    connect(advanced, &QToolButton::toggled, this, [this, lower, advanced](bool open) {
-        end_audition();
-        lower->setVisible(open);
-        listen_->setVisible(open);
-        advanced->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-    });
-    panes->setStretchFactor(0, 3);
-    panes->setStretchFactor(1, 2);
-    layout->addWidget(panes, 1);
-    layout->addLayout(spectrum_tools);
+    lower->setStretchFactor(1, 2);
+    lower->setSizes({fontMetrics().height() * 14, fontMetrics().height() * 20});
+    sidebar_layout->addWidget(lower, 1);
+    workspace->addWidget(graph_area);
+    workspace->addWidget(sidebar);
+    workspace->setStretchFactor(0, 3);
+    workspace->setStretchFactor(1, 2);
+    workspace->setSizes({fontMetrics().averageCharWidth() * 88,
+        fontMetrics().averageCharWidth() * 52});
+    layout->addWidget(workspace, 1);
+    graph_layout->addLayout(spectrum_tools);
 
     auto* help = Text::make<QLabel>(this, [] {
         return Text::tr("Drag points for frequency/gain, side handles for width · Arrow keys: "
                         "frequency/gain · Delete: remove");
     });
     help->setWordWrap(true);
-    layout->addWidget(help);
-    layout->addWidget(session_tools_);
-    layout->addWidget(listening_);
-    layout->addWidget(advanced);
+    graph_layout->addWidget(help);
+    graph_layout->addWidget(listening_);
     layout->addWidget(status_);
 
     connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
@@ -282,8 +264,8 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
         refresh_status();
     });
     synchronize();
-    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 110),
-        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 44));
+    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 160),
+        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 52));
 }
 
 EqualizerPanel::~EqualizerPanel()
