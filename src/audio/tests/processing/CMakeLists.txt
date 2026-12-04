@@ -2,6 +2,7 @@ foreach(
     suite
     IN
     ITEMS
+        sound_tools
         biquad
         loudness_meter
         level_meter
@@ -70,4 +71,9 @@ target_link_libraries(
 target_link_libraries(
     audio_gain_protection_test
     PRIVATE wiola_test_allocation_failure
+)
+
+target_link_libraries(
+    audio_sound_tools_test
+    PRIVATE wiola_test_allocation_failure Threads::Threads
 )

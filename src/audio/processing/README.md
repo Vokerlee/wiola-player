@@ -548,3 +548,10 @@ common tones, preamp, dynamic peak protection and comparison trim.
 The comparison consumer queries `LoudnessMeter::supports` before analysis. Unsupported
 sample rates or unknown speaker layouts disable matching only for that stream;
 the next supported stream can recover without restarting the player or worker.
+
+### Independent listening filters
+
+[Sound tools](sound_tools/README.md) provides a separate prepared stage for split-band
+sibilance reduction, gentle compression and rumble removal. That module documents each
+transfer/envelope equation, smoothing law, channel-linking rule and real-time ownership
+contract. It does not alter or consume equalizer bands.
