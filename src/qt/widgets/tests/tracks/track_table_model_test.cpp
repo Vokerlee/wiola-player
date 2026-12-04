@@ -523,6 +523,7 @@ TEST_F(TrackTableModelTest, LargeQueriesRejectOldResultsReuseSnapshotsAndKeepPer
 
     model.on_async_projection([&](auto apply) {
         apply();
+        apply(); // Retried completion must not attach the same projection twice.
         loop.quit();
     });
 
@@ -826,6 +827,18 @@ TEST_F(TrackTableModelTest, IdentityChangingPatchesUpdateIndexesWithoutTouchingU
     model.update_rows({row});
     EXPECT_EQ(model.media_ids(), (std::vector{row.media, duplicate.media}));
     EXPECT_EQ(model.index_of(duplicate.id, 1).data().toString(), "Original");
+    const auto retired_media = duplicate.media;
+    duplicate.media = row.media;
+    model.update_rows({duplicate});
+    EXPECT_EQ(model.media_ids(), (std::vector{row.media, duplicate.media}));
+    const auto cover = sample_artwork(Qt::red);
+    model.set_artwork_source([cover](const auto&) { return media::ArtworkReference{cover}; }, {});
+    QSignalSpy artwork{&model, &QAbstractItemModel::dataChanged};
+    model.refresh_artwork(retired_media);
+    EXPECT_TRUE(artwork.empty());
+    model.refresh_artwork(row.media);
+    EXPECT_EQ(artwork.count(), 2);
+
     model.show_tag_keys({"", "Mood"});
     EXPECT_EQ(model.columnCount(), gui::TrackTableModel::standard_columns + 1);
 
