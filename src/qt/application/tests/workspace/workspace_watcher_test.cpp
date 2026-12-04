@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fixtures/unavailable_current_directory.hpp>
 #include <qt/application/workspace/workspace_watcher.hpp>
 #include <wiola/qt/paths.hpp>
 
@@ -408,6 +409,27 @@ TEST(WorkspaceWatcher, AQueuedTimeoutAfterUnwatchCannotNotifyTheRetiredRegistrat
     EXPECT_EQ(notifications, 0);
     EXPECT_FALSE(watcher.coverage(id));
 }
+
+#ifndef _WIN32
+TEST(WorkspaceWatcher, UnavailableCurrentDirectoryRejectsRelativeRootsAndNotifications)
+{
+    auto backend = std::make_unique<FakeWatchBackend>();
+    auto* native = backend.get();
+    wiola::app::WorkspaceWatcher watcher{std::move(backend),
+        {.debounce = std::chrono::milliseconds{0}}};
+    int notifications{};
+    watcher.on_changed([&](auto) { ++notifications; });
+    {
+        wiola::testing::UnavailableCurrentDirectory unavailable;
+        EXPECT_FALSE(watcher.watch({.id = {"relative"}, .root = "music"}));
+        native->change("music");
+    }
+    QCoreApplication::processEvents();
+    EXPECT_EQ(notifications, 0);
+    EXPECT_TRUE(native->installed.empty());
+    EXPECT_FALSE(watcher.coverage(wiola::library::WorkspaceId{"relative"}));
+}
+#endif
 
 } // namespace
 

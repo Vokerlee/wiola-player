@@ -18,7 +18,9 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fixtures/unavailable_current_directory.hpp>
 #include <qt/storage/library_store.hpp>
+#include <wiola/library/in_memory_repository.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QCoreApplication>
@@ -358,6 +360,30 @@ TEST(AtomicFileStore, InvalidLimitsAndOversizedWritesDoNotOpenAnOutput)
     EXPECT_FALSE(opened);
     EXPECT_FALSE(std::filesystem::exists(path));
 }
+
+#ifndef _WIN32
+TEST(LibraryStore, UnavailableCurrentDirectoryCannotPartiallyRestoreRelativeWorkspaceRoots)
+{
+    QTemporaryDir directory;
+    const auto path =
+        wiola::platform::qt::QtPathAdapter::from_qt(directory.filePath("library.json"));
+    wiola::persistence::qt::LibraryStore storage{path};
+    wiola::library::LibrarySnapshot snapshot;
+    snapshot.workspaces = {
+        {.id = {"relative"}, .root = "music"}
+    };
+    ASSERT_TRUE(storage.save(snapshot).succeeded());
+    wiola::library::InMemoryRepository repository;
+    const auto kept = repository.create_playlist("Keep");
+    {
+        wiola::testing::UnavailableCurrentDirectory unavailable;
+        const auto result = wiola::persistence::qt::restore_repository(storage, repository);
+        EXPECT_EQ(result.schema, wiola::persistence::qt::LibraryJsonError::invalid_record);
+    }
+    EXPECT_TRUE(repository.workspaces().empty());
+    EXPECT_NE(repository.playlist(kept), nullptr);
+}
+#endif
 
 } // namespace
 

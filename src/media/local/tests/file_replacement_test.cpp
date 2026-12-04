@@ -19,6 +19,7 @@
  */
 
 #include <fixtures/temporary_directory.hpp>
+#include <fixtures/unavailable_current_directory.hpp>
 #include <wiola/media/local/file_replacement.hpp>
 #include <wiola/media/local/fingerprint.hpp>
 
@@ -392,5 +393,27 @@ TEST(FileReplacement, RecoveryDoesNotDeleteAStagedPathReplacedByANonemptyDirecto
     EXPECT_TRUE(std::filesystem::exists(pending.journal));
     EXPECT_TRUE(std::filesystem::exists(files.output / "external"));
 }
+
+#ifndef _WIN32
+TEST(FileReplacement, UnavailableCurrentDirectoryRejectsRelativeRequestsWithoutLosingFiles)
+{
+    Files files;
+    auto request = files.request();
+    const auto accepted = request;
+    auto port = native_file_replacement(fingerprint_media);
+
+    {
+        wiola::testing::UnavailableCurrentDirectory unavailable;
+        request.source = "relative.mp3";
+        EXPECT_EQ(port->replace(request).error, FileReplacementError::conflict);
+        const auto recovery = port->recover("relative.mp3");
+        EXPECT_EQ(recovery.error, FileReplacementError::io);
+        EXPECT_FALSE(recovery.recovered);
+    }
+
+    EXPECT_EQ(fingerprint_media(files.source), accepted.original_digest);
+    EXPECT_EQ(fingerprint_media(files.output), accepted.output_digest);
+}
+#endif
 
 } // namespace
