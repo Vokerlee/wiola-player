@@ -28,7 +28,7 @@ target_link_libraries(qt_snapshot_writer_test PRIVATE wiola::qt_paths)
 
 include(GoogleTest)
 
-foreach(control IN ITEMS volume equalizer)
+foreach(control IN ITEMS volume equalizer sound_tools)
     add_executable(qt_${control}_settings_test ${control}_settings_test.cpp)
 
     target_link_libraries(

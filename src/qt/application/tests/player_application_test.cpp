@@ -119,6 +119,26 @@ protected:
     std::vector<std::filesystem::path> tracks;
 };
 
+TEST_F(PlayerApplication, ListeningFiltersSurviveRestartWithoutChangingManualEqualizerSettings)
+{
+    wiola::audio::SoundToolsSettings saved;
+    saved.deesser.enabled = saved.rumble.enabled = true;
+    saved.deesser.amount = .6F;
+    {
+        wiola::app::PlayerApplication player{runtime()};
+        const auto bands = player.preferences().equalizer().program();
+        ASSERT_TRUE(player.preferences().sound_tools().apply(saved));
+        EXPECT_EQ(player.preferences().equalizer().program(), bands);
+        EXPECT_TRUE(player.shutdown());
+    }
+
+    wiola::app::PlayerApplication restored{runtime()};
+    EXPECT_EQ(restored.preferences().sound_tools().settings(), saved);
+    EXPECT_TRUE(restored.preferences().sound_tools().reset());
+    EXPECT_EQ(restored.preferences().sound_tools().settings(), wiola::audio::SoundToolsSettings{});
+    EXPECT_TRUE(restored.shutdown());
+}
+
 TEST_F(PlayerApplication, KeepsPumpingAfterTheWindowThatStartedALoadIsDestroyed)
 {
     wiola::app::PlayerApplication player{runtime()};

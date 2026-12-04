@@ -23,8 +23,10 @@
 #include <app/playback/queue_settings.hpp>
 #include <qt/application/session/session_preferences.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/app/playback/sound_tools_control.hpp>
 #include <wiola/app/playback/volume_control.hpp>
 #include <wiola/qt/storage/settings.hpp>
+#include <wiola/qt/storage/sound_tools_store.hpp>
 
 namespace wiola::app {
 
@@ -40,6 +42,8 @@ public:
 
     [[nodiscard]] EqualizerControl& equalizer() noexcept { return equalizer_; }
 
+    [[nodiscard]] SoundToolsControl& sound_tools() noexcept { return sound_tools_; }
+
     [[nodiscard]] std::size_t missing_tracks() const noexcept { return missing_; }
 
     [[nodiscard]] bool flush();
@@ -47,11 +51,13 @@ public:
 private:
     QSettings settings_;
     platform::qt::QtSettingsAdapter settings_adapter_;
+    platform::qt::QtSoundToolsStore sound_tools_store_;
     SessionPreferences ui_session_;
     QueueSettings queue_;
     VolumeControl volume_;
     EqualizerPresets equalizer_presets_;
     EqualizerControl equalizer_;
+    SoundToolsControl sound_tools_;
     std::size_t missing_{0};
 };
 

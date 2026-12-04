@@ -28,6 +28,7 @@
 #include <wiola/audio/equalizer_program.hpp>
 #include <wiola/audio/equalizer_settings.hpp>
 #include <wiola/audio/level_meter.hpp>
+#include <wiola/audio/sound_tools.hpp>
 #include <wiola/audio/volume_policy.hpp>
 #include <wiola/playback/operation_outcome.hpp>
 #include <wiola/playback/queue_view.hpp>
@@ -73,6 +74,8 @@ public:
     void restore_media(const engine::Session::MediaReplacementState& state);
     void stop() noexcept;
     void seek(units::Time position) noexcept;
+
+    [[nodiscard]] core::Lease<audio::SoundTools> sound_tools() const noexcept;
 
     void set_volume(float gain) noexcept;
     [[nodiscard]] float volume() const noexcept;

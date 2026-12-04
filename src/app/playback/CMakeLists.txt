@@ -29,6 +29,7 @@ wiola_target_headers(
     wiola_playback_preferences_api
     wiola/app/playback
     HEADERS
+        sound_tools/sound_tools_store.hpp
         playback_settings.hpp
         queue_settings_store.hpp
         volume_scale.hpp
@@ -40,6 +41,7 @@ wiola_apply_build_controls(wiola_playback_preferences_api)
 
 add_library(
     wiola_playback_service
+    sound_tools/control.cpp
     playback_service.cpp
     volume_control.cpp
     equalizer_control.cpp
@@ -65,6 +67,7 @@ wiola_target_headers(
     wiola_playback_service
     wiola/app/playback
     HEADERS
+        sound_tools/sound_tools_control.hpp
         playback_service.hpp
         playback_presentation.hpp
         volume_control.hpp

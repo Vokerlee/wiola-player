@@ -51,10 +51,11 @@ struct PlaybackService::Impl {
     core::Lease<audio::SpectrumCapture> after = core::Lease<audio::SpectrumCapture>::make();
     core::Lease<audio::Equalizer> equalizer =
         core::Lease<audio::Equalizer>::make(pcm::StreamSpec{});
+    core::Lease<audio::SoundTools> sound_tools = core::Lease<audio::SoundTools>::make();
     core::Lease<audio::Volume> volume = core::Lease<audio::Volume>::make();
     core::Lease<audio::ProcessingChain> processing = core::Lease<audio::ProcessingChain>::make(
-        std::initializer_list<core::Lease<audio::Stage>>{input_level, comparison_input, before,
-            equalizer, comparison_gain, after, volume, output_level}
+        std::initializer_list<core::Lease<audio::Stage>>{input_level, sound_tools, comparison_input,
+            before, equalizer, comparison_gain, after, volume, output_level}
     );
     engine::Session session;
     SpectrumMonitor spectrum;
@@ -84,6 +85,11 @@ PlaybackService::PlaybackService(engine::OutputFactory output,
 }
 
 PlaybackService::~PlaybackService() = default;
+
+core::Lease<audio::SoundTools> PlaybackService::sound_tools() const noexcept
+{
+    return impl_->sound_tools;
+}
 
 void PlaybackService::stop_accepting() noexcept
 {
