@@ -207,6 +207,20 @@ TEST(Theme, CustomIconsAndArtworkFollowTheActivePalette)
     EXPECT_FALSE(dark_themed_icon.pixmap(24, 24, QIcon::Disabled).isNull());
 }
 
+TEST(Theme, InvalidCustomProfilesCannotChangeTheApplicationAppearance)
+{
+    using namespace wiola::gui;
+    const auto original_palette = QApplication::palette();
+    const auto original_style = qApp->styleSheet();
+    auto invalid = theme_colors(Theme::light);
+    invalid.accent_text = QColor{};
+
+    EXPECT_TRUE(theme_contrast_error(invalid).contains("must be valid"));
+    apply_theme(invalid);
+    EXPECT_EQ(QApplication::palette(), original_palette);
+    EXPECT_EQ(qApp->styleSheet(), original_style);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

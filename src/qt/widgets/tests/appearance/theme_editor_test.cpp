@@ -141,6 +141,30 @@ TEST(ThemeEditor, FailedDurableAcceptanceRetainsTheDraftForRetry)
     EXPECT_EQ(editor.result(), QDialog::Accepted);
 }
 
+TEST(ThemeEditor, InvalidColorsStylesAndAbsentPresetsPreserveTheCurrentDraft)
+{
+    using namespace wiola::gui;
+    const auto colors = theme_colors(Theme::light);
+    ThemeEditor editor{colors};
+    const auto style = editor.style();
+    editor.set_color(ThemeColorRole::window, QColor{});
+    EXPECT_EQ(editor.colors(), colors);
+
+    auto invalid = style;
+    invalid.text_scale = 0;
+    editor.set_style(invalid);
+    EXPECT_EQ(editor.style(), style);
+
+    auto* presets = editor.findChild<QComboBox*>("themePresetSource");
+    auto* copy = editor.findChild<QPushButton*>("copyThemePreset");
+    ASSERT_NE(presets, nullptr);
+    ASSERT_NE(copy, nullptr);
+    presets->setCurrentIndex(-1);
+    copy->click();
+    EXPECT_EQ(editor.colors(), colors);
+    EXPECT_EQ(editor.style(), style);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

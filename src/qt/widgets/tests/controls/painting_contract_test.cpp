@@ -17,6 +17,7 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QImage>
+#include <QMouseEvent>
 #include <QScrollArea>
 #include <QSignalSpy>
 #include <QSlider>
@@ -268,6 +269,36 @@ TEST_F(GuiInteraction, ControlledSeekPainterSeparatesPlayedTrackAndDisabledColor
         EXPECT_EQ(disabled.pixelColor(static_cast<int>(150 * dpr), static_cast<int>(6 * dpr)),
             QColor{"#222222"});
     }
+}
+
+TEST_F(GuiInteraction, SeekModifiersHoverAndZeroWidthCannotIssueAnUnintendedSeek)
+{
+    wiola::gui::SeekBar bar;
+    watch(bar);
+    bar.set_fraction(0.5);
+    QSignalSpy requested{&bar, &wiola::gui::SeekBar::seek_requested};
+
+    QTest::keyClick(&bar, Qt::Key_Right, Qt::ControlModifier);
+    EXPECT_EQ(bar.fraction(), 0.5);
+    EXPECT_EQ(requested.count(), 0);
+
+    const QPointF point = bar.rect().center();
+    QMouseEvent move{QEvent::MouseMove, point, point, Qt::NoButton, Qt::LeftButton, Qt::NoModifier};
+    QApplication::sendEvent(&bar, &move);
+    EXPECT_FALSE(bar.dragging());
+    EXPECT_EQ(bar.fraction(), 0.5);
+    EXPECT_EQ(requested.count(), 0);
+
+    bar.resize(0, bar.height());
+    QMouseEvent press{QEvent::MouseButtonPress, {}, {}, Qt::LeftButton, Qt::LeftButton,
+        Qt::NoModifier};
+    QApplication::sendEvent(&bar, &press);
+    EXPECT_TRUE(bar.dragging());
+    EXPECT_EQ(bar.fraction(), 0);
+    QTest::keyClick(&bar, Qt::Key_Escape);
+    EXPECT_FALSE(bar.dragging());
+    EXPECT_EQ(bar.fraction(), 0.5);
+    EXPECT_EQ(requested.count(), 0);
 }
 
 } // namespace

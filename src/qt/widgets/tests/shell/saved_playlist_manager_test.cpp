@@ -212,6 +212,27 @@ TEST_F(SavedPlaylistManager, CreateAndDeletePromptsRespectCancellationAndSelecti
     }
 }
 
+TEST_F(SavedPlaylistManager, AQueuedRenameClickAfterSelectionClearsDoesNotOpenAPrompt)
+{
+    wiola::app::SavedPlaylistCommands commands{repository, [](const auto&) { return true; }};
+    wiola::gui::SavedPlaylistManager manager{repository, commands, navigation};
+    ASSERT_TRUE(manager.create("Saved"));
+    const auto saved = *navigation.selected_playlist();
+    auto* rename = manager.findChild<QPushButton*>("renamePlaylist");
+    auto* status = manager.findChild<QLabel*>("playlistSaveState");
+    ASSERT_NE(rename, nullptr);
+    ASSERT_NE(status, nullptr);
+
+    navigation.clearSelection();
+    navigation.setCurrentItem(nullptr);
+    // Delivery can already be queued when the selected playlist disappears.
+    rename->clicked();
+    EXPECT_EQ(status->text(), "Select a playlist first");
+    EXPECT_FALSE(manager.duplicate_selected());
+    EXPECT_EQ(repository.playlist(saved)->name, "Saved");
+    EXPECT_EQ(repository.playlists().size(), 1);
+}
+
 } // namespace
 
 TEST_F(SavedPlaylistManager, CommandCompletionMayCloseTheManagerBeforePresentation)
