@@ -458,3 +458,19 @@ to the statistics and are left unchanged for the downstream output policy. These
 peaks, not reconstructed true peaks. A one-second peak hold followed by 12 dB/s decay prevents
 short peaks disappearing between UI polls. Stream activation/reset clears meters with a new
 epoch. The renderer allocates, locks and destroys nothing.
+
+### Level-preserving protection and comparison gain
+
+`PeakGuard` operates on complete double-precision frames before conversion to float. For linked
+frame peak `p`, the allowed gain is `a=min(1,0.999/p)` (unity at silence). Its envelope follows
+`g[n]=min(a[n], 1-r*(1-g[n-1]))`, with `r=exp(-1/(0.1*sample_rate))`. Attack is immediate and
+release is 100 ms. Every channel receives the same gain, preserving spatial balance. This is
+zero-lookahead sample-peak protection, not an oversampled true-peak limiter; it adds no frames
+or latency. Actual overloaded peaks can reduce other frequencies briefly, unlike a permanent
+cut based on the largest theoretical frequency boost. Invalid values become silence.
+
+`SmoothedGain` is a separate attenuation-only stage for measured A/B comparison. Targets are
+finite values in [0,1]; rendering moves by at most `1/(0.02*sample_rate)` per frame. Thus a
+full-scale gain change takes 20 ms and never raises peaks. A new prepared stream starts at
+unity, while a warm reset retains the current track's requested trim. Both primitives allocate
+nothing while processing and use no rendering locks.
