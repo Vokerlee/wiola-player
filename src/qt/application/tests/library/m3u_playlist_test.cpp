@@ -183,6 +183,56 @@ TEST_F(M3uPlaylist, InvalidExportFactsAndImportNamesPreserveCallerState)
     EXPECT_EQ(repository.playlists().size(), 1);
 }
 
+TEST_F(M3uPlaylist, ExcessiveLinesCannotReplaceThePreviouslyAcceptedPlaylistId)
+{
+    wiola::library::InMemoryRepository repository;
+    wiola::library::PlaylistId output{"previous"};
+    int saves{};
+    const auto persist = [&](const auto&) {
+        ++saves;
+        return true;
+    };
+    QByteArray lines(200002, '\n');
+    EXPECT_EQ(wiola::app::M3uPlaylist::import_playlist(repository, persist, path(""),
+                  "Too many lines", lines, output),
+        wiola::app::M3uError::limit_exceeded);
+
+    EXPECT_EQ(output.value, "previous");
+    EXPECT_EQ(saves, 0);
+    EXPECT_TRUE(repository.tracks().empty());
+    EXPECT_TRUE(repository.playlists().empty());
+}
+
+TEST_F(M3uPlaylist, OversizedExportsKeepTheCallersPreviouslyAcceptedBytes)
+{
+    using namespace wiola;
+    library::InMemoryRepository repository;
+    library::TrackRecord track;
+    track.id = {"media"};
+    track.locations = {"track.wav"};
+    track.embedded.title = std::string(32 * 1024, 'x');
+    ASSERT_TRUE(repository.put_track(track));
+    library::PlaylistRecord playlist;
+    playlist.id = {"list"};
+    playlist.name = "List";
+    for (int i = 0; i < 1000; ++i)
+        playlist.entries.push_back({{std::to_string(i)}, track.id});
+    ASSERT_TRUE(repository.put_playlist(playlist));
+    QByteArray output{"previous"};
+
+    EXPECT_EQ(app::M3uPlaylist::export_playlist(repository, playlist.id, path(""), output),
+        app::M3uError::too_large);
+    EXPECT_EQ(output, "previous");
+
+    playlist.entries.clear();
+    for (int i = 0; i < 100001; ++i)
+        playlist.entries.push_back({{std::to_string(i)}, track.id});
+    ASSERT_TRUE(repository.put_playlist(playlist));
+    EXPECT_EQ(app::M3uPlaylist::export_playlist(repository, playlist.id, path(""), output),
+        app::M3uError::limit_exceeded);
+    EXPECT_EQ(output, "previous");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -229,4 +279,29 @@ TEST(M3uRepositoryPort, IndependentCatalogRollsBackParsingAndPersistenceFailures
     ASSERT_NE(repository.playlist(output), nullptr);
     EXPECT_EQ(repository.playlist(output)->entries.size(), 1U);
     EXPECT_EQ(repository.change_revision(), 1U);
+}
+
+TEST(M3uRepositoryPort, RejectedTrackAndOccurrenceWritesRollBackTheEntireImport)
+{
+    using namespace wiola;
+    for (const auto rejected : {wiola::testing::ForwardingRepository::Write::track,
+             wiola::testing::ForwardingRepository::Write::append_entry}) {
+        wiola::testing::ForwardingRepository repository;
+        repository.rejected_write = rejected;
+        library::PlaylistId output{"previous"};
+        int saves{};
+        EXPECT_EQ(app::M3uPlaylist::import_playlist(
+                      repository,
+                      [&](const auto&) {
+                          ++saves;
+                          return true;
+                      },
+                      std::filesystem::path{}, "Import", "track.mp3\n", output
+                  ),
+            app::M3uError::invalid_record);
+        EXPECT_EQ(output.value, "previous");
+        EXPECT_TRUE(repository.tracks().empty());
+        EXPECT_TRUE(repository.playlists().empty());
+        EXPECT_EQ(saves, 0);
+    }
 }

@@ -337,6 +337,41 @@ TEST(PlaylistCommands, RejectsAnEmptyPersistencePolicyBeforeAcceptingCommands)
     EXPECT_THROW((wiola::app::SavedPlaylistCommands{repository, {}}), std::invalid_argument);
 }
 
+TEST(PlaylistCommandsRepository, FailedDuplicateAndReorderWritesRetainTheAcceptedPlaylists)
+{
+    using namespace wiola;
+    wiola::testing::ForwardingRepository repository;
+    library::TrackRecord track;
+    track.id = {"media"};
+    ASSERT_TRUE(repository.put_track(track));
+    const auto source = repository.create_playlist("Source");
+    const auto first = repository.append_track(source, track.id);
+    const auto second = repository.append_track(source, track.id);
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    const auto before = *repository.playlist(source);
+    int saves{};
+    app::SavedPlaylistCommands commands{repository, [&](const auto&) {
+                                            ++saves;
+                                            return true;
+                                        }};
+
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::append_entry;
+    EXPECT_FALSE(commands.duplicate(source).id.valid());
+    EXPECT_EQ(repository.playlists().size(), 1);
+    EXPECT_EQ(*repository.playlist(source), before);
+
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::playlist;
+    app::PlaylistReorder reorder{
+        .moved = {*second},
+        .displayed = {*first, *second},
+        .before = *first
+    };
+    EXPECT_FALSE(commands.reorder_entries(source, reorder));
+    EXPECT_EQ(*repository.playlist(source), before);
+    EXPECT_EQ(saves, 0);
+}
+
 } // namespace
 
 TEST(PlaylistCommands, UsesOnlyTheTransactionalCatalogPortForCreationAndRollback)

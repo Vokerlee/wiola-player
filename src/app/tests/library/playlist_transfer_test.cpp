@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fakes/repository.hpp>
 #include <wiola/app/library/playlist_transfer.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 
@@ -334,6 +335,55 @@ TEST(PlaylistTransfer, AnAcceptedMoveKeepsItsReceiptAfterDisposingTheCommandFaca
     EXPECT_TRUE(result.commit.receipt->durable());
     EXPECT_TRUE(repository.playlist(source)->entries.empty());
     EXPECT_EQ(repository.playlist(target)->entries.size(), 1U);
+}
+
+TEST(PlaylistTransfer, RejectedDriverWritesCannotLoseOccurrencesOrLeaveAPartialMove)
+{
+    using namespace wiola;
+    for (const auto rejected : {wiola::testing::ForwardingRepository::Write::track,
+             wiola::testing::ForwardingRepository::Write::append_entry,
+             wiola::testing::ForwardingRepository::Write::remove_entry}) {
+        wiola::testing::ForwardingRepository repository;
+        library::TrackRecord track;
+        track.id = {"media"};
+        ASSERT_TRUE(repository.put_track(track));
+        const auto source = repository.create_playlist("Source");
+        const auto target = repository.create_playlist("Target");
+        const auto entry = repository.append_track(source, track.id);
+        ASSERT_TRUE(entry);
+        const auto before = *repository.playlist(source);
+        repository.rejected_write = rejected;
+        app::PlaylistDestination destination;
+        int saves{};
+        app::PlaylistTransfer commands{repository, destination, [&](const auto&) {
+                                           ++saves;
+                                           return true;
+                                       }};
+
+        if (rejected == wiola::testing::ForwardingRepository::Write::track)
+            EXPECT_EQ(commands
+                          .add_to(target,
+                              {
+                                  {{"new"}, "new.wav"}
+            })
+                          .added,
+                0);
+        else if (rejected == wiola::testing::ForwardingRepository::Write::append_entry)
+            EXPECT_EQ(commands
+                          .add_to(target,
+                              {
+                                  {track.id, "existing.wav"}
+            })
+                          .added,
+                0);
+        else
+            EXPECT_EQ(commands.move_to(source, target, std::vector{*entry}).added, 0);
+
+        EXPECT_EQ(*repository.playlist(source), before);
+        EXPECT_TRUE(repository.playlist(target)->entries.empty());
+        EXPECT_EQ(repository.track(library::MediaId{"new"}), nullptr);
+        EXPECT_EQ(saves, 0);
+    }
 }
 
 } // namespace
