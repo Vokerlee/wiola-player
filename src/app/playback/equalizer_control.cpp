@@ -36,6 +36,7 @@ EqualizerControl::EqualizerControl(app::PlaybackService& equalizer,
     , presets_{presets}
 {
     static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
+    equalizer_.configure_comparison(workspace());
 }
 
 void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains)
@@ -49,6 +50,7 @@ void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains
 
     history_ = EqualizerHistory{EqualizerWorkspace::from_settings(equalizer_.equalizer_settings())};
     static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
+    equalizer_.configure_comparison(workspace());
 }
 
 void EqualizerControl::apply_restored(const PlayerSettings& settings)
@@ -56,6 +58,7 @@ void EqualizerControl::apply_restored(const PlayerSettings& settings)
     if (settings.equalizer_workspace && settings.equalizer_workspace->valid(max_band_gain()) &&
         equalizer_.apply_equalizer_settings(settings.equalizer_workspace->effective_settings())) {
         history_ = EqualizerHistory{*settings.equalizer_workspace};
+        equalizer_.configure_comparison(workspace());
         return;
     }
 
@@ -66,6 +69,7 @@ void EqualizerControl::apply_restored(const PlayerSettings& settings)
         history_ =
             EqualizerHistory{EqualizerWorkspace::from_settings(equalizer_.equalizer_settings())};
         static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
+        equalizer_.configure_comparison(workspace());
         return;
     }
 
@@ -138,6 +142,7 @@ bool EqualizerControl::commit(EqualizerHistory proposed)
 
     // Keep audible state undoable even if persistence fails. The window reports the failure.
     history_ = std::move(proposed);
+    equalizer_.configure_comparison(workspace());
     if (!history_.grouped())
         settings_.write_equalizer_workspace(workspace());
     return true;
@@ -378,6 +383,11 @@ void EqualizerControl::set_band_gain(std::size_t index, float db)
 bool EqualizerControl::enabled() const noexcept
 {
     return equalizer_.equalizer_enabled();
+}
+
+EqualizerReadings EqualizerControl::readings() noexcept
+{
+    return equalizer_.equalizer_readings();
 }
 
 float EqualizerControl::preamp() const noexcept

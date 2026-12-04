@@ -86,6 +86,7 @@ public:
     [[nodiscard]] bool enabled() const noexcept;
     /// The cut the equalizer took to make room for what its bands add.
     [[nodiscard]] float preamp() const noexcept;
+    [[nodiscard]] EqualizerReadings readings() noexcept;
     [[nodiscard]] float max_band_gain() const noexcept;
     [[nodiscard]] float band_gain(std::size_t index) const noexcept;
     [[nodiscard]] std::size_t num_bands() const noexcept;

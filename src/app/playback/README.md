@@ -117,3 +117,12 @@ snapshots exclude the active-slot selection, so switching A/B reuses measurement
 Changed curves, source epochs or missing capture intervals reset analysis. Stale
 results are never applied. All rendering, allocating and loudness analysis here
 happen on the worker; the playback callback only publishes preallocated PCM.
+
+The playback processing chain is input meter → comparison capture → spectrum input
+capture → EQ/peak protection → smoothed comparison trim → spectrum output capture →
+user volume → output meter → final finite/sample clamp. Matching never changes the
+user's volume setting. `pump()` applies only current, fresh analysis; `SmoothedGain`
+ramps attenuation over 20 ms and returns to unity before a new stream's first sample.
+Meters use single control-consumer snapshots, and remain available with the spectrum
+window closed. Temporary band audition returns matching trim to unity. Transient
+measurements and gain reduction are never persisted or added to undo history.

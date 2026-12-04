@@ -22,8 +22,10 @@
 
 #include <wiola/audio/equalizer.hpp>
 #include <wiola/audio/processing_chain.hpp>
+#include <wiola/audio/smoothed_gain.hpp>
 #include <wiola/audio/volume.hpp>
 
+#include <cmath>
 #include <initializer_list>
 #include <memory>
 #include <stdexcept>
@@ -36,19 +38,40 @@ struct PlaybackService::Impl {
         SpectrumMonitor::Analyze analyze)
         : session{processing, std::move(output), std::move(provider)}
         , spectrum{before, after, std::move(analyze)}
+        , comparison{comparison_input}
     {
     }
 
+    core::Lease<audio::LevelMeter> input_level = core::Lease<audio::LevelMeter>::make();
+    core::Lease<audio::LevelMeter> output_level = core::Lease<audio::LevelMeter>::make();
+    core::Lease<audio::SpectrumCapture> comparison_input =
+        core::Lease<audio::SpectrumCapture>::make();
+    core::Lease<audio::SmoothedGain> comparison_gain = core::Lease<audio::SmoothedGain>::make();
     core::Lease<audio::SpectrumCapture> before = core::Lease<audio::SpectrumCapture>::make();
     core::Lease<audio::SpectrumCapture> after = core::Lease<audio::SpectrumCapture>::make();
     core::Lease<audio::Equalizer> equalizer =
         core::Lease<audio::Equalizer>::make(pcm::StreamSpec{});
     core::Lease<audio::Volume> volume = core::Lease<audio::Volume>::make();
     core::Lease<audio::ProcessingChain> processing = core::Lease<audio::ProcessingChain>::make(
-        std::initializer_list<core::Lease<audio::Stage>>{before, equalizer, after, volume}
+        std::initializer_list<core::Lease<audio::Stage>>{input_level, comparison_input, before,
+            equalizer, comparison_gain, after, volume, output_level}
     );
     engine::Session session;
     SpectrumMonitor spectrum;
+    ComparisonMonitor comparison;
+    std::optional<EqualizerWorkspace> workspace;
+
+    void refresh_comparison() noexcept
+    {
+        const auto levels = comparison.levels();
+        const auto mode = static_cast<std::size_t>(audio::equalizer_mode(equalizer->stream_spec()));
+        const float gain =
+            workspace && workspace->match_loudness && levels.ready && !equalizer->previewing()
+            ? levels.gains[workspace->modes[mode].active]
+            : 1;
+        static_cast<void>(comparison_gain->set_gain(gain));
+    }
+
     bool accepting{true};
 };
 
@@ -66,6 +89,7 @@ void PlaybackService::stop_accepting() noexcept
 {
     impl_->accepting = false;
     impl_->spectrum.set_enabled(false);
+    impl_->comparison.stop();
     impl_->session.stop();
 }
 
@@ -224,6 +248,20 @@ const audio::EqualizerConfig& PlaybackService::equalizer_config() const noexcept
     return impl_->equalizer->config();
 }
 
+void PlaybackService::configure_comparison(const EqualizerWorkspace& workspace)
+{
+    impl_->workspace = workspace;
+    impl_->comparison.configure(workspace);
+    impl_->refresh_comparison();
+}
+
+EqualizerReadings PlaybackService::equalizer_readings() noexcept
+{
+    return {impl_->input_level->snapshot(), impl_->output_level->snapshot(),
+        impl_->equalizer->reduction_db(), impl_->comparison_gain->gain(),
+        impl_->comparison.levels()};
+}
+
 float PlaybackService::equalizer_preamp() const noexcept
 {
     return impl_->equalizer->preamp();
@@ -256,12 +294,16 @@ bool PlaybackService::apply_equalizer_program(const audio::EqualizerProgram& pro
 
 bool PlaybackService::preview_equalizer_program(const audio::EqualizerProgram& program) noexcept
 {
-    return impl_->accepting && impl_->equalizer->preview_program(program);
+    const bool accepted = impl_->accepting && impl_->equalizer->preview_program(program);
+    if (accepted)
+        static_cast<void>(impl_->comparison_gain->set_gain(1));
+    return accepted;
 }
 
 void PlaybackService::cancel_equalizer_preview() noexcept
 {
     impl_->equalizer->cancel_preview();
+    impl_->refresh_comparison();
 }
 
 bool PlaybackService::equalizer_previewing() const noexcept
@@ -288,7 +330,10 @@ PlaybackService::equalizer_response_db(units::Frequency frequency) const noexcep
 std::optional<double> PlaybackService::equalizer_response_db(units::Frequency frequency,
     std::size_t channel) const noexcept
 {
-    return impl_->equalizer->response_db(frequency, channel);
+    auto response = impl_->equalizer->response_db(frequency, channel);
+    if (response)
+        *response += 20 * std::log10(std::max(impl_->comparison_gain->gain(), 1e-12F));
+    return response;
 }
 
 bool PlaybackService::set_spectrum_enabled(bool enabled) noexcept
@@ -353,6 +398,7 @@ PlayerPresentation present_playback(const PlaybackService& service)
 engine::PlaybackSnapshot PlaybackService::pump()
 {
     impl_->session.catch_up();
+    impl_->refresh_comparison();
     return impl_->session.snapshot();
 }
 

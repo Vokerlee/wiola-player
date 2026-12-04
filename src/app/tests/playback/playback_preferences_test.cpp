@@ -394,6 +394,28 @@ TEST(PlaybackComposition, DestructionCancelsAndJoinsASuppliedProviderBeforeRelea
     EXPECT_TRUE(retained_provider.expired());
 }
 
+TEST_F(PlaybackPreferencesPolicy, ToneEditsKeepManualBandsAndMetersRemainAvailableWithoutSpectrum)
+{
+    app::EqualizerControl control{playback, store};
+    EXPECT_TRUE(control.workspace().preserve_volume);
+    auto route = control.program();
+    const auto original = route.bands;
+    route.tones.bass = 4;
+    ASSERT_TRUE(control.apply_program(route));
+    EXPECT_EQ(control.program().bands, original);
+    ASSERT_TRUE(control.undo());
+    EXPECT_EQ(control.program().tones.bass, 0);
+    ASSERT_TRUE(control.redo());
+    EXPECT_EQ(control.program().tones.bass, 4);
+    const auto readings = control.readings();
+    EXPECT_EQ(readings.input.frames, 0);
+    EXPECT_EQ(readings.output.frames, 0);
+    EXPECT_EQ(readings.comparison_gain, 1);
+    ASSERT_TRUE(control.set_options(false, false));
+    EXPECT_FALSE(control.workspace().match_loudness);
+    EXPECT_FALSE(playback.equalizer_settings().preserve_volume);
+}
+
 } // namespace
 
 TEST_F(PlaybackPreferencesPolicy, CompleteProgramsArePersistedAndRejectedAfterShutdown)
