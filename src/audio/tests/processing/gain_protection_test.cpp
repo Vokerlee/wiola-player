@@ -69,3 +69,24 @@ TEST(SmoothedGain, RampsIdenticallyPerFrameAndResetsBetweenTracks)
     audio::Stage::configure(gain, {});
     EXPECT_FLOAT_EQ(gain->gain(), 1);
 }
+
+TEST(GainProtection, UnpreparedProcessorsPreserveTheInputUntilAFrameFormatIsKnown)
+{
+    audio::PeakGuard guard;
+    std::array<double, 3> guarded{2, -2, .5};
+    const auto original = guarded;
+
+    guard.process(guarded);
+
+    EXPECT_EQ(guarded, original);
+    EXPECT_EQ(guard.reduction_db(), 0);
+
+    const auto gain = core::Lease<audio::SmoothedGain>::make();
+    ASSERT_TRUE(gain->set_gain(0));
+    std::array<float, 3> attenuated{1, -1, .5F};
+    const auto initial = attenuated;
+
+    gain->process(attenuated);
+
+    EXPECT_EQ(attenuated, initial);
+}

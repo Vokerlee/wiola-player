@@ -80,3 +80,23 @@ TEST(LevelMeter, PublicationIsCoherentDuringRenderingAndAllocatesNothing)
     render.join();
     EXPECT_TRUE(coherent);
 }
+
+TEST(LevelMeter, EmptyAndIncompleteCallbacksDoNotPublishAFictitiousMeasurement)
+{
+    const auto meter = core::Lease<audio::LevelMeter>::make();
+    std::array<float, 1> partial{.5F};
+
+    meter->process(partial);
+    EXPECT_EQ(meter->snapshot().sequence, 0);
+
+    audio::Stage::configure(meter, {.num_channels = 2});
+    const auto before = meter->snapshot();
+    meter->process({});
+    meter->process(partial);
+    const auto after = meter->snapshot();
+
+    EXPECT_EQ(after.epoch, before.epoch);
+    EXPECT_EQ(after.sequence, before.sequence);
+    EXPECT_EQ(after.frames, 0);
+    EXPECT_EQ(partial[0], .5F);
+}

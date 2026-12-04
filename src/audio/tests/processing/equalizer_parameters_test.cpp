@@ -83,3 +83,21 @@ TEST(EqualizerParameters, CachedResponseFollowsEditsWhileBypassedAndEnabledPubli
     EXPECT_EQ(parameters.response_db(Frequency{1000.0}), expected);
     EXPECT_EQ(parameters.preamp(), 0.0F);
 }
+
+TEST(EqualizerParameters, FailedSettingsCompilationKeepsTheAcceptedVolumePolicyAndProgram)
+{
+    EqualizerParameters parameters{{}, EqualizerConfig{.max_band_gain_db = 100}};
+    const auto accepted = parameters.settings();
+    auto proposed = accepted;
+    proposed.preserve_volume = !accepted.preserve_volume;
+    auto& program = proposed.for_stream({});
+    program.count = wiola::audio::EqualizerProgram::capacity;
+
+    for (std::size_t index = 0; index < program.count; ++index)
+        program.bands[index] = {.id = {index + 1}, .frequency = Frequency{1000}, .gain_db = 100};
+
+    ASSERT_TRUE(proposed.valid(100));
+    EXPECT_FALSE(parameters.apply_settings(proposed));
+    EXPECT_EQ(parameters.settings(), accepted);
+    EXPECT_EQ(parameters.preamp(), 0);
+}
