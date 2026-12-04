@@ -107,9 +107,9 @@ channel selection and stream replacement all end audition. Unsupported/disabled 
 start listening. The button also supports holding Space and displays an explicit temporary
 listening status. The native processing README defines the window's physical response.
 
-The default listening view offers independent Bass/Warmth/Brightness controls,
-compact input/output peak/RMS meters, overload indicators, actual peak-protection
-reduction and one loudness-matching checkbox. Advanced manual bands are collapsible;
+The separate [DJ window](../dj/README.md) owns Bass/Warmth/Brightness faders.
+The EQ listening details contain input/output peak/RMS meters, clipping warnings, actual
+peak-protection reduction and loudness matching. Advanced manual bands are collapsible;
 changing visibility never changes audio. Reset tone affects only the three gentle
 controls and is undoable. Comparison waits for measured audio and never boosts volume.
 Meters and loudness matching are independent of live spectrum subscription/freeze.
@@ -130,3 +130,8 @@ it; Undo and Reset EQ stay visible. A/B actions and level diagnostics have separ
 so opening a meter does not expand unrelated editing controls. Level readings wrap above their
 full-width meters rather than squeezing alongside several buttons. Clear clipping warnings only
 acknowledges the UI warning counters; it never resets processing, reduces gain or repairs audio.
+
+Manual band commands start from the latest accepted program, so editing a band immediately
+after a DJ fader cannot overwrite a tone change that has not yet reached the display poll.
+Undo/Redo availability refreshes independently of program equality: an external edit followed
+by a reset can return to the same program while still adding recoverable history.

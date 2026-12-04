@@ -25,13 +25,11 @@
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSignalBlocker>
-#include <QSlider>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -52,70 +50,6 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
 {
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* tone_group = new QGroupBox{this};
-    Text::bind(*tone_group, &QGroupBox::setTitle, [] { return Text::tr("Tone"); });
-    auto* tone_layout = new QVBoxLayout{tone_group};
-    auto* tones = new QGridLayout;
-    constexpr std::array keys{"equalizerBass", "equalizerWarmth", "equalizerBrightness"};
-    for (std::size_t index = 0; index < tones_.size(); ++index) {
-        auto* label = Text::make<QLabel>(this, [index] {
-            switch (index) {
-            case 0:
-                return Text::tr("Bass");
-            case 1:
-                return Text::tr("Warmth");
-            default:
-                return Text::tr("Brightness");
-            }
-        });
-        auto* slider = new QSlider{Qt::Horizontal, this};
-        slider->setRange(-60, 60);
-        slider->setSingleStep(1);
-        slider->setPageStep(10);
-        slider->setObjectName(keys[index]);
-        label->setBuddy(slider);
-        Text::bind(*slider, &QWidget::setAccessibleName, [label] { return label->text(); });
-        tones_[index] = slider;
-        tone_values_[index] = new QLabel{this};
-        const auto column = static_cast<int>(index) * 2;
-        tones->addWidget(label, 0, column);
-        tones->addWidget(tone_values_[index], 0, column + 1, Qt::AlignTrailing);
-        tones->addWidget(slider, 1, column, 1, 2);
-        tones->setColumnStretch(column, 1);
-
-        connect(slider, &QSlider::sliderPressed, this,
-            [this] { run([this] { control_.begin_edit(); }); });
-        connect(slider, &QSlider::sliderReleased, this,
-            [this] { run([this] { control_.finish_edit(); }); });
-        connect(slider, &QSlider::valueChanged, this, [this, index](int value) {
-            run([this, index, value] {
-                auto program = control_.program();
-                std::array<float*, 3> values{&program.tones.bass, &program.tones.warmth,
-                    &program.tones.brightness};
-                *values[index] = value / 10.F;
-                if (!control_.apply_program(program))
-                    emit failed(Text::tr("Could not apply these filter settings."));
-            });
-        });
-    }
-    auto* reset = Text::make<QPushButton>(this, [] { return Text::tr("Reset tone"); });
-    reset->setObjectName("equalizerResetTone");
-    Text::bind(*reset, &QWidget::setToolTip, [] {
-        return Text::tr(
-            "Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes."
-        );
-    });
-    connect(reset, &QPushButton::clicked, this, [this] {
-        run([this] {
-            auto program = control_.program();
-            program.tones = {};
-            static_cast<void>(control_.apply_program(program));
-        });
-    });
-    tone_layout->addLayout(tones);
-    tone_layout->addWidget(reset, 0, Qt::AlignTrailing);
-    layout->addWidget(tone_group);
-
     auto* details = Text::make<QToolButton>(this, [] { return Text::tr("Levels and volume"); });
     details->setObjectName("equalizerLevelSettings");
     details->setCheckable(true);
@@ -220,14 +154,6 @@ void EqualizerListeningTools::run(const std::function<void()>& command)
 
 void EqualizerListeningTools::refresh()
 {
-    const auto tone = control_.program().tones;
-    const std::array values{tone.bass, tone.warmth, tone.brightness};
-    for (std::size_t index = 0; index < tones_.size(); ++index) {
-        const QSignalBlocker block{tones_[index]};
-        tones_[index]->setValue(static_cast<int>(std::lround(10 * values[index])));
-        tone_values_[index]->setText(Text::tr("%1 dB").arg(locale().toString(values[index], 'f',
-            1)));
-    }
     const QSignalBlocker preserve{preserve_}, match{match_};
     preserve_->setChecked(control_.workspace().preserve_volume);
     match_->setChecked(control_.workspace().match_loudness);

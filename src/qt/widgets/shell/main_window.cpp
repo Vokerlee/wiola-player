@@ -43,6 +43,7 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
 #include <qt/widgets/appearance/theme_manager.hpp>
+#include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/status_view.hpp>
 #include <qt/widgets/controls/transport_view.hpp>
@@ -430,6 +431,8 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
                     library->retry_save();
             }});
     Text::on_change(*this, [this] { refresh(); });
+    connect(add_translated_action(*menus.tools, [] { return Text::tr("DJ tools…"); }),
+        &QAction::triggered, this, &MainWindow::show_dj);
     auto* view = menus.view;
     auto* queue_view = add_translated_action(*view, [] { return Text::tr("Play queue"); });
     queue_view->setObjectName("showPlayQueue");
@@ -851,11 +854,23 @@ void MainWindow::stop_playback()
 
 void MainWindow::show_equalizer()
 {
-    if (equalizer_panel_ == nullptr)
+    if (equalizer_panel_ == nullptr) {
         equalizer_panel_ = new EqualizerPanel{equalizer_, this};
+        connect(equalizer_panel_, &EqualizerPanel::dj_requested, this, &MainWindow::show_dj);
+    }
 
     equalizer_panel_->show();
     equalizer_panel_->raise();
+}
+
+void MainWindow::show_dj()
+{
+    if (!dj_panel_) {
+        dj_panel_ = new DjPanel{equalizer_, this};
+        connect(dj_panel_, &DjPanel::equalizer_requested, this, &MainWindow::show_equalizer);
+    }
+    dj_panel_->show();
+    dj_panel_->raise();
 }
 
 void MainWindow::set_volume(int percent)

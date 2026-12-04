@@ -41,6 +41,7 @@ class EqualizerSessionTools final : public QWidget {
 public:
     EqualizerSessionTools(app::EqualizerControl& control, QWidget* parent);
     void refresh();
+    void refresh_history();
 
 signals:
     void changed();

@@ -117,6 +117,10 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     auto* toolbar = new QHBoxLayout;
     toolbar->addWidget(enabled_);
     toolbar->addStretch();
+    auto* dj = Text::make<QPushButton>(this, [] { return Text::tr("DJ tools…"); });
+    dj->setObjectName("equalizerDjTools");
+    connect(dj, &QPushButton::clicked, this, &EqualizerPanel::dj_requested);
+    toolbar->addWidget(dj);
     toolbar->addWidget(preamp_);
     layout->addLayout(toolbar);
     layout->addWidget(presets_);
@@ -236,7 +240,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     layout->addWidget(status_);
 
     connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
-        auto proposed = program_;
+        auto proposed = equalizer_.program();
         proposed.enabled = enabled;
         apply(std::move(proposed));
     });
@@ -424,7 +428,7 @@ void EqualizerPanel::apply(audio::EqualizerProgram program)
 
 void EqualizerPanel::edit_band(audio::EqualizerBand band)
 {
-    auto proposed = program_;
+    auto proposed = equalizer_.program();
     const auto found = std::ranges::find(proposed.view(), band.id, &audio::EqualizerBand::id);
     if (found == proposed.view().end())
         return;
@@ -436,7 +440,7 @@ void EqualizerPanel::add_band(double frequency, float gain)
 {
     if (program_.count == audio::EqualizerProgram::capacity)
         return;
-    auto proposed = program_;
+    auto proposed = equalizer_.program();
     std::uint64_t id{1};
     while (std::ranges::any_of(proposed.view(),
         [id](const auto& band) { return band.id.value == id; }))
@@ -453,7 +457,7 @@ void EqualizerPanel::remove_band(audio::EqualizerBandId id)
     const auto found = std::ranges::find(program_.view(), id, &audio::EqualizerBand::id);
     if (found == program_.view().end())
         return;
-    auto proposed = program_;
+    auto proposed = equalizer_.program();
     const auto index = static_cast<std::size_t>(found - program_.view().begin());
     for (auto next = index; next + 1 < proposed.count; ++next)
         proposed.bands[next] = proposed.bands[next + 1];
@@ -551,6 +555,7 @@ void EqualizerPanel::spectrum_subscription()
 void EqualizerPanel::poll()
 {
     listening_->poll();
+    session_tools_->refresh_history();
     const auto gain = equalizer_.readings().comparison_gain;
     if (gain != comparison_gain_) {
         comparison_gain_ = gain;

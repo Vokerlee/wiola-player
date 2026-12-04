@@ -28,6 +28,7 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/appearance/theme_editor.hpp>
 #include <qt/widgets/appearance/theme_manager.hpp>
+#include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
@@ -2073,6 +2074,34 @@ TEST_F(MainWindowShell, PlaylistActivationAndFolderRescanReachTheirApplicationCo
     recursive->setChecked(false);
     rescan->click();
     EXPECT_FALSE(library.repository().workspace(folder)->recursive);
+}
+
+TEST_F(MainWindowShell, EqualizerAndDjToolsOpenOneReusableWindowForEachRole)
+{
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::codec::ffmpeg::make_provider()};
+    wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
+    wiola::app::PlaybackPreferences preferences{playback};
+    wiola::gui::MainWindow window{playback, library, preferences};
+    auto* tools = menu(window, "&Tools");
+    ASSERT_NE(tools, nullptr);
+    auto* open = action(*tools, "DJ tools…");
+    ASSERT_NE(open, nullptr);
+    open->trigger();
+    auto* dj = window.findChild<wiola::gui::DjPanel*>();
+    ASSERT_NE(dj, nullptr);
+    ASSERT_TRUE(dj->isVisible());
+
+    dj->findChild<QPushButton*>("djOpenEqualizer")->click();
+    auto* equalizer = window.findChild<wiola::gui::EqualizerPanel*>();
+    ASSERT_NE(equalizer, nullptr);
+    ASSERT_TRUE(equalizer->isVisible());
+    dj->close();
+    equalizer->findChild<QPushButton*>("equalizerDjTools")->click();
+    EXPECT_TRUE(dj->isVisible());
+    EXPECT_EQ(window.findChildren<wiola::gui::DjPanel*>().size(), 1);
+    open->trigger();
+    EXPECT_EQ(window.findChildren<wiola::gui::DjPanel*>().size(), 1);
 }
 
 TEST_F(MainWindowShell, ALayoutRemovedAfterItsFileDialogClosesLeavesTheCurrentLayoutUsable)

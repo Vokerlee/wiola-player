@@ -22,6 +22,7 @@
 #include <fakes/provider.hpp>
 #include <qt/localization/localization.hpp>
 #include <qt/widgets/appearance/theme.hpp>
+#include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/controls/equalizer/band_editor.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/equalizer/response_graph.hpp>
@@ -820,9 +821,10 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     EXPECT_EQ(editing.program().count, 0);
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
 
-    find<QSlider>(panel, "equalizerBass")->setValue(25);
+    DjPanel dj{editing, nullptr};
+    find<QSlider>(dj, "djBass")->setValue(25);
     EXPECT_FLOAT_EQ(editing.program().tones.bass, 2.5F);
-    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
+    EXPECT_TRUE(find<QLabel>(dj, "djStatus")->text().contains("Undo"));
 }
 
 TEST_F(EqualizerUi, PresetPickerSavesCopiesRenamesLoadsAndDeletesWithoutTouchingOtherSounds)
@@ -1080,13 +1082,13 @@ TEST_F(EqualizerUi, ResponseGraphPrecedesOptionalComparisonAndLevelDetails)
     QCoreApplication::processEvents();
 
     auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
-    auto* bass = find<QSlider>(panel, "equalizerBass");
+    auto* history = find<QPushButton>(panel, "equalizerUndo");
     auto* compare = find<QToolButton>(panel, "equalizerComparisonSettings");
     auto* levels = find<QToolButton>(panel, "equalizerLevelSettings");
     auto* version = find<QPushButton>(panel, "equalizerCompareB");
     auto* meter = find<QProgressBar>(panel, "equalizerInputMeter");
     EXPECT_LT(graph->mapTo(&panel, graph->rect().bottomLeft()).y(),
-        bass->mapTo(&panel, QPoint{}).y());
+        history->mapTo(&panel, QPoint{}).y());
     EXPECT_FALSE(version->isVisible());
     EXPECT_FALSE(meter->isVisible());
     EXPECT_TRUE(find<QPushButton>(panel, "equalizerReset")->isVisible());
@@ -1104,6 +1106,19 @@ TEST_F(EqualizerUi, ResponseGraphPrecedesOptionalComparisonAndLevelDetails)
     EXPECT_EQ(control.workspace(), original);
 }
 
+TEST_F(EqualizerUi, AnImmediateBandEditPreservesToneChangesFromTheDjWindow)
+{
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    show_advanced(panel);
+    DjPanel dj{control, nullptr};
+    find<QSlider>(dj, "djBass")->setValue(35);
+
+    auto* frequency = find<QDoubleSpinBox>(panel, "equalizerBandFrequency");
+    frequency->setValue(frequency->value() + 10);
+    EXPECT_EQ(control.program().tones.bass, 3.5F);
+}
+
 TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesNotChangeSound)
 {
     EqualizerPanel panel{control, nullptr};
@@ -1113,7 +1128,8 @@ TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesN
     EXPECT_FALSE(advanced->isChecked());
     EXPECT_FALSE(find<QListWidget>(panel, "equalizerBands")->isVisible());
     const auto original = control.program();
-    find<QSlider>(panel, "equalizerBass")->setValue(35);
+    DjPanel dj{control, nullptr};
+    find<QSlider>(dj, "djBass")->setValue(35);
     EXPECT_EQ(control.program().tones.bass, 3.5F);
     EXPECT_EQ(control.program().bands, original.bands);
     const auto edited = control.program();
@@ -1121,8 +1137,9 @@ TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesN
     EXPECT_TRUE(find<QListWidget>(panel, "equalizerBands")->isVisible());
     advanced->click();
     EXPECT_EQ(control.program(), edited);
-    find<QPushButton>(panel, "equalizerResetTone")->click();
+    find<QPushButton>(dj, "djResetTone")->click();
     EXPECT_EQ(control.program().tones, audio::ToneSettings{});
+    ASSERT_TRUE(await_gui([&] { return find<QPushButton>(panel, "equalizerUndo")->isEnabled(); }));
     find<QPushButton>(panel, "equalizerUndo")->click();
     EXPECT_EQ(control.program(), edited);
     find<QCheckBox>(panel, "equalizerKeepVolume")->setChecked(false);
@@ -1334,9 +1351,10 @@ TEST_F(EqualizerUi, RejectedPresetAndToneCommandsRestoreTheAcceptedControls)
     ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not apply"));
 
-    find<QSlider>(panel, "equalizerBass")->setValue(20);
+    DjPanel dj{control, nullptr};
+    find<QSlider>(dj, "djBass")->setValue(20);
     EXPECT_EQ(control.workspace(), before);
-    EXPECT_EQ(find<QSlider>(panel, "equalizerBass")->value(), 0);
+    EXPECT_EQ(find<QSlider>(dj, "djBass")->value(), 0);
     find<QCheckBox>(panel, "equalizerKeepVolume")->setChecked(false);
     EXPECT_EQ(control.workspace(), before);
     EXPECT_TRUE(find<QCheckBox>(panel, "equalizerKeepVolume")->isChecked());

@@ -201,10 +201,15 @@ void EqualizerSessionTools::run(const std::function<bool()>& command)
     }
 }
 
-void EqualizerSessionTools::refresh()
+void EqualizerSessionTools::refresh_history()
 {
     undo_->setEnabled(control_.can_undo());
     redo_->setEnabled(control_.can_redo());
+}
+
+void EqualizerSessionTools::refresh()
+{
+    refresh_history();
     a_->setChecked(control_.comparison_slot() == 0);
     b_->setChecked(control_.comparison_slot() == 1);
     copy_->setText(control_.comparison_slot() == 0 ? Text::tr("Copy A → B")
