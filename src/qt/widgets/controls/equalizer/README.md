@@ -124,3 +124,9 @@ filter design or loudness calculation lives in these widgets.
 
 Match A/B volume starts off so ordinary EQ edits do not acquire a delayed loudness
 trim. Users enable it when comparing two versions; its checked state is saved.
+
+The response graph precedes secondary controls. Spectrum display controls sit directly beneath
+it; Undo and Reset EQ stay visible. A/B actions and level diagnostics have separate disclosures,
+so opening a meter does not expand unrelated editing controls. Level readings wrap above their
+full-width meters rather than squeezing alongside several buttons. Clear clipping warnings only
+acknowledges the UI warning counters; it never resets processing, reduces gain or repairs audio.

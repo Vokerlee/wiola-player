@@ -25,6 +25,7 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -95,16 +96,34 @@ EqualizerSessionTools::EqualizerSessionTools(app::EqualizerControl& control, QWi
     actions->addWidget(undo_);
     actions->addWidget(redo_);
     actions->addStretch();
-    actions->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Compare"); }));
+
+    auto* compare = Text::make<QToolButton>(this, [] { return Text::tr("Compare"); });
+    compare->setObjectName("equalizerComparisonSettings");
+    compare->setCheckable(true);
+    compare->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    compare->setArrowType(Qt::RightArrow);
+    actions->addWidget(compare);
+    actions->addWidget(reset_);
+    layout->addLayout(actions);
+
+    auto* comparison = new QGroupBox{this};
+    Text::bind(*comparison, &QGroupBox::setTitle, [] { return Text::tr("Compare"); });
+    auto* comparison_layout = new QHBoxLayout{comparison};
     auto* group = new QButtonGroup{this};
     for (auto* button : {a_, b_}) {
         button->setCheckable(true);
         group->addButton(button);
-        actions->addWidget(button);
+        comparison_layout->addWidget(button);
     }
-    actions->addWidget(copy_);
-    actions->addWidget(reset_);
-    layout->addLayout(actions);
+    comparison_layout->addWidget(copy_);
+    comparison_layout->addStretch();
+    comparison->hide();
+    layout->addWidget(comparison);
+    connect(compare, &QToolButton::toggled, this, [comparison, compare](bool open) {
+        comparison->setVisible(open);
+        compare->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+    });
+
     auto* details = new QHBoxLayout;
     details->addWidget(mode_);
     details->addStretch();

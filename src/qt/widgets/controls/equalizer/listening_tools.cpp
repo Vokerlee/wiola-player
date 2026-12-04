@@ -24,6 +24,7 @@
 
 #include <QCheckBox>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -31,6 +32,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -50,6 +52,9 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
 {
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);
+    auto* tone_group = new QGroupBox{this};
+    Text::bind(*tone_group, &QGroupBox::setTitle, [] { return Text::tr("Tone"); });
+    auto* tone_layout = new QVBoxLayout{tone_group};
     auto* tones = new QGridLayout;
     constexpr std::array keys{"equalizerBass", "equalizerWarmth", "equalizerBrightness"};
     for (std::size_t index = 0; index < tones_.size(); ++index) {
@@ -72,11 +77,12 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
         Text::bind(*slider, &QWidget::setAccessibleName, [label] { return label->text(); });
         tones_[index] = slider;
         tone_values_[index] = new QLabel{this};
-        tones->addWidget(label, 0, static_cast<int>(index));
-        auto* row = new QHBoxLayout;
-        row->addWidget(slider, 1);
-        row->addWidget(tone_values_[index]);
-        tones->addLayout(row, 1, static_cast<int>(index));
+        const auto column = static_cast<int>(index) * 2;
+        tones->addWidget(label, 0, column);
+        tones->addWidget(tone_values_[index], 0, column + 1, Qt::AlignTrailing);
+        tones->addWidget(slider, 1, column, 1, 2);
+        tones->setColumnStretch(column, 1);
+
         connect(slider, &QSlider::sliderPressed, this,
             [this] { run([this] { control_.begin_edit(); }); });
         connect(slider, &QSlider::sliderReleased, this,
@@ -99,7 +105,6 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
             "Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes."
         );
     });
-    tones->addWidget(reset, 0, 3, 2, 1);
     connect(reset, &QPushButton::clicked, this, [this] {
         run([this] {
             auto program = control_.program();
@@ -107,8 +112,22 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
             static_cast<void>(control_.apply_program(program));
         });
     });
-    layout->addLayout(tones);
-    auto* options = new QHBoxLayout;
+    tone_layout->addLayout(tones);
+    tone_layout->addWidget(reset, 0, Qt::AlignTrailing);
+    layout->addWidget(tone_group);
+
+    auto* details = Text::make<QToolButton>(this, [] { return Text::tr("Levels and volume"); });
+    details->setObjectName("equalizerLevelSettings");
+    details->setCheckable(true);
+    details->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    details->setArrowType(Qt::RightArrow);
+    layout->addWidget(details, 0, Qt::AlignLeading);
+
+    auto* level_group = new QGroupBox{this};
+    Text::bind(*level_group, &QGroupBox::setTitle, [] { return Text::tr("Levels and volume"); });
+    level_group->setObjectName("equalizerLevelDetails");
+    auto* level_layout = new QVBoxLayout{level_group};
+    auto* options = new QVBoxLayout;
     preserve_->setObjectName("equalizerKeepVolume");
     match_->setObjectName("equalizerMatchVolume");
     comparison_->setObjectName("equalizerMatchStatus");
@@ -124,8 +143,8 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
     });
     options->addWidget(preserve_);
     options->addWidget(match_);
-    options->addWidget(comparison_, 1);
-    layout->addLayout(options);
+    options->addWidget(comparison_);
+    level_layout->addLayout(options);
     for (auto* check : {preserve_, match_})
         connect(check, &QCheckBox::toggled, this, [this] {
             run([this] {
@@ -148,17 +167,32 @@ EqualizerListeningTools::EqualizerListeningTools(app::EqualizerControl& control,
         meters_[index] = meter;
         levels_[index] = new QLabel{this};
         levels_[index]->setObjectName(index == 0 ? "equalizerInputLevel" : "equalizerOutputLevel");
+        levels_[index]->setWordWrap(true);
 
-        metering->addWidget(label, static_cast<int>(index), 0);
-        metering->addWidget(meter, static_cast<int>(index), 1);
-        metering->addWidget(levels_[index], static_cast<int>(index), 2);
+        const auto row = static_cast<int>(index) * 2;
+        metering->addWidget(label, row, 0);
+        metering->addWidget(levels_[index], row, 1, Qt::AlignTrailing);
+        metering->addWidget(meter, row + 1, 0, 1, 2);
     }
-    auto* clear = Text::make<QPushButton>(this, [] { return Text::tr("Clear overloads"); });
+
+    auto* clear = Text::make<QPushButton>(this, [] { return Text::tr("Clear clipping warnings"); });
     clear->setObjectName("equalizerClearPeaks");
-    metering->addWidget(clear, 0, 3, 2, 1);
+    Text::bind(*clear, &QWidget::setToolTip, [] {
+        return Text::tr("Dismiss recorded warnings that the signal exceeded the maximum audio "
+                        "level. This does not change the sound or prevent distortion.");
+    });
     metering->setColumnStretch(1, 1);
-    layout->addLayout(metering);
-    layout->addWidget(protection_);
+    protection_->setWordWrap(true);
+    level_layout->addLayout(metering);
+    level_layout->addWidget(protection_);
+    level_layout->addWidget(clear, 0, Qt::AlignTrailing);
+    level_group->hide();
+    layout->addWidget(level_group);
+    connect(details, &QToolButton::toggled, this, [level_group, details](bool open) {
+        level_group->setVisible(open);
+        details->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+    });
+
     connect(clear, &QPushButton::clicked, this, [this] {
         const auto readings = control_.readings();
         clip_baselines_ = {readings.input.overloads, readings.output.overloads};
