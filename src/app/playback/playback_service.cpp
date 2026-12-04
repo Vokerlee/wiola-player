@@ -336,6 +336,11 @@ std::optional<double> PlaybackService::equalizer_response_db(units::Frequency fr
     return response;
 }
 
+void PlaybackService::set_spectrum_smoothing(bool enabled) noexcept
+{
+    impl_->spectrum.set_smoothing(enabled);
+}
+
 bool PlaybackService::set_spectrum_enabled(bool enabled) noexcept
 {
     if (enabled && !impl_->accepting)

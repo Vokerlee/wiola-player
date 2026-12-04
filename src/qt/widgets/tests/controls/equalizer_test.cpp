@@ -31,6 +31,7 @@
 #include <wiola/qt/storage/equalizer_preset_file.hpp>
 #include <wiola/qt/storage/settings.hpp>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -1086,4 +1087,38 @@ TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesN
     find<QCheckBox>(panel, "equalizerMatchVolume")->setChecked(false);
     EXPECT_FALSE(control.workspace().match_loudness);
     EXPECT_EQ(find<QProgressBar>(panel, "equalizerInputMeter")->value(), -600);
+}
+
+TEST_F(EqualizerUi, WidthHandlesAndSelectedBandResetAreUndoableAndKeepOtherBands)
+{
+    auto program = control.program();
+    program.bands[0].frequency = units::Frequency{1000};
+    program.bands[0].gain_db = 6;
+    ASSERT_TRUE(control.apply_program(program));
+    EqualizerPanel panel{control, nullptr};
+    watch(panel);
+    panel.show();
+    show_advanced(panel);
+    auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
+    QCoreApplication::processEvents();
+    const auto positions = graph->width_positions();
+    ASSERT_NE(positions[0], QPointF{});
+    QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, positions[1].toPoint());
+    QTest::mouseMove(graph, (positions[1] + QPointF{30, 0}).toPoint());
+    QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier,
+        (positions[1] + QPointF{30, 0}).toPoint());
+    EXPECT_LT(control.program().bands[0].quality, program.bands[0].quality);
+    EXPECT_EQ(control.program().bands[0].frequency, program.bands[0].frequency);
+    EXPECT_EQ(control.program().bands[1], program.bands[1]);
+    find<QPushButton>(panel, "equalizerUndo")->click();
+    EXPECT_EQ(control.program(), program);
+    find<QPushButton>(panel, "equalizerResetBand")->click();
+    EXPECT_EQ(control.program().bands[0].gain_db, 0);
+    EXPECT_EQ(control.program().bands[1], program.bands[1]);
+    find<QPushButton>(panel, "equalizerUndo")->click();
+    EXPECT_EQ(control.program(), program);
+    find<QAction>(panel, "equalizerSpectrumSmooth")->setChecked(false);
+    find<QAction>(panel, "equalizerSpectrumHold")->setChecked(true);
+    graph->set_spectrum({}, {});
+    EXPECT_FALSE(graph->grab().isNull());
 }

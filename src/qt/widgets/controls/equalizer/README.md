@@ -113,3 +113,11 @@ reduction and one loudness-matching checkbox. Advanced manual bands are collapsi
 changing visibility never changes audio. Reset tone affects only the three gentle
 controls and is undoable. Comparison waits for measured audio and never boosts volume.
 Meters and loudness matching are independent of live spectrum subscription/freeze.
+
+The solid graph curve is the combined steady response including comparison trim;
+the dashed curve is only the selected manual band. Side handles edit nominal band
+width for bell/notch filters. Reset selected band returns it to a flat bell at the
+same frequency and keeps other bands; Undo recovers it. Spectrum options contain
+averaging (120 ms power smoothing) and optional peak hold, both display-only. Hold
+clears on source discontinuities, subscription changes and track changes. No DSP
+filter design or loudness calculation lives in these widgets.

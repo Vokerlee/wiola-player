@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "biquad.hpp"
 #include "equalizer_program.hpp"
 
 #include <algorithm>
@@ -28,6 +29,31 @@ bool EqualizerBand::uses_gain() const noexcept
 {
     return kind == FilterKind::bell || kind == FilterKind::low_shelf ||
         kind == FilterKind::high_shelf;
+}
+
+std::array<units::Frequency, 2> EqualizerBand::width_edges() const noexcept
+{
+    const double center = frequency.hz();
+    const double width = center / quality;
+    const double low = 2 * center * center / (std::hypot(width, 2 * center) + width);
+    return {units::Frequency{low}, units::Frequency{low + width}};
+}
+
+double EqualizerBand::quality_at(units::Frequency edge) const noexcept
+{
+    const double value = edge.hz();
+    if (!std::isfinite(value) || value <= 0)
+        return quality;
+    const double width = std::abs(value - frequency.hz() * frequency.hz() / value);
+    return std::clamp(frequency.hz() / width, EqualizerProgram::minimum_quality,
+        EqualizerProgram::maximum_quality);
+}
+
+std::optional<double> EqualizerBand::response_db(pcm::StreamSpec spec,
+    units::Frequency point) const noexcept
+{
+    return (enabled ? BiquadCoefficients::design(spec, *this) : BiquadCoefficients{})
+        .response_db(spec, point);
 }
 
 bool EqualizerBand::valid(float gain_limit) const noexcept

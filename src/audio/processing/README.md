@@ -517,3 +517,13 @@ integrated EBU R128 programme measurement or loudness normalization of a library
 Reset clears both filters and the energy window. No process-time allocation occurs.
 Reference qualification: a 1 kHz, amplitude 0.1 mono sine reads −23.0 LUFS in FFmpeg;
 unit tests cover 44.1/48/96 kHz and declared surround channel weighting.
+
+### Band width geometry and isolated response
+
+`EqualizerBand::width_edges` describes the nominal bandwidth B = f₀/Q with geometric
+center f₀: fₗ = 2 f₀² / (√(B² + 4 f₀²) + B), fᵤ = fₗ + B.
+Dragging an edge inverts this relation: Q = f₀ / |f − f₀²/f|, bounded to 0.1…20.
+These edges are nominal width controls, not a claim that every filter has the same
+−3 dB boundary. Audition and graph handles share this geometry. The isolated band
+response uses the same native coefficients as rendering, excluding other bands,
+common tones, preamp, dynamic peak protection and comparison trim.

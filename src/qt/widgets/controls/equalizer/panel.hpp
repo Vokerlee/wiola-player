@@ -88,6 +88,8 @@ private:
     QPushButton* listen_;
     QPushButton* add_;
     QPushButton* remove_;
+    QPushButton* reset_band_;
+    float comparison_gain_{1};
     QLabel* preamp_;
     QLabel* status_;
     QTimer* timer_;

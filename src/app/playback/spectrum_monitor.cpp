@@ -38,8 +38,9 @@ struct Analysis {
     std::shared_ptr<const audio::Spectrum> spectrum;
     std::uint64_t epoch{0};
     std::uint64_t sequence{0};
+    std::uint64_t discontinuity{0};
 
-    bool update(std::shared_ptr<audio::SpectrumFeed> next, auto& analyze)
+    bool update(std::shared_ptr<audio::SpectrumFeed> next, auto& analyze, bool smooth)
     {
         bool changed{false};
 
@@ -48,6 +49,7 @@ struct Analysis {
             epoch = feed ? feed->epoch() : 0;
             sequence = 0;
             spectrum.reset();
+            ++discontinuity;
             changed = true;
         }
 
@@ -59,7 +61,7 @@ struct Analysis {
         if (window.epoch != feed->epoch())
             return changed;
 
-        if (spectrum && spectrum->bins.size() == measured->bins.size()) {
+        if (smooth && spectrum && spectrum->bins.size() == measured->bins.size()) {
             const double seconds = static_cast<double>((window.sequence - sequence) *
                                        audio::SpectrumFeed::hop_frames) /
                 window.spec.sample_rate.hz();
@@ -101,12 +103,15 @@ struct SpectrumMonitor::Impl {
         std::uint64_t revision{0};
 
         while (!stop.stop_requested()) {
-            const bool input_changed = input.update(before->feed(), measure);
-            const bool output_changed = output.update(after->feed(), measure);
+            const bool input_changed =
+                input.update(before->feed(), measure, smoothing.load(std::memory_order_relaxed));
+            const bool output_changed =
+                output.update(after->feed(), measure, smoothing.load(std::memory_order_relaxed));
 
             if (input_changed || output_changed)
                 latest.store(std::make_shared<const SpectrumSnapshot>(SpectrumSnapshot{
-                                 input.spectrum, output.spectrum, ++revision}),
+                                 input.spectrum, output.spectrum, ++revision, false,
+                                 input.discontinuity}),
                     std::memory_order_release);
 
             waiting.wait_for(lock, stop, std::chrono::milliseconds{30}, [] { return false; });
@@ -116,6 +121,7 @@ struct SpectrumMonitor::Impl {
     core::Lease<audio::SpectrumCapture> before;
     core::Lease<audio::SpectrumCapture> after;
     Analyze analyze;
+    std::atomic<bool> smoothing{true};
     std::atomic<std::shared_ptr<const SpectrumSnapshot>> latest;
     std::shared_ptr<const SpectrumSnapshot> unavailable = [] {
         auto result = std::make_shared<SpectrumSnapshot>();
@@ -168,6 +174,11 @@ void SpectrumMonitor::set_enabled(bool enabled)
         impl_->latest.store(impl_->unavailable, std::memory_order_release);
         throw;
     }
+}
+
+void SpectrumMonitor::set_smoothing(bool enabled) noexcept
+{
+    impl_->smoothing.store(enabled, std::memory_order_relaxed);
 }
 
 std::shared_ptr<const SpectrumSnapshot> SpectrumMonitor::snapshot() const noexcept

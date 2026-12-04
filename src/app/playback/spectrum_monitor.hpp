@@ -35,6 +35,7 @@ struct SpectrumSnapshot {
     std::shared_ptr<const audio::Spectrum> after;
     std::uint64_t revision{0};
     bool unavailable{false};
+    std::uint64_t discontinuity{0};
 };
 
 /// Optional analysis worker; retained captures outlive the thread, and stop always joins it.
@@ -51,6 +52,7 @@ public:
     SpectrumMonitor& operator=(const SpectrumMonitor&) = delete;
 
     void set_enabled(bool enabled);
+    void set_smoothing(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> snapshot() const noexcept;
 
 private:

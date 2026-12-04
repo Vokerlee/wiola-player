@@ -353,6 +353,11 @@ std::optional<double> EqualizerControl::response_db(units::Frequency frequency) 
     return equalizer_.equalizer_response_db(frequency, channel());
 }
 
+void EqualizerControl::set_spectrum_smoothing(bool enabled) noexcept
+{
+    equalizer_.set_spectrum_smoothing(enabled);
+}
+
 bool EqualizerControl::set_spectrum_enabled(bool enabled) noexcept
 {
     return equalizer_.set_spectrum_enabled(enabled);

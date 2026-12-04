@@ -24,6 +24,7 @@
 
 #include <QEvent>
 #include <QKeyEvent>
+#include <QLineF>
 #include <QLinearGradient>
 #include <QLocale>
 #include <QMouseEvent>
@@ -87,9 +88,46 @@ void EqualizerGraph::set_response(std::vector<QPointF> points)
     update();
 }
 
+void EqualizerGraph::set_selected_response(std::vector<QPointF> points)
+{
+    selected_response_ = std::move(points);
+    update();
+}
+
+void EqualizerGraph::set_peak_hold(bool enabled)
+{
+    peak_hold_ = enabled;
+    peaks_.reset();
+    update();
+}
+
+std::array<QPointF, 2> EqualizerGraph::width_positions() const
+{
+    const auto* selected = band(selected_);
+    if (!selected ||
+        (selected->kind != audio::FilterKind::bell && selected->kind != audio::FilterKind::notch))
+        return {};
+    const auto edges = selected->width_edges();
+    const double y = std::clamp(band_position(selected_).y() + fontMetrics().height() * 1.5,
+        plot_area().top() + 8, plot_area().bottom() - 8);
+    return {
+        QPointF{point(edges[0].hz(), 0).x(), y},
+        QPointF{point(edges[1].hz(), 0).x(), y}
+    };
+}
+
 void EqualizerGraph::set_spectrum(std::shared_ptr<const audio::Spectrum> before,
     std::shared_ptr<const audio::Spectrum> after)
 {
+    if (!before || !after || !after_ || after->spec != after_->spec)
+        peaks_.reset();
+    if (peak_hold_ && after) {
+        if (!peaks_ || peaks_->bins.size() != after->bins.size())
+            peaks_ = std::make_shared<audio::Spectrum>(*after);
+        else
+            for (std::size_t i = 0; i < after->bins.size(); ++i)
+                peaks_->bins[i].power = std::max(peaks_->bins[i].power, after->bins[i].power);
+    }
     before_ = std::move(before);
     after_ = std::move(after);
     update();
@@ -262,22 +300,28 @@ void EqualizerGraph::paint_axes(QPainter& painter) const
 
 void EqualizerGraph::paint_response(QPainter& painter) const
 {
-    QPainterPath response;
-    bool started{false};
-    for (const auto& sample : response_) {
-        if (!std::isfinite(sample.y())) {
-            started = false;
-            continue;
+    const auto draw = [&](const std::vector<QPointF>& points, QPen pen) {
+        QPainterPath response;
+        bool started{false};
+        for (const auto& sample : points) {
+            if (!std::isfinite(sample.y())) {
+                started = false;
+                continue;
+            }
+            const auto location = point(sample.x(), sample.y());
+            if (started)
+                response.lineTo(location);
+            else
+                response.moveTo(location);
+            started = true;
         }
-        const auto location = point(sample.x(), sample.y());
-        if (started)
-            response.lineTo(location);
-        else
-            response.moveTo(location);
-        started = true;
-    }
-    painter.setPen(QPen{palette().color(QPalette::Highlight), 2.5});
-    painter.drawPath(response);
+        painter.setPen(pen);
+        painter.drawPath(response);
+    };
+    auto selected = palette().color(QPalette::Text);
+    selected.setAlpha(150);
+    draw(selected_response_, QPen{selected, 1.5, Qt::DashLine});
+    draw(response_, QPen{palette().color(QPalette::Highlight), 2.5});
 }
 
 void EqualizerGraph::paint_bands(QPainter& painter) const
@@ -313,11 +357,21 @@ void EqualizerGraph::paintEvent(QPaintEvent*)
     painter.setClipRect(plot_area().adjusted(-1, -1, 1, 1));
     if (before_)
         paint_spectrum(painter, *before_, palette().color(QPalette::Text));
+    if (peaks_)
+        paint_spectrum(painter, *peaks_, palette().color(QPalette::Mid));
     if (after_)
         paint_spectrum(painter, *after_, palette().color(QPalette::Highlight));
     paint_response(painter);
     painter.restore();
     paint_bands(painter);
+    const auto handles = width_positions();
+    if (handles[0] != QPointF{}) {
+        painter.setPen(QPen{palette().color(QPalette::Text), 1, Qt::DashLine});
+        painter.drawLine(handles[0], handles[1]);
+        painter.setBrush(palette().brush(QPalette::Base));
+        for (auto handle : handles)
+            painter.drawRect(QRectF{handle.x() - 4, handle.y() - 5, 8, 10});
+    }
 
     if (hasFocus()) {
         painter.setPen(QPen{palette().color(QPalette::Highlight), 1.0, Qt::DashLine});
@@ -330,6 +384,11 @@ void EqualizerGraph::drag(QPointF position)
 {
     if (const auto* current = band(selected_)) {
         auto changed = *current;
+        if (width_handle_ >= 0) {
+            changed.quality = changed.quality_at(units::Frequency{frequency_at(position.x())});
+            emit band_edited(changed);
+            return;
+        }
         changed.frequency = units::Frequency{frequency_at(position.x())};
         if (changed.uses_gain())
             changed.gain_db = static_cast<float>(gain_at(position.y()));
@@ -341,7 +400,13 @@ void EqualizerGraph::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() != Qt::LeftButton)
         return QWidget::mousePressEvent(event);
-    const auto chosen = hit(event->position());
+    width_handle_ = -1;
+    const auto handles = width_positions();
+    for (std::size_t i = 0; i < handles.size(); ++i) {
+        if (handles[i] != QPointF{} && QLineF{handles[i], event->position()}.length() <= 10)
+            width_handle_ = static_cast<int>(i);
+    }
+    const auto chosen = width_handle_ >= 0 ? selected_ : hit(event->position());
     if (chosen.value) {
         selected_ = chosen;
         dragging_ = true;

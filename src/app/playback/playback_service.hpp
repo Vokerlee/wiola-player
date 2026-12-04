@@ -102,6 +102,7 @@ public:
     [[nodiscard]] std::optional<double> equalizer_response_db(units::Frequency frequency,
         std::size_t channel) const noexcept;
     [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
+    void set_spectrum_smoothing(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
     engine::CommandResult toggle_playback() noexcept;
     void seek_to(double fraction) noexcept;
