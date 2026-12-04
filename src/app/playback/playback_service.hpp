@@ -20,12 +20,14 @@
 
 #pragma once
 
+#include "comparison_monitor.hpp"
 #include "playback_presentation.hpp"
 #include "spectrum_monitor.hpp"
 
 #include <wiola/audio/equalizer_config.hpp>
 #include <wiola/audio/equalizer_program.hpp>
 #include <wiola/audio/equalizer_settings.hpp>
+#include <wiola/audio/level_meter.hpp>
 #include <wiola/audio/volume_policy.hpp>
 #include <wiola/playback/operation_outcome.hpp>
 #include <wiola/playback/queue_view.hpp>
@@ -34,6 +36,14 @@
 #include <memory>
 
 namespace wiola::app {
+
+struct EqualizerReadings {
+    audio::LevelSnapshot input;
+    audio::LevelSnapshot output;
+    float reduction_db{0};
+    float comparison_gain{1};
+    ComparisonLevels comparison;
+};
 
 class PlaybackService {
 public:
@@ -75,6 +85,8 @@ public:
     [[nodiscard]] const audio::VolumePolicy& volume_policy() const noexcept;
     [[nodiscard]] const audio::EqualizerConfig& equalizer_config() const noexcept;
     [[nodiscard]] float equalizer_preamp() const noexcept;
+    void configure_comparison(const EqualizerWorkspace& workspace);
+    [[nodiscard]] EqualizerReadings equalizer_readings() noexcept;
     [[nodiscard]] units::Frequency equalizer_band_center(std::size_t index) const noexcept;
     [[nodiscard]] audio::EqualizerSettings equalizer_settings() const noexcept;
     [[nodiscard]] bool apply_equalizer_settings(const audio::EqualizerSettings& settings) noexcept;
