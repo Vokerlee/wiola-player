@@ -35,6 +35,7 @@ class QTimer;
 
 namespace wiola::gui {
 
+class EqualizerListeningTools;
 class EqualizerPresetBrowser;
 class EqualizerSessionTools;
 class EqualizerBandEditor;
@@ -75,6 +76,7 @@ private:
     pcm::StreamSpec spec_{};
     audio::EqualizerBandId selected_{};
     std::shared_ptr<const app::SpectrumSnapshot> spectrum_;
+    EqualizerListeningTools* listening_;
     EqualizerPresetBrowser* presets_;
     EqualizerSessionTools* session_tools_;
     EqualizerGraph* graph_;

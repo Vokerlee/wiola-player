@@ -19,6 +19,7 @@
  */
 
 #include "band_editor.hpp"
+#include "listening_tools.hpp"
 #include "panel.hpp"
 #include "preset_browser.hpp"
 #include "response_graph.hpp"
@@ -42,6 +43,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -57,6 +59,7 @@ namespace wiola::gui {
 EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent)
     : QWidget(parent, Qt::Window)
     , equalizer_(equalizer)
+    , listening_(new EqualizerListeningTools{equalizer, this})
     , presets_(new EqualizerPresetBrowser{equalizer, this})
     , session_tools_(new EqualizerSessionTools{equalizer, this})
     , graph_(new EqualizerGraph{this})
@@ -116,6 +119,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     layout->addLayout(toolbar);
     layout->addWidget(presets_);
     layout->addWidget(session_tools_);
+    layout->addWidget(listening_);
+    connect(listening_, &EqualizerListeningTools::changed, this, &EqualizerPanel::synchronize);
+    connect(listening_, &EqualizerListeningTools::failed, status_, &QLabel::setText);
     connect(presets_, &EqualizerPresetBrowser::changed, this, &EqualizerPanel::synchronize);
     connect(presets_, &EqualizerPresetBrowser::message, status_, &QLabel::setText);
     connect(session_tools_, &EqualizerSessionTools::changed, this, &EqualizerPanel::synchronize);
@@ -163,6 +169,20 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     lower->setStretchFactor(0, 1);
     lower->setStretchFactor(1, 1);
     panes->addWidget(lower);
+    auto* advanced = Text::make<QToolButton>(this, [] { return Text::tr("Advanced bands"); });
+    advanced->setObjectName("equalizerAdvancedBands");
+    advanced->setCheckable(true);
+    advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    advanced->setArrowType(Qt::RightArrow);
+    layout->addWidget(advanced);
+    lower->hide();
+    listen_->hide();
+    connect(advanced, &QToolButton::toggled, this, [this, lower, advanced](bool open) {
+        end_audition();
+        lower->setVisible(open);
+        listen_->setVisible(open);
+        advanced->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+    });
     panes->setStretchFactor(0, 3);
     panes->setStretchFactor(1, 2);
     layout->addWidget(panes, 1);
@@ -321,6 +341,7 @@ void EqualizerPanel::select_band(audio::EqualizerBandId id)
 
 void EqualizerPanel::synchronize()
 {
+    listening_->refresh();
     presets_->refresh();
     session_tools_->refresh();
     program_ = equalizer_.program();
@@ -431,6 +452,7 @@ void EqualizerPanel::refresh_response()
 
 void EqualizerPanel::refresh_status()
 {
+    preamp_->setVisible(!equalizer_.workspace().preserve_volume);
     preamp_->setText(program_.enabled ? Text::tr("Automatic preamp: %1 dB")
                                             .arg(locale().toString(equalizer_.preamp(), 'f', 1))
                                       : Text::tr("EQ bypassed"));
@@ -473,6 +495,7 @@ void EqualizerPanel::spectrum_subscription()
 
 void EqualizerPanel::poll()
 {
+    listening_->poll();
     if (listen_->isDown() && !equalizer_.auditioning())
         end_audition();
     if (equalizer_.program() != program_ || equalizer_.stream_spec() != spec_)
