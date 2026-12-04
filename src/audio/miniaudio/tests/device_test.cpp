@@ -152,6 +152,37 @@ TEST(Device, CountsACallbackTheSourceCouldNotFill)
     EXPECT_LT(device->progress().rendered, stereo.frames_per(source.num_asked()));
 }
 
+TEST(Device, DeclaredSpeakerLayoutsRetainTheirFormatAcrossAnOpenAttempt)
+{
+    using wiola::pcm::ChannelLayout;
+    for (const auto spec : {
+             StreamSpec{.sample_rate = 48_kHz,
+                        .num_channels = 1,
+                        .channel_layout = ChannelLayout::mono               },
+             StreamSpec{.sample_rate = 48_kHz,
+                        .num_channels = 2,
+                        .channel_layout = ChannelLayout::stereo             },
+             StreamSpec{.sample_rate = 48_kHz,
+                        .num_channels = 6,
+                        .channel_layout = ChannelLayout::five_point_one_side},
+             StreamSpec{.sample_rate = 48_kHz,
+                        .num_channels = 6,
+                        .channel_layout = ChannelLayout::five_point_one_back}
+    }) {
+        SCOPED_TRACE(static_cast<int>(spec.channel_layout));
+        CountingSource silence{spec, 1};
+        const auto device = wiola::core::Lease<Device>::make(silence);
+        auto connection = wiola::audio::Output::acquire(device);
+        const bool opened = connection.start();
+
+        EXPECT_EQ(device->spec(), spec);
+        EXPECT_EQ(device->running(), opened);
+        connection.stop();
+        EXPECT_FALSE(device->running());
+        EXPECT_EQ(device->spec(), spec);
+    }
+}
+
 } // namespace
 
 TEST(Device, StoppedPermissionResetsSourceHistoryWithoutOpeningHardware)
