@@ -31,6 +31,8 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <stdexcept>
+#include <vector>
 
 namespace {
 
@@ -303,6 +305,79 @@ TEST(ThemeManager, SharedGuiOwnersReuseOneStateAndPaletteChangesInvalidateArtwor
         EXPECT_EQ(second->state().selected, ThemeChoice::dark);
     }
     EXPECT_TRUE(observer.expired());
+}
+
+TEST(ThemeManager, ASecondSettingsProfileCannotReplaceAnActiveAppearanceOwner)
+{
+    QTemporaryDir directory;
+    QSettings first{directory.filePath("first.ini"), QSettings::IniFormat};
+    QSettings second{directory.filePath("second.ini"), QSettings::IniFormat};
+    const auto owner = ThemeManager::acquire(first);
+    const auto accepted = owner->state();
+
+    EXPECT_THROW(static_cast<void>(ThemeManager::acquire(second)), std::logic_error);
+    EXPECT_EQ(owner->state(), accepted);
+    EXPECT_EQ(ThemeManager::acquire(first), owner);
+}
+
+TEST(ThemeManager, InvalidLegacyColorsFallBackToAUsablePalette)
+{
+    QTemporaryDir directory;
+    QSettings settings{directory.filePath("legacy.ini"), QSettings::IniFormat};
+    settings.setValue("theme/custom/window", "not-a-color");
+    settings.setValue("theme/name", "custom");
+    ThemeManager manager{settings};
+
+    EXPECT_EQ(manager.colors(), theme_colors(Theme::light));
+    EXPECT_TRUE(theme_contrast_error(manager.colors()).isEmpty());
+}
+
+TEST(ThemeJson, EveryMalformedFieldKeepsTheLastAcceptedTheme)
+{
+    const ThemeState initial;
+    const auto valid = QJsonDocument::fromJson(write_theme_json(initial)).object();
+    std::vector<QJsonObject> invalid;
+    auto object = valid;
+    object["version"] = 1.5;
+    invalid.push_back(object);
+    object = valid;
+    object["selected"] = "unknown-preset";
+    invalid.push_back(object);
+    object = valid;
+    object["style"] = "not-an-object";
+    invalid.push_back(object);
+    object = valid;
+    auto style = object["style"].toObject();
+    style.remove(theme_style_metrics().front().key);
+    object["style"] = style;
+    invalid.push_back(object);
+    object = valid;
+    style = object["style"].toObject();
+    style[theme_style_metrics().front().key] = "not-a-number";
+    object["style"] = style;
+    invalid.push_back(object);
+
+    for (const auto& value : {QJsonValue{false}, QJsonValue{"#nothex"}, QJsonValue{"#00000000"}}) {
+        object = valid;
+        auto colors = object["custom"].toObject();
+        colors[theme_color_descriptors().front().key] = value;
+        object["custom"] = colors;
+        invalid.push_back(object);
+    }
+
+    for (const auto& malformed : invalid) {
+        auto accepted = initial;
+        EXPECT_EQ(read_theme_json(QJsonDocument{malformed}.toJson(), accepted),
+            ThemeError::invalid);
+        EXPECT_EQ(accepted, initial);
+    }
+
+    auto accepted = initial;
+    EXPECT_EQ(read_theme_json(QByteArray(32 * 1024, 'x'), accepted), ThemeError::invalid);
+    EXPECT_EQ(accepted, initial);
+    auto bad_choice = initial;
+    bad_choice.selected = static_cast<ThemeChoice>(-1);
+    EXPECT_TRUE(write_theme_json(bad_choice).isEmpty());
 }
 
 } // namespace
