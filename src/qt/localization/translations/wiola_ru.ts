@@ -2211,5 +2211,125 @@
         <source>This preset is for a different channel layout. The current sound is kept.</source>
         <translation>Этот пресет предназначен для другого расположения каналов. Текущий звук сохранён.</translation>
     </message>
+    <message>
+        <source>Bass</source>
+        <translation>Бас</translation>
+    </message>
+    <message>
+        <source>Warmth</source>
+        <translation>Теплота</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Яркость</translation>
+    </message>
+    <message>
+        <source>Reset tone</source>
+        <translation>Сбросить тембр</translation>
+    </message>
+    <message>
+        <source>Keep volume</source>
+        <translation>Сохранять громкость</translation>
+    </message>
+    <message>
+        <source>Match A/B volume</source>
+        <translation>Выровнять громкость A/B</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Вход</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Clear overloads</source>
+        <translation>Сбросить перегрузки</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 дБ</translation>
+    </message>
+    <message>
+        <source>Peak %1 · RMS %2 dBFS%3</source>
+        <translation>Пик %1 · RMS %2 dBFS%3</translation>
+    </message>
+    <message>
+        <source> · Overload</source>
+        <translation> · Перегрузка</translation>
+    </message>
+    <message>
+        <source>No audio</source>
+        <translation>Нет звука</translation>
+    </message>
+    <message>
+        <source>Peak protection: %1 dB reduction</source>
+        <translation>Защита от перегрузки: ослабление %1 дБ</translation>
+    </message>
+    <message>
+        <source>A/B are identical</source>
+        <translation>A и B одинаковы</translation>
+    </message>
+    <message>
+        <source>Matching unavailable</source>
+        <translation>Выравнивание недоступно</translation>
+    </message>
+    <message>
+        <source>Matched · %1 dB</source>
+        <translation>Выровнено · %1 дБ</translation>
+    </message>
+    <message>
+        <source>Listening to match…</source>
+        <translation>Анализ громкости…</translation>
+    </message>
+    <message>
+        <source>Advanced bands</source>
+        <translation>Настройка полос</translation>
+    </message>
+    <message>
+        <source>Spectrum options</source>
+        <translation>Параметры спектра</translation>
+    </message>
+    <message>
+        <source>Smooth spectrum</source>
+        <translation>Сглаживать спектр</translation>
+    </message>
+    <message>
+        <source>Hold spectrum peaks</source>
+        <translation>Удерживать пики спектра</translation>
+    </message>
+    <message>
+        <source>Reset selected band</source>
+        <translation>Сбросить выбранную полосу</translation>
+    </message>
+    <message>
+        <source>Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes.</source>
+        <translation>Сбросить бас, теплоту и яркость. Ручные настройки полос сохранятся. Изменения можно отменить.</translation>
+    </message>
+    <message>
+        <source>Keep quiet frequencies at their existing level. Reduce volume only when EQ would overload. Off: reserve fixed headroom for all possible boosts.</source>
+        <translation>Сохранять уровень тихих частот. Снижать громкость только при перегрузке эквалайзера. Если выключено, оставлять постоянный запас для возможного усиления.</translation>
+    </message>
+    <message>
+        <source>Compare tone at similar loudness. After three seconds of audio, lower the louder version. This never raises volume.</source>
+        <translation>Сравнивать тембр при одинаковой громкости. После трёх секунд анализа более громкий вариант станет тише. Громкость не повышается.</translation>
+    </message>
+    <message>
+        <source>Return this band to a flat Bell at the same frequency. Other bands are kept. Undo restores changes.</source>
+        <translation>Вернуть эту полосу к нейтральному колоколу на той же частоте. Другие полосы сохранятся. Изменения можно отменить.</translation>
+    </message>
+    <message>
+        <source>Drag points for frequency/gain, side handles for width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Точки — частота и усиление, боковые маркеры — ширина · Стрелки: частота и усиление · Delete: удалить</translation>
+    </message>
+    <message>
+        <source>Solid: combined EQ · Dashed: selected band · Points: band gain</source>
+        <translation>Сплошная линия: весь эквалайзер · Пунктир: выбранная полоса · Точки: усиление полос</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent · Dashed: selected band</source>
+        <translation>До обработки: серый · После: акцентный цвет · Пунктир: выбранная полоса</translation>
+    </message>
 </context>
 </TS>

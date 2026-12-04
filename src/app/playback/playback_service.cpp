@@ -324,7 +324,7 @@ pcm::StreamSpec PlaybackService::equalizer_stream_spec() const noexcept
 std::optional<double>
 PlaybackService::equalizer_response_db(units::Frequency frequency) const noexcept
 {
-    return impl_->equalizer->response_db(frequency);
+    return equalizer_response_db(frequency, 0);
 }
 
 std::optional<double> PlaybackService::equalizer_response_db(units::Frequency frequency,

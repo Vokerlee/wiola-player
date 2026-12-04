@@ -394,7 +394,6 @@ void EqualizerPanel::synchronize()
     rebuild_rows();
     select_band(selected_);
     add_->setEnabled(program_.count < audio::EqualizerProgram::capacity);
-    refresh_response();
     refresh_status();
 }
 

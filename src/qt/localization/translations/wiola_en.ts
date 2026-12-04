@@ -101,5 +101,125 @@
             <numerusform>%1 of %n tracks</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Bass</source>
+        <translation>Bass</translation>
+    </message>
+    <message>
+        <source>Warmth</source>
+        <translation>Warmth</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Brightness</translation>
+    </message>
+    <message>
+        <source>Reset tone</source>
+        <translation>Reset tone</translation>
+    </message>
+    <message>
+        <source>Keep volume</source>
+        <translation>Keep volume</translation>
+    </message>
+    <message>
+        <source>Match A/B volume</source>
+        <translation>Match A/B volume</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Input</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>Clear overloads</source>
+        <translation>Clear overloads</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 dB</translation>
+    </message>
+    <message>
+        <source>Peak %1 · RMS %2 dBFS%3</source>
+        <translation>Peak %1 · RMS %2 dBFS%3</translation>
+    </message>
+    <message>
+        <source> · Overload</source>
+        <translation> · Overload</translation>
+    </message>
+    <message>
+        <source>No audio</source>
+        <translation>No audio</translation>
+    </message>
+    <message>
+        <source>Peak protection: %1 dB reduction</source>
+        <translation>Peak protection: %1 dB reduction</translation>
+    </message>
+    <message>
+        <source>A/B are identical</source>
+        <translation>A/B are identical</translation>
+    </message>
+    <message>
+        <source>Matching unavailable</source>
+        <translation>Matching unavailable</translation>
+    </message>
+    <message>
+        <source>Matched · %1 dB</source>
+        <translation>Matched · %1 dB</translation>
+    </message>
+    <message>
+        <source>Listening to match…</source>
+        <translation>Listening to match…</translation>
+    </message>
+    <message>
+        <source>Advanced bands</source>
+        <translation>Advanced bands</translation>
+    </message>
+    <message>
+        <source>Spectrum options</source>
+        <translation>Spectrum options</translation>
+    </message>
+    <message>
+        <source>Smooth spectrum</source>
+        <translation>Smooth spectrum</translation>
+    </message>
+    <message>
+        <source>Hold spectrum peaks</source>
+        <translation>Hold spectrum peaks</translation>
+    </message>
+    <message>
+        <source>Reset selected band</source>
+        <translation>Reset selected band</translation>
+    </message>
+    <message>
+        <source>Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes.</source>
+        <translation>Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes.</translation>
+    </message>
+    <message>
+        <source>Keep quiet frequencies at their existing level. Reduce volume only when EQ would overload. Off: reserve fixed headroom for all possible boosts.</source>
+        <translation>Keep quiet frequencies at their existing level. Reduce volume only when EQ would overload. Off: reserve fixed headroom for all possible boosts.</translation>
+    </message>
+    <message>
+        <source>Compare tone at similar loudness. After three seconds of audio, lower the louder version. This never raises volume.</source>
+        <translation>Compare tone at similar loudness. After three seconds of audio, lower the louder version. This never raises volume.</translation>
+    </message>
+    <message>
+        <source>Return this band to a flat Bell at the same frequency. Other bands are kept. Undo restores changes.</source>
+        <translation>Return this band to a flat Bell at the same frequency. Other bands are kept. Undo restores changes.</translation>
+    </message>
+    <message>
+        <source>Drag points for frequency/gain, side handles for width · Arrow keys: frequency/gain · Delete: remove</source>
+        <translation>Drag points for frequency/gain, side handles for width · Arrow keys: frequency/gain · Delete: remove</translation>
+    </message>
+    <message>
+        <source>Solid: combined EQ · Dashed: selected band · Points: band gain</source>
+        <translation>Solid: combined EQ · Dashed: selected band · Points: band gain</translation>
+    </message>
+    <message>
+        <source>Before EQ: gray · After EQ: accent · Dashed: selected band</source>
+        <translation>Before EQ: gray · After EQ: accent · Dashed: selected band</translation>
+    </message>
 </context>
 </TS>

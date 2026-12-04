@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Lift and cut, one band at a time.
+ * @brief K-weighted short-term loudness measurement.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -82,6 +82,17 @@ struct LoudnessMeter::Impl {
     double energy{0};
     bool known{false};
 };
+
+bool LoudnessMeter::supports(pcm::StreamSpec spec) noexcept
+{
+    if (!spec.valid() || spec.sample_rate.hz() < 8000 || spec.sample_rate.hz() > 768000 ||
+        spec.num_channels > 8)
+        return false;
+    for (std::size_t channel = 0; channel < spec.num_channels; ++channel)
+        if (pcm::channel_role(spec, channel) == pcm::ChannelRole::unknown)
+            return false;
+    return true;
+}
 
 LoudnessMeter::LoudnessMeter(pcm::StreamSpec spec)
     : impl_{std::make_unique<Impl>(spec)}

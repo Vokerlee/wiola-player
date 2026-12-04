@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -62,3 +63,11 @@ TEST(LoudnessMeter, SilenceAndIncompleteFramesNeverBecomeALoudnessReading)
 }
 
 } // namespace
+
+TEST(LoudnessMeter, ReportsUnsupportedFormatsBeforeStartingAnalysis)
+{
+    EXPECT_TRUE(LoudnessMeter::supports({.sample_rate = 48_kHz, .num_channels = 2}));
+    EXPECT_FALSE(LoudnessMeter::supports({.sample_rate = 4_kHz, .num_channels = 2}));
+    EXPECT_FALSE(LoudnessMeter::supports({.sample_rate = 48_kHz, .num_channels = 6}));
+    EXPECT_FALSE(LoudnessMeter::supports({.sample_rate = 48_kHz, .num_channels = 9}));
+}

@@ -131,3 +131,9 @@ Spectrum averaging is a worker-side exponential power average with 120 ms time
 constant. Its optional switch never changes PCM or matching. A discontinuity
 counter accompanies spectrum snapshots so views can clear display-only peak hold
 when a stream restarts, including a same-format track replacement or seek.
+
+Volume preservation is enabled by default. Loudness matching is explicitly opt-in:
+it deliberately lowers the louder comparison curve and must not silently change
+ordinary EQ editing after three seconds. Old settings without this option migrate
+to matching off. Enabling it in the listening view starts comparison analysis;
+disabling it stops the worker and ramps comparison attenuation back to unity.

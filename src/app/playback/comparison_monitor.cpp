@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The equalizer as the window drives it.
+ * @brief Off-thread loudness comparison of equalizer versions on the same source.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -30,6 +30,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 
 namespace wiola::app {
 namespace {
@@ -77,6 +78,12 @@ struct ComparisonMonitor::Impl {
             const auto next = config.load(std::memory_order_acquire);
             const auto source = capture->feed();
             if (next && source && source->take_latest(window)) {
+                if (!audio::LoudnessMeter::supports(window.spec)) {
+                    latest.store(std::make_shared<const Reading>(Reading{next, source, window.epoch,
+                                     std::chrono::steady_clock::now(), {.unavailable = true}}),
+                        std::memory_order_release);
+                    continue;
+                }
                 const bool changed = next != active || source != feed || epoch != window.epoch;
                 const auto delta = window.sequence >= sequence ? window.sequence - sequence : 0;
                 const bool gap =
@@ -159,6 +166,12 @@ void ComparisonMonitor::stop() noexcept
 
 void ComparisonMonitor::configure(const EqualizerWorkspace& workspace)
 {
+    if (!workspace.valid(audio::EqualizerConfig{}.max_band_gain_db)) {
+        stop();
+        impl_->failed.store(true);
+        return;
+    }
+
     const bool different = std::ranges::any_of(workspace.modes,
         [](const auto& mode) { return *mode.versions[0] != *mode.versions[1]; });
     if (!workspace.match_loudness || !different) {

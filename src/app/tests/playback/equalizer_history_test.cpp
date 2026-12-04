@@ -129,7 +129,7 @@ TEST(EqualizerHistory, ListeningOptionsSurviveUndoAndKeepToneEditsIndependent)
 {
     app::EqualizerHistory editor{workspace()};
     EXPECT_TRUE(editor.workspace().preserve_volume);
-    EXPECT_TRUE(editor.workspace().match_loudness);
+    EXPECT_FALSE(editor.workspace().match_loudness);
     auto edited = changed(editor.workspace().modes[1], 3);
     auto tone = std::make_shared<audio::EqualizerProgram>(edited.program());
     tone->tones.bass = 4;

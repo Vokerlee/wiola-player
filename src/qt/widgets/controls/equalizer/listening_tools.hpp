@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief The window a listener shapes the sound from.
+ * @brief Simple tone controls and live equalizer measurements.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *

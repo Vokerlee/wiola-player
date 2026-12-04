@@ -121,3 +121,6 @@ same frequency and keeps other bands; Undo recovers it. Spectrum options contain
 averaging (120 ms power smoothing) and optional peak hold, both display-only. Hold
 clears on source discontinuities, subscription changes and track changes. No DSP
 filter design or loudness calculation lives in these widgets.
+
+Match A/B volume starts off so ordinary EQ edits do not acquire a delayed loudness
+trim. Users enable it when comparing two versions; its checked state is saved.
