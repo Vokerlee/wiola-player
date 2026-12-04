@@ -416,4 +416,45 @@ TEST(FileReplacement, UnavailableCurrentDirectoryRejectsRelativeRequestsWithoutL
 }
 #endif
 
+#ifndef _WIN32
+TEST(FileReplacement, RecoveryLookupErrorsRetainFilesWithoutClaimingSuccessfulRecovery)
+{
+    Files files;
+    const auto request = files.request();
+    const auto link = files.directory.path() / "loop";
+    std::filesystem::create_symlink("loop", link);
+    auto port = native_file_replacement(fingerprint_media);
+    const auto result = port->recover(link / "source.mp3");
+    EXPECT_EQ(result.error, FileReplacementError::io);
+    EXPECT_FALSE(result.recovered);
+    EXPECT_EQ(fingerprint_media(files.source), request.original_digest);
+    EXPECT_EQ(fingerprint_media(files.output), request.output_digest);
+}
+
+TEST(FileReplacement, StagedFileDisappearingAtNativeCommitLeavesTheOriginalAndBackup)
+{
+    Files files;
+    const auto request = files.request();
+    bool committing{};
+    auto port = native_file_replacement(
+        [&](const auto& path) {
+            const auto digest = fingerprint_media(path);
+            if (path == files.output && committing)
+                std::filesystem::remove(files.output);
+            return digest;
+        },
+        [&](auto step) {
+            committing = step == FileReplacementStep::before_replace;
+            return true;
+        }
+    );
+    const auto result = port->replace(request);
+    EXPECT_EQ(result.error, FileReplacementError::io);
+    EXPECT_FALSE(result.source_modified);
+    EXPECT_EQ(fingerprint_media(files.source), request.original_digest);
+    EXPECT_EQ(fingerprint_media(files.backup), request.original_digest);
+    EXPECT_TRUE(std::filesystem::exists(result.journal));
+}
+#endif
+
 } // namespace

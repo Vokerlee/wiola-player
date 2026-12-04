@@ -226,3 +226,39 @@ TEST(FormatWriteCapabilities, OnlyQualifiedFormatsExposeWritableFields)
 
     EXPECT_FALSE(registry.metadata_write_capabilities("track.mp2").any());
 }
+
+TEST(MetadataRemux, UnwritableDestinationsAndUnavailableMuxersDoNotChangeTheSource)
+{
+    wiola::testing::TemporaryDirectory directory;
+    const auto source = fixture("tone.mp3");
+    const auto original = bytes(source);
+    const auto missing_parent = directory.path() / "absent" / "output.mp3";
+    auto outcome = wiola::codec::ffmpeg::remux_metadata(source, missing_parent, title_request());
+    EXPECT_EQ(outcome.state, MetadataWriteState::failed);
+    EXPECT_EQ(outcome.error, MetadataWriteError::io);
+    EXPECT_FALSE(outcome.source_modified);
+    EXPECT_EQ(bytes(source), original);
+
+    const auto output = directory.path() / "no-muxer.unknown";
+    outcome = wiola::codec::ffmpeg::remux_metadata(fixture("tone-lc.aac"), output, title_request());
+    EXPECT_EQ(outcome.state, MetadataWriteState::failed);
+    EXPECT_EQ(outcome.error, MetadataWriteError::invalid_output);
+    EXPECT_FALSE(std::filesystem::exists(output));
+}
+
+#ifndef _WIN32
+TEST(MetadataRemux, FilesystemLookupErrorsAreReturnedBeforeOpeningTheSource)
+{
+    wiola::testing::TemporaryDirectory directory;
+    const auto link = directory.path() / "loop";
+    std::filesystem::create_symlink("loop", link);
+    const auto source = fixture("tone.mp3");
+    const auto original = bytes(source);
+    const auto outcome =
+        wiola::codec::ffmpeg::remux_metadata(source, link / "output.mp3", title_request());
+    EXPECT_EQ(outcome.state, MetadataWriteState::failed);
+    EXPECT_EQ(outcome.error, MetadataWriteError::io);
+    EXPECT_FALSE(outcome.source_modified);
+    EXPECT_EQ(bytes(source), original);
+}
+#endif

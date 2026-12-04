@@ -33,6 +33,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <vector>
 
@@ -175,6 +176,84 @@ TEST(MediaReplacement, RejectsAnExternalEditBeforeCommit)
     EXPECT_FALSE(outcome.source_modified);
     EXPECT_EQ(bytes(source), changed);
     EXPECT_FALSE(std::filesystem::exists(backup));
+}
+
+class ValidationDecoder final : public wiola::media::AudioDecoder {
+public:
+    explicit ValidationDecoder(std::function<
+        wiola::media::Result<wiola::media::DecodeOutcome>(std::span<float>, wiola::pcm::Frames)>
+            decode)
+        : AudioDecoder{wiola::pcm::StreamSpec{}, wiola::pcm::Frames{5000}}
+        , decode_{std::move(decode)}
+    {
+    }
+
+private:
+    wiola::media::Result<wiola::media::DecodeOutcome> decode(std::span<float> output,
+        wiola::pcm::Frames frames) override
+    {
+        return decode_(output, frames);
+    }
+
+    wiola::media::Result<wiola::media::SeekOutcome> seek_frame(wiola::pcm::Frames frame) override
+    {
+        return wiola::media::SeekOutcome{frame, frame, true};
+    }
+
+    std::function<wiola::media::Result<wiola::media::DecodeOutcome>(std::span<float>,
+        wiola::pcm::Frames)>
+        decode_;
+};
+
+TEST(MediaReplacement, DecodeFailuresAndCancellationDuringComparisonNeverAdmitAReplacement)
+{
+    using namespace wiola;
+    enum class Failure {
+        source_read,
+        output_read,
+        cancelled,
+        missing_output,
+    };
+    for (const auto failure :
+        {Failure::source_read, Failure::output_read, Failure::cancelled, Failure::missing_output}) {
+        wiola::testing::TemporaryDirectory directory;
+        const auto source = directory.path() / "source.bin",
+                   output = directory.path() / "output.bin";
+        std::ofstream{source} << "source";
+        std::ofstream{output} << "output";
+        const auto original = media::fingerprint_media(source);
+        std::stop_source cancellation;
+        auto provider = wiola::testing::FakeMediaProvider::decoder_only(
+            [&](const auto& resource, const auto&) -> media::DecoderOpenResult {
+                const bool source_decoder = media::local_path(resource).value() == source;
+                return std::unique_ptr<media::AudioDecoder>{std::make_unique<ValidationDecoder>(
+                    [&, source_decoder](std::span<float> samples,
+                        pcm::Frames frames) -> media::Result<media::DecodeOutcome> {
+                        if ((failure == Failure::source_read && source_decoder) ||
+                            (failure == Failure::output_read && !source_decoder))
+                            return media::unexpected{
+                                media::Error{.category = media::ErrorCategory::read_failed,
+                                             .detail = "decode failed"}
+                            };
+                        if (failure == Failure::missing_output && !source_decoder)
+                            std::filesystem::remove(output);
+                        if (failure == Failure::cancelled)
+                            cancellation.request_stop();
+                        std::fill(samples.begin(), samples.end(), 0);
+                        return media::DecodeOutcome{.frames = frames};
+                    }
+                )};
+            }
+        );
+        const auto result = app::prepare_media_replacement(source, output, *provider, {},
+            {.stop = cancellation.get_token(), .deadline = {}});
+        EXPECT_FALSE(result.prepared);
+        EXPECT_EQ(result.failure.error,
+            failure == Failure::cancelled ? media::MetadataWriteError::cancelled
+                                          : media::MetadataWriteError::invalid_output);
+        EXPECT_FALSE(result.failure.source_modified);
+        EXPECT_EQ(media::fingerprint_media(source), original);
+    }
 }
 
 } // namespace
