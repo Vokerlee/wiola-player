@@ -65,6 +65,7 @@ public:
     void select_channel(std::size_t channel);
     [[nodiscard]] bool set_independent(bool independent);
     [[nodiscard]] bool reset();
+    [[nodiscard]] bool set_options(bool preserve_volume, bool match_loudness);
     [[nodiscard]] bool audition(audio::EqualizerBandId id) noexcept;
     void end_audition() noexcept;
     [[nodiscard]] bool auditioning() const noexcept;

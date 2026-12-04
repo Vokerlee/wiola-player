@@ -54,10 +54,13 @@ QVariantMap encode_equalizer_program(const audio::EqualizerProgram& program)
         });
     }
     return {
-        {"version",     2                  },
-        {"enabled",     program.enabled    },
-        {"independent", program.independent},
-        {"bands",       bands              }
+        {"version",     3                                },
+        {"enabled",     program.enabled                  },
+        {"independent", program.independent              },
+        {"tones",
+         QVariantMap{{"bass", program.tones.bass}, {"warmth", program.tones.warmth},
+                {"brightness", program.tones.brightness}}},
+        {"bands",       bands                            }
     };
 }
 
@@ -66,10 +69,10 @@ std::optional<audio::EqualizerProgram> decode_equalizer_program(const QVariant& 
 {
     const auto object = stored.toMap();
     const int version = object.value("version").toInt();
-    if ((version != 1 && version != 2) || object.value("version").toDouble() != version ||
+    if ((version < 1 || version > 3) || object.value("version").toDouble() != version ||
         !object.contains("enabled") ||
         object.value("bands").metaType().id() != QMetaType::QVariantList ||
-        (version == 2 &&
+        (version >= 2 &&
             (object.value("independent").metaType().id() != QMetaType::Bool ||
                 object.value("enabled").metaType().id() != QMetaType::Bool)))
         return std::nullopt;
@@ -82,8 +85,24 @@ std::optional<audio::EqualizerProgram> decode_equalizer_program(const QVariant& 
 
     audio::EqualizerProgram program;
     program.enabled = object.value("enabled").toBool();
-    program.independent = version == 2 && object.value("independent").toBool();
+    program.independent = version >= 2 && object.value("independent").toBool();
     program.count = static_cast<std::size_t>(bands.size());
+
+    if (version >= 3) {
+        if (object.value("tones").metaType().id() != QMetaType::QVariantMap)
+            return std::nullopt;
+        const auto tones = object.value("tones").toMap();
+        std::array<float*, 3> values{&program.tones.bass, &program.tones.warmth,
+            &program.tones.brightness};
+        constexpr std::array keys{"bass", "warmth", "brightness"};
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            bool valid{};
+            const auto value = tones.value(QString::fromLatin1(keys[i])).toFloat(&valid);
+            if (!valid || !std::isfinite(value))
+                return std::nullopt;
+            *values[i] = value;
+        }
+    }
 
     for (std::size_t index = 0; index < program.count; ++index) {
         const auto band = bands[static_cast<qsizetype>(index)].toMap();
@@ -98,7 +117,7 @@ std::optional<audio::EqualizerProgram> decode_equalizer_program(const QVariant& 
             return std::nullopt;
 
         std::optional<std::size_t> channel;
-        if (version == 2) {
+        if (version >= 2) {
             if (!band.contains("channel") ||
                 band.value("id").metaType().id() != QMetaType::QString ||
                 band.value("enabled").metaType().id() != QMetaType::Bool)
@@ -133,9 +152,10 @@ QVariantMap encode_equalizer_settings(const audio::EqualizerSettings& settings)
         modes.insert(QString::fromLatin1(mode_keys[index]),
             encode_equalizer_program(settings.programs[index]));
     return {
-        {"version",   1                  },
-        {"perLayout", settings.per_layout},
-        {"programs",  modes              }
+        {"version",        1                       },
+        {"perLayout",      settings.per_layout     },
+        {"preserveVolume", settings.preserve_volume},
+        {"programs",       modes                   }
     };
 }
 
@@ -151,6 +171,11 @@ std::shared_ptr<const audio::EqualizerSettings> decode_equalizer_settings(const 
     const auto modes = root.value("programs").toMap();
     auto result = std::make_shared<audio::EqualizerSettings>();
     result->per_layout = root.value("perLayout").toBool();
+    if (root.contains("preserveVolume")) {
+        if (root.value("preserveVolume").metaType().id() != QMetaType::Bool)
+            return {};
+        result->preserve_volume = root.value("preserveVolume").toBool();
+    }
     for (std::size_t index = 0; index < result->programs.size(); ++index) {
         const auto program =
             decode_equalizer_program(modes.value(QString::fromLatin1(mode_keys[index])),
@@ -175,8 +200,10 @@ QVariantMap encode_equalizer_workspace(const app::EqualizerWorkspace& workspace)
         });
     }
     return {
-        {"version", 1    },
-        {"modes",   modes}
+        {"version",        1                        },
+        {"modes",          modes                    },
+        {"preserveVolume", workspace.preserve_volume},
+        {"matchLoudness",  workspace.match_loudness }
     };
 }
 
@@ -189,6 +216,11 @@ std::shared_ptr<const app::EqualizerWorkspace> decode_equalizer_workspace(const 
         return {};
 
     auto result = std::make_shared<app::EqualizerWorkspace>();
+    for (const auto& key : {"preserveVolume", "matchLoudness"})
+        if (root.contains(key) && root.value(key).metaType().id() != QMetaType::Bool)
+            return {};
+    result->preserve_volume = root.value("preserveVolume", true).toBool();
+    result->match_loudness = root.value("matchLoudness", true).toBool();
     const auto modes = root.value("modes").toMap();
     for (std::size_t index = 0; index < result->modes.size(); ++index) {
         const auto mode = modes.value(QString::fromLatin1(mode_keys[index])).toMap();

@@ -326,7 +326,9 @@ TEST_F(EqualizerControl, PersistsAllLayoutProgramsAndExactIdentifiersThroughJson
 
     Control control{equalizer, writer};
     control.apply_restored(restored);
-    EXPECT_EQ(equalizer.equalizer_settings(), profiles);
+    auto migrated = profiles;
+    migrated.preserve_volume = true;
+    EXPECT_EQ(equalizer.equalizer_settings(), migrated);
 }
 
 TEST_F(EqualizerControl, MalformedLayoutAndRouteDataCannotProducePartialSettings)
@@ -554,4 +556,47 @@ TEST(EqualizerPresetStore, FailedSavingRestoresTheCachedLibraryBeforeAnyLaterRet
     const auto restored = adapter.read_presets(12);
     ASSERT_EQ(restored.size(), 1U);
     EXPECT_EQ(restored[0].name, "Original");
+}
+
+TEST_F(EqualizerControl, ToneControlsAndListeningOptionsRoundTripWithoutChangingManualBands)
+{
+    using namespace wiola;
+    Control control{equalizer, writer};
+    auto route = control.program();
+    const auto manual = route.bands;
+    route.tones = {.bass = 3, .warmth = -2, .brightness = 1};
+    ASSERT_TRUE(control.apply_program(route));
+    ASSERT_TRUE(control.set_independent(true));
+    control.select_channel(1);
+    EXPECT_EQ(control.program().tones, route.tones);
+    EXPECT_EQ(control.program().bands[0], manual[0]);
+    ASSERT_TRUE(control.set_options(false, false));
+
+    const auto decoded = platform::qt::decode_equalizer_workspace(
+        platform::qt::encode_equalizer_workspace(control.workspace()), 12
+    );
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(*decoded, control.workspace());
+    EXPECT_FALSE(decoded->preserve_volume);
+    EXPECT_FALSE(decoded->match_loudness);
+    EXPECT_EQ(decoded->modes[static_cast<std::size_t>(control.mode())].program().tones,
+        route.tones);
+
+    auto stored = platform::qt::encode_equalizer_program(route);
+    stored["version"] = 2;
+    stored.remove("tones");
+    const auto legacy = platform::qt::decode_equalizer_program(stored, 12);
+    ASSERT_TRUE(legacy);
+    EXPECT_EQ(legacy->tones, audio::ToneSettings{});
+    EXPECT_EQ(legacy->bands, manual);
+
+    stored["version"] = 3;
+    EXPECT_FALSE(platform::qt::decode_equalizer_program(stored, 12));
+    stored = platform::qt::encode_equalizer_program(route);
+    stored["tones"] = QVariantMap{
+        {"bass",       7},
+        {"warmth",     0},
+        {"brightness", 0}
+    };
+    EXPECT_FALSE(platform::qt::decode_equalizer_program(stored, 12));
 }

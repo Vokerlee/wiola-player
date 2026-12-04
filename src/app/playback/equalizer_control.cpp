@@ -35,6 +35,7 @@ EqualizerControl::EqualizerControl(app::PlaybackService& equalizer,
     , history_{EqualizerWorkspace::from_settings(equalizer.equalizer_settings())}
     , presets_{presets}
 {
+    static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
 }
 
 void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains)
@@ -47,6 +48,7 @@ void EqualizerControl::apply_restored(bool enabled, std::span<const float> gains
         equalizer_.set_equalizer_band(index, index < gains.size() ? gains[index] : 0.0F);
 
     history_ = EqualizerHistory{EqualizerWorkspace::from_settings(equalizer_.equalizer_settings())};
+    static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
 }
 
 void EqualizerControl::apply_restored(const PlayerSettings& settings)
@@ -63,6 +65,7 @@ void EqualizerControl::apply_restored(const PlayerSettings& settings)
             equalizer_.apply_equalizer_program(*settings.equalizer_program))) {
         history_ =
             EqualizerHistory{EqualizerWorkspace::from_settings(equalizer_.equalizer_settings())};
+        static_cast<void>(equalizer_.apply_equalizer_settings(workspace().effective_settings()));
         return;
     }
 
@@ -114,6 +117,7 @@ audio::EqualizerProgram EqualizerControl::program() const noexcept
 
     audio::EqualizerProgram route;
     route.enabled = full.enabled;
+    route.tones = full.tones;
     const auto target = full.independent ? std::optional{channel()} : std::nullopt;
 
     for (auto band : full.view()) {
@@ -169,6 +173,7 @@ bool EqualizerControl::apply_program(const audio::EqualizerProgram& route)
     const auto target = full.independent ? std::optional{channel()} : std::nullopt;
     audio::EqualizerProgram replacement;
     replacement.enabled = route.enabled;
+    replacement.tones = route.tones;
     replacement.independent = full.independent;
 
     for (const auto& band : full.view()) {
@@ -218,6 +223,15 @@ bool EqualizerControl::set_independent(bool independent)
 
     full.independent = independent;
     return replace_program(std::move(full));
+}
+
+bool EqualizerControl::set_options(bool preserve_volume, bool match_loudness)
+{
+    end_audition();
+    finish_edit();
+    auto proposed = history_;
+    proposed.set_options(preserve_volume, match_loudness);
+    return commit(std::move(proposed));
 }
 
 bool EqualizerControl::reset()
