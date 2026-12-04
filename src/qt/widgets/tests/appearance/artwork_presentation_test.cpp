@@ -25,6 +25,8 @@
 #include <QBuffer>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 namespace {
 
 std::shared_ptr<wiola::media::Artwork> image(Qt::GlobalColor color, int size = 32)
@@ -142,6 +144,45 @@ TEST(ArtworkPresentation, LargerDpiRequestsReDecodeInsteadOfEnlargingAnOldThumbn
 
     EXPECT_EQ(large.width(), 192);
     EXPECT_EQ(service.statistics().decodes, 2);
+}
+
+TEST(ArtworkPresentation, DecodedImageBudgetEvictsOldContentBeforeAcceptingNewArtwork)
+{
+    QWidget widget;
+    const auto red = image(Qt::red);
+    const auto green = image(Qt::green);
+    constexpr std::size_t one_image_bytes{32 * 32 * 4};
+    wiola::gui::ArtworkPresentationService service{{.decoded_bytes = one_image_bytes}};
+    const wiola::library::MediaId first{"first"}, second{"second"};
+
+    const auto initial = service.cover(widget, first, red);
+    ASSERT_FALSE(initial.isNull());
+    EXPECT_EQ(service.statistics().decoded_bytes, one_image_bytes);
+    const auto replacement = service.cover(widget, second, green);
+    EXPECT_FALSE(replacement.isNull());
+    EXPECT_EQ(service.statistics().decoded_bytes, one_image_bytes);
+    EXPECT_GT(service.statistics().evictions, 0);
+
+    static_cast<void>(service.cover(widget, first, red, {.cover_size = 24}));
+    EXPECT_EQ(service.statistics().decodes, 3);
+    EXPECT_LE(service.statistics().decoded_bytes, one_image_bytes);
+}
+
+TEST(ArtworkPresentation, OversizedDecodedImagesBecomePlaceholdersWithoutRetainingTheirMemory)
+{
+    QWidget widget;
+    wiola::gui::ArtworkPresentationService service{{.decoded_bytes = 16}};
+    const auto encoded = image(Qt::red);
+    const auto result = service.cover(widget, wiola::library::MediaId{"large"}, encoded);
+
+    EXPECT_FALSE(result.isNull());
+    EXPECT_EQ(service.statistics().decoded_bytes, 0);
+    EXPECT_EQ(service.statistics().decodes, 1);
+
+    auto invalid = wiola::gui::ArtworkPresentationPolicy{};
+    invalid.decoded_bytes = 0;
+    EXPECT_THROW(static_cast<void>(wiola::gui::ArtworkPresentationService{invalid}),
+        std::invalid_argument);
 }
 
 } // namespace
