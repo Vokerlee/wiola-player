@@ -45,6 +45,12 @@ void EqualizerHistory::record(std::size_t index, EqualizerComparison before)
     history.future.clear();
 }
 
+void EqualizerHistory::set_options(bool preserve, bool match) noexcept
+{
+    workspace_.preserve_volume = preserve;
+    workspace_.match_loudness = match;
+}
+
 void EqualizerHistory::replace(audio::EqualizerMode mode, EqualizerComparison comparison)
 {
     const auto index = static_cast<std::size_t>(mode);

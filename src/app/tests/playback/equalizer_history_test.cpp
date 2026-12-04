@@ -125,4 +125,22 @@ TEST(EqualizerHistory, ComparisonSlotsAndFlatResetAreUndoableAndBounded)
     EXPECT_EQ(undone, app::EqualizerHistory::capacity);
 }
 
+TEST(EqualizerHistory, ListeningOptionsSurviveUndoAndKeepToneEditsIndependent)
+{
+    app::EqualizerHistory editor{workspace()};
+    EXPECT_TRUE(editor.workspace().preserve_volume);
+    EXPECT_TRUE(editor.workspace().match_loudness);
+    auto edited = changed(editor.workspace().modes[1], 3);
+    auto tone = std::make_shared<audio::EqualizerProgram>(edited.program());
+    tone->tones.bass = 4;
+    edited.versions[0] = tone;
+    editor.replace(EqualizerMode::stereo, edited);
+    editor.set_options(false, false);
+    ASSERT_TRUE(editor.undo(EqualizerMode::stereo));
+    EXPECT_FALSE(editor.workspace().preserve_volume);
+    ASSERT_TRUE(editor.redo(EqualizerMode::stereo));
+    EXPECT_EQ(editor.workspace().modes[1].program().tones.bass, 4);
+    EXPECT_FALSE(editor.workspace().match_loudness);
+}
+
 } // namespace

@@ -39,6 +39,7 @@ public:
     explicit EqualizerHistory(EqualizerWorkspace workspace);
     [[nodiscard]] const EqualizerWorkspace& workspace() const noexcept;
     void replace(audio::EqualizerMode mode, EqualizerComparison comparison);
+    void set_options(bool preserve, bool match) noexcept;
     void begin(audio::EqualizerMode mode);
     /// Returns true only when the gesture committed an actual change.
     bool finish();

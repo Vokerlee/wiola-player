@@ -69,6 +69,7 @@ EqualizerWorkspace EqualizerWorkspace::from_settings(const audio::EqualizerSetti
 audio::EqualizerSettings EqualizerWorkspace::effective_settings() const noexcept
 {
     audio::EqualizerSettings settings;
+    settings.preserve_volume = preserve_volume;
 
     for (std::size_t index = 0; index < modes.size(); ++index)
         settings.programs[index] = modes[index].program();
