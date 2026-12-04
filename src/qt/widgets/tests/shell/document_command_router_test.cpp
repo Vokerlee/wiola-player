@@ -1143,6 +1143,69 @@ TEST_F(DocumentCommandRouterTest,
     EXPECT_EQ(restored.repository().playlist(source)->entries, expected);
 }
 
+TEST_F(DocumentCommandRouterTest, EmptyTransferCommandsExplainTheMissingSelectionWithoutMutation)
+{
+    const auto source = library->playlists().create("Source").id;
+    const auto target = library->playlists().create("Target").id;
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    auto commands = router(dialogs);
+    gui::DocumentCommandContext context{.document = gui::DocumentId::playlist(source),
+        .capabilities = gui::TrackCapabilities::playlist()};
+    context.active_playlist = target;
+    context.target_playlist = target;
+
+    commands.execute(gui::TrackCommand::transfer, context);
+    ASSERT_EQ(outcomes.size(), 1);
+    EXPECT_EQ(outcomes.back().message, "Select tracks to add");
+    commands.execute(gui::TrackCommand::move, context);
+    ASSERT_EQ(outcomes.size(), 2);
+    EXPECT_EQ(outcomes.back().message, "Select tracks to move");
+    EXPECT_TRUE(library->repository().playlist(target)->entries.empty());
+
+    context.selection = {
+        {.media = {"one"}, .occurrence = engine::QueueEntryId{999}, .location = {}}
+    };
+    commands.execute(gui::TrackCommand::remove, context);
+    commands.execute(gui::TrackCommand::reorder, context);
+    EXPECT_EQ(outcomes.size(), 2);
+    EXPECT_EQ(dialogs.prompts, 0);
+}
+
+TEST_F(DocumentCommandRouterTest,
+    FailedWorkspacePersistenceRetainsTheRegistrationAndReportsTheFailure)
+{
+    const auto root = platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto workspace = library->repository().create_workspace(root);
+    ASSERT_TRUE(workspace.valid());
+    ASSERT_TRUE(library->shutdown().succeeded());
+
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.chosen_path = root / "another folder";
+    auto commands = router(dialogs);
+    commands.choose_folder();
+    ASSERT_EQ(outcomes.size(), 1);
+    EXPECT_EQ(outcomes.back().message, "Could not save the folder workspace");
+    EXPECT_EQ(library->repository().workspaces().size(), 1);
+
+    const bool recursive = library->repository().workspace(workspace)->recursive;
+    commands.rescan(workspace, !recursive);
+    ASSERT_EQ(outcomes.size(), 2);
+    EXPECT_EQ(outcomes.back().message, "Could not save the workspace settings");
+    EXPECT_EQ(library->repository().workspace(workspace)->recursive, recursive);
+}
+
+TEST_F(DocumentCommandRouterTest, FolderAndReorderCommandsCannotOutliveTheirLibrary)
+{
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    auto commands = router(dialogs);
+    library.reset();
+
+    commands.close_folder(library::WorkspaceId{"closed"});
+    EXPECT_FALSE(commands.reorder_playlist(library::PlaylistId{"closed"}, {}));
+    EXPECT_TRUE(outcomes.empty());
+    EXPECT_EQ(dialogs.prompts, 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
