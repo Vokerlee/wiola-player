@@ -49,6 +49,8 @@ struct WriteState {
     std::condition_variable changed;
     std::vector<wiola::media::MetadataWriteRequest> writes;
     bool release_first{false};
+    bool unavailable{};
+    std::optional<wiola::media::MetadataWriteOutcome> outcome;
 };
 
 class FakeAsset final : public wiola::media::MediaAsset {
@@ -95,6 +97,9 @@ public:
 
         state_->changed.notify_all();
 
+        if (state_->outcome)
+            return *state_->outcome;
+
         return {.state = wiola::media::MetadataWriteState::written,
             .error = wiola::media::MetadataWriteError::none,
             .source_modified = false,
@@ -116,6 +121,12 @@ public:
     wiola::media::Result<std::unique_ptr<wiola::media::MediaAsset>>
     open(const wiola::media::ResourceReference&, const wiola::media::OperationContext&) override
     {
+        if (state_->unavailable)
+            return wiola::media::unexpected{
+                wiola::media::Error{.category = wiola::media::ErrorCategory::unreadable,
+                                    .detail = "source unavailable"}
+            };
+
         return std::unique_ptr<wiola::media::MediaAsset>{std::make_unique<FakeAsset>(state_)};
     }
 
@@ -410,6 +421,93 @@ TEST(BackgroundMetadataWrites, ShutdownCancelsEveryPendingJobEvenWhenOneObserver
     EXPECT_EQ(terminal.load(), 3);
     EXPECT_FALSE(worker.enqueue(edit("Closed"), [](auto) { }));
     EXPECT_FALSE(worker.enqueue({}, {}));
+}
+
+TEST(BackgroundMetadataWrites, InvalidSourcesPatchesAndDriverOutputsHaveIdentifiedTerminalFailures)
+{
+    enum class Failure {
+        missing_source,
+        invalid_patch,
+        unavailable_asset,
+        empty_output,
+        aliased_output,
+        cancelled_driver,
+    };
+
+    for (const auto failure :
+        {Failure::missing_source, Failure::invalid_patch, Failure::unavailable_asset,
+            Failure::empty_output, Failure::aliased_output, Failure::cancelled_driver}) {
+        SCOPED_TRACE(static_cast<int>(failure));
+        auto state = std::make_shared<WriteState>();
+        state->release_first = true;
+        auto job = edit("requested title");
+        auto expected_error = wiola::media::MetadataWriteError::invalid_output;
+        auto expected_stage = wiola::app::MetadataWriteStage::failed;
+
+        switch (failure) {
+        case Failure::missing_source:
+            job.source = state->files.path() / "absent.mp3";
+            expected_error = wiola::media::MetadataWriteError::io;
+            break;
+        case Failure::invalid_patch:
+            job.patch.title = std::string{"bad\0title", 9};
+            expected_error = wiola::media::MetadataWriteError::invalid_edit;
+            break;
+        case Failure::unavailable_asset:
+            state->unavailable = true;
+            expected_error = wiola::media::MetadataWriteError::io;
+            break;
+        case Failure::empty_output:
+        case Failure::aliased_output:
+            state->outcome = wiola::media::MetadataWriteOutcome{
+                .state = wiola::media::MetadataWriteState::written,
+                .staged_output =
+                    failure == Failure::aliased_output ? job.source : std::filesystem::path{}};
+            break;
+        case Failure::cancelled_driver:
+            state->outcome = wiola::media::MetadataWriteOutcome{
+                .state = wiola::media::MetadataWriteState::failed,
+                .error = wiola::media::MetadataWriteError::cancelled};
+            expected_error = wiola::media::MetadataWriteError::cancelled;
+            expected_stage = wiola::app::MetadataWriteStage::cancelled;
+            break;
+        }
+
+        wiola::app::BackgroundMetadataWrites writes{std::make_shared<FakeProvider>(state)};
+        std::promise<wiola::app::MetadataWriteResult> delivered;
+        auto future = delivered.get_future();
+        ASSERT_TRUE(writes.enqueue(job,
+            [&](auto result) { delivered.set_value(std::move(result)); }));
+        ASSERT_EQ(future.wait_for(5s), std::future_status::ready);
+
+        const auto result = future.get();
+        EXPECT_EQ(result.job.media, job.media);
+        EXPECT_TRUE(result.job.operation.valid());
+        EXPECT_EQ(result.stage, expected_stage);
+        EXPECT_EQ(result.outcome.state, wiola::media::MetadataWriteState::failed);
+        EXPECT_EQ(result.outcome.error, expected_error);
+        EXPECT_FALSE(result.outcome.source_modified);
+        EXPECT_FALSE(result.output);
+        writes.stop();
+    }
+}
+
+TEST(BackgroundMetadataWrites, WorkerCannotJoinItselfAndRemainsUsableAfterTheRefusedStop)
+{
+    auto state = std::make_shared<WriteState>();
+    state->release_first = true;
+    wiola::app::BackgroundMetadataWrites writes{std::make_shared<FakeProvider>(state)};
+    std::promise<bool> delivered;
+    auto future = delivered.get_future();
+
+    ASSERT_TRUE(writes.enqueue(edit("title"), [&](auto result) {
+        EXPECT_EQ(result.stage, wiola::app::MetadataWriteStage::ready);
+        EXPECT_THROW(writes.stop(), std::logic_error);
+        delivered.set_value(true);
+    }));
+    ASSERT_EQ(future.wait_for(5s), std::future_status::ready);
+    EXPECT_TRUE(future.get());
+    writes.stop();
 }
 
 } // namespace
