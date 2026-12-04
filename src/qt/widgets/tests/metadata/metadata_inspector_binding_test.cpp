@@ -261,6 +261,50 @@ TEST_F(MetadataBinding, TagLimitAndPersistenceRejectionKeepTheCatalogUnchanged)
     EXPECT_TRUE(library.repository().track(media)->tags.empty());
 }
 
+TEST(MetadataBindingLifetime, RetainedEditorCommandsCannotUseAClosedLibrary)
+{
+    QTemporaryDir directory;
+    QSettings settings{directory.filePath("settings.ini"), QSettings::IniFormat};
+    app::SessionPreferences preferences{settings};
+    app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
+    auto library = std::make_unique<app::LibrarySession>(
+        platform::qt::QtPathAdapter::from_qt(directory.filePath("library.json")),
+        codec::ffmpeg::make_provider()
+    );
+    library::TrackRecord record;
+    record.id = {"media"};
+    record.embedded.title = "Original";
+    record.tags = {
+        {.id = {"tag"}, .key = "Mood", .value = "Calm"}
+    };
+    ASSERT_TRUE(library->repository().put_track(record));
+    auto host = std::make_unique<gui::DocumentHost>(*library, playback, preferences,
+        gui::DocumentCommands{});
+    gui::TrackInspector inspector;
+    int outcomes{};
+    gui::MetadataInspectorBinding binding{inspector, *host, *library, playback,
+        [&](const auto&) { ++outcomes; }};
+    gui::InspectorContext context;
+    context.origin = gui::InspectorContext::Origin::selection;
+    context.editable = {record};
+    context.tracks = {gui::present_record(library::PlaylistEntryId{"entry"}, record)};
+    inspector.show_context(context);
+
+    inspector.findChild<QLineEdit*>("standardTitle")->setText("Unsaved draft");
+    host.reset();
+    library.reset();
+    inspector.findChild<QLineEdit*>("customTagKey")->setText("Mood");
+    inspector.findChild<QLineEdit*>("customTagValue")->setText("Loud");
+    inspector.findChild<QPushButton*>("addCustomTag")->click();
+    inspector.findChild<QListWidget*>("customTagValues")->setCurrentRow(0);
+    inspector.findChild<QPushButton*>("editCustomTag")->click();
+    inspector.findChild<QPushButton*>("removeCustomTag")->click();
+    inspector.findChild<QPushButton*>("saveMetadataToFile")->clicked();
+    binding.refresh();
+    EXPECT_EQ(outcomes, 0);
+    EXPECT_EQ(inspector.context().editable.front(), record);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

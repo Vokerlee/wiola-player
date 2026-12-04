@@ -820,6 +820,49 @@ TEST(LayoutEditorComponents, SplitterWeightCountMustMatchItsPanesBeforePublishin
     EXPECT_TRUE(weights->accessibleDescription().isEmpty());
 }
 
+TEST(ButtonLayoutEditor, QueuedCommandsAfterSelectionClearsCannotChangeTheAcceptedLayout)
+{
+    using namespace wiola::gui;
+    LayoutEditorDialog editor{classic_layout_document()};
+    const auto accepted = write_layout_json(editor.document());
+    auto* palette = editor.findChild<QListWidget*>("layoutComponentPalette");
+    auto* tree = editor.findChild<QTreeWidget*>("layoutHierarchy");
+    ASSERT_NE(palette, nullptr);
+    ASSERT_NE(tree, nullptr);
+    palette->setCurrentRow(-1);
+    tree->setCurrentItem(nullptr);
+    tree->clearSelection();
+
+    for (const auto* name :
+        {"addLayoutAction", "addLayoutContainer", "moveLayoutItemUp", "moveLayoutItemDown"}) {
+        auto* button = editor.findChild<QPushButton*>(name);
+        ASSERT_NE(button, nullptr);
+        button->clicked();
+    }
+    EXPECT_EQ(write_layout_json(editor.document()), accepted);
+    editor.findChild<QPushButton*>("applyLayoutEdit")->click();
+    EXPECT_EQ(write_layout_json(editor.document()), accepted);
+}
+
+TEST(ButtonLayoutEditor, ActionInsertionWithoutACurrentTreeItemUsesTheRootContainer)
+{
+    using namespace wiola::gui;
+    LayoutEditorDialog editor{classic_layout_document()};
+    auto* palette = editor.findChild<QListWidget*>("layoutComponentPalette");
+    auto* tree = editor.findChild<QTreeWidget*>("layoutHierarchy");
+    ASSERT_NE(palette, nullptr);
+    ASSERT_NE(tree, nullptr);
+    palette->setCurrentRow(0);
+    tree->setCurrentItem(nullptr);
+    tree->clearSelection();
+    auto* add = editor.findChild<QPushButton*>("addLayoutAction");
+    ASSERT_NE(add, nullptr);
+    const auto count = editor.document().node_count;
+    add->clicked();
+    EXPECT_EQ(editor.document().node_count, count + 1);
+    EXPECT_EQ(editor.document().root.children.back().kind, LayoutComponentKind::button);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

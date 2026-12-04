@@ -43,6 +43,7 @@
 #include <qt/widgets/shell/saved_playlist_manager.hpp>
 #include <qt/widgets/tests/journeys/session_journey.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
+#include <qt/widgets/tests/support/modal_answer.hpp>
 #include <qt/widgets/tracks/tag_filter_panel.hpp>
 #include <qt/widgets/tracks/track_browser.hpp>
 #include <qt/widgets/tracks/track_table_view.hpp>
@@ -58,6 +59,7 @@
 #include <QDockWidget>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -2026,6 +2028,119 @@ TEST_F(MainWindowShell, FileDialogDescriptionsAreReadableAndInvalidChoicesNeverO
 
     parent.reset();
     EXPECT_FALSE(dialogs.file(PlayerFileChoice::import_playlist));
+}
+
+TEST_F(MainWindowShell, PlaylistActivationAndFolderRescanReachTheirApplicationCommands)
+{
+    using namespace wiola;
+    QTemporaryDir directory;
+    const auto root = platform::qt::QtPathAdapter::from_qt(directory.path());
+    const auto source =
+        wiola::testing::write_wav("activation.wav", wiola::testing::source_rate, root);
+    app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
+    app::LibrarySession library{codec::ffmpeg::make_provider()};
+    app::PlaybackPreferences preferences{playback};
+    const auto saved = library.playlists().create("Saved").id;
+    library::RepositoryTransaction seed{library.repository(), library.persistence()};
+    library::TrackRecord track;
+    track.id = library.media_at(source);
+    track.locations = {source};
+    ASSERT_TRUE(library.repository().put_track(track));
+    const auto entry = library.repository().append_track(saved, track.id);
+    const auto folder = library.repository().create_workspace(root, true);
+    ASSERT_TRUE(entry);
+    ASSERT_TRUE(seed.commit());
+    gui::MainWindow window{playback, library, preferences};
+    auto* host = static_cast<gui::DocumentHost*>(window.findChild<QTabWidget*>("documentTabs"));
+    ASSERT_NE(host, nullptr);
+    ASSERT_TRUE(host->open_playlist(saved));
+    host->registry().playlist(saved)->browser().row_activated(gui::TrackRowId{*entry});
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        playback.pump();
+        return playback.loaded();
+    }));
+    EXPECT_EQ(playback.track(), media::local_resource(source));
+    EXPECT_FALSE(playback.playing());
+
+    ASSERT_TRUE(host->open_workspace(folder));
+    auto* workspace = host->registry().workspace(folder);
+    ASSERT_NE(workspace, nullptr);
+    auto* recursive = workspace->findChild<QCheckBox*>("workspaceRecursive");
+    auto* rescan = workspace->findChild<QPushButton*>("rescanWorkspace");
+    ASSERT_NE(recursive, nullptr);
+    ASSERT_NE(rescan, nullptr);
+    ASSERT_TRUE(wiola::testing::await_gui([&] { return rescan->isEnabled(); }));
+    recursive->setChecked(false);
+    rescan->click();
+    EXPECT_FALSE(library.repository().workspace(folder)->recursive);
+}
+
+TEST_F(MainWindowShell, ALayoutRemovedAfterItsFileDialogClosesLeavesTheCurrentLayoutUsable)
+{
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::codec::ffmpeg::make_provider()};
+    wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
+    wiola::app::PlaybackPreferences preferences{playback};
+    wiola::gui::MainWindow window{playback, library, preferences};
+    const auto accepted = window.layout_json();
+    QTemporaryDir directory;
+    const auto path = directory.filePath("layout.json");
+    QFile input{path};
+    ASSERT_TRUE(input.open(QIODevice::WriteOnly));
+    ASSERT_GT(input.write(accepted), 0);
+    input.close();
+    auto* tools = menu(window, "&Tools");
+    ASSERT_NE(tools, nullptr);
+    auto* import_action = action(*tools, "Import layout...");
+    ASSERT_NE(import_action, nullptr);
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{[&](auto& dialog) {
+            dialog.selectFile(path);
+            EXPECT_TRUE(QMetaObject::invokeMethod(&dialog, "accept", Qt::DirectConnection));
+            EXPECT_TRUE(QFile::remove(path));
+        }};
+        import_action->trigger();
+    }
+    EXPECT_EQ(window.layout_json(), accepted);
+    EXPECT_TRUE(std::ranges::any_of(window.findChildren<QLabel*>(),
+        [](const auto* label) { return label->text() == "Could not read the layout file"; }));
+}
+
+TEST_F(MainWindowShell, AddMenuTargetsTheOpenQueueAndLateTransportEventsRespectAnUnloadedTrack)
+{
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::codec::ffmpeg::make_provider()};
+    wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
+    wiola::app::PlaybackPreferences preferences{playback};
+    wiola::gui::MainWindow window{playback, library, preferences};
+    QTemporaryDir directory;
+    const auto source = wiola::testing::write_wav("added.wav", wiola::testing::source_rate,
+        wiola::platform::qt::QtPathAdapter::from_qt(directory.path()));
+    auto* file = menu(window, "&File");
+    ASSERT_NE(file, nullptr);
+    auto* add = action(*file, "Add");
+    ASSERT_NE(add, nullptr);
+    {
+        wiola::testing::ModalAnswer<QFileDialog> answer{[&](auto& dialog) {
+            dialog.selectFile(wiola::platform::qt::QtPathAdapter::to_qt(source));
+            EXPECT_TRUE(QMetaObject::invokeMethod(&dialog, "accept", Qt::DirectConnection));
+        }};
+        add->trigger();
+    }
+    ASSERT_EQ(playback.playlist().tracks().size(), 1);
+    EXPECT_EQ(playback.playlist().tracks().front().resource(),
+        wiola::media::local_resource(source));
+    ASSERT_FALSE(playback.loaded());
+    auto* transport = menu(window, "&Playback");
+    ASSERT_NE(transport, nullptr);
+    auto* play = action(*transport, "Play");
+    auto* stop = action(*transport, "Stop");
+    ASSERT_NE(play, nullptr);
+    ASSERT_NE(stop, nullptr);
+    play->triggered();
+    stop->triggered();
+    EXPECT_FALSE(playback.playing());
+    EXPECT_EQ(playback.playlist().tracks().size(), 1);
 }
 
 } // namespace
