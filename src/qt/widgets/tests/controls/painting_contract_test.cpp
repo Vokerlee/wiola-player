@@ -204,7 +204,7 @@ TEST_F(GuiInteraction, LargeFontEqualizerRemainsScrollableAndKeyboardAdjustsTheL
     panel.resize(500, 300);
     panel.show();
 
-    auto* scroll = panel.findChild<QScrollArea*>("equalizerBandScroll");
+    auto* scroll = panel.findChild<QScrollArea*>("equalizerWindowScroll");
 
     ASSERT_NE(scroll, nullptr);
 
@@ -212,15 +212,24 @@ TEST_F(GuiInteraction, LargeFontEqualizerRemainsScrollableAndKeyboardAdjustsTheL
     ASSERT_NE(gain, nullptr);
     EXPECT_FALSE(gain->accessibleName().isEmpty());
     gain->setFocus();
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        scroll->ensureWidgetVisible(gain);
+        const auto cursor = gain->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+        return cursor.isValid() &&
+            scroll->viewport()->rect().contains(gain->mapTo(scroll->viewport(),
+                cursor.center().toPoint()));
+    }));
     QTest::keyClick(gain, Qt::Key_Up);
     EXPECT_FLOAT_EQ(control.band_gain(0), 0.5F);
 
-    auto* enabled = panel.findChild<QCheckBox*>();
+    auto* enabled = panel.findChild<QCheckBox*>("equalizerEnabled");
 
     ASSERT_NE(enabled, nullptr);
 
     const bool previous = control.enabled();
 
+    scroll->ensureWidgetVisible(enabled);
+    enabled->setFocus();
     QTest::keyClick(enabled, Qt::Key_Space);
     EXPECT_NE(control.enabled(), previous);
     EXPECT_FALSE(enabled->accessibleName().isEmpty());
