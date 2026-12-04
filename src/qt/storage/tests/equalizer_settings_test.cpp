@@ -600,3 +600,37 @@ TEST_F(EqualizerControl, ToneControlsAndListeningOptionsRoundTripWithoutChanging
     };
     EXPECT_FALSE(platform::qt::decode_equalizer_program(stored, 12));
 }
+
+TEST(EqualizerWorkspaceCodec, MalformedToneOptionsAndVersionsAreRejectedAtomically)
+{
+    using namespace wiola;
+    const auto settings = audio::EqualizerSettings::defaults({});
+    const auto valid = platform::qt::encode_equalizer_program(settings.programs[0]);
+    auto invalid = valid;
+    auto tones = invalid["tones"].toMap();
+    tones["warmth"] = "not-a-number";
+    invalid["tones"] = tones;
+    EXPECT_FALSE(platform::qt::decode_equalizer_program(invalid, 12));
+    invalid = valid;
+    auto bands = invalid["bands"].toList();
+    auto first = bands.front().toMap();
+    first["enabled"] = "yes";
+    bands[0] = first;
+    invalid["bands"] = bands;
+    EXPECT_FALSE(platform::qt::decode_equalizer_program(invalid, 12));
+
+    auto profiles = platform::qt::encode_equalizer_settings(settings);
+    profiles["preserveVolume"] = "yes";
+    EXPECT_FALSE(platform::qt::decode_equalizer_settings(profiles, 12));
+    const auto workspace = app::EqualizerWorkspace::from_settings(settings);
+    auto stored = platform::qt::encode_equalizer_workspace(workspace);
+    stored["matchLoudness"] = 1;
+    EXPECT_FALSE(platform::qt::decode_equalizer_workspace(stored, 12));
+    stored = platform::qt::encode_equalizer_workspace(workspace);
+    auto modes = stored["modes"].toMap();
+    auto stereo = modes["stereo"].toMap();
+    stereo["b"] = invalid;
+    modes["stereo"] = stereo;
+    stored["modes"] = modes;
+    EXPECT_FALSE(platform::qt::decode_equalizer_workspace(stored, 12));
+}

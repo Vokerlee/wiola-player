@@ -27,6 +27,7 @@
 #include <QJsonObject>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <string>
 
 namespace {
@@ -389,6 +390,91 @@ TEST(LibraryJson, InvalidLaterLegacyRecordDoesNotPublishPartiallyDefaultedRecord
     EXPECT_EQ(retained.tracks, before.tracks);
     EXPECT_EQ(retained.playlists, before.playlists);
     EXPECT_EQ(retained.workspaces, before.workspaces);
+}
+
+TEST(LibraryJson, InvalidCollectionsAndOverridesNeverPublishAPartialSnapshot)
+{
+    LibrarySnapshot accepted;
+    accepted.tracks = {track_record()};
+    QByteArray encoded;
+    ASSERT_EQ(write_library_json(accepted, encoded), LibraryJsonError::none);
+    const auto valid = QJsonDocument::fromJson(encoded).object();
+    const auto track = valid["tracks"].toArray().first().toObject();
+    const auto reject = [&](QJsonObject candidate, LibraryJsonError expected) {
+        auto restored = accepted;
+        EXPECT_EQ(read_library_json(QJsonDocument{candidate}.toJson(), restored), expected);
+        EXPECT_EQ(restored.tracks, accepted.tracks);
+        EXPECT_EQ(restored.playlists, accepted.playlists);
+        EXPECT_EQ(restored.workspaces, accepted.workspaces);
+    };
+    auto root = valid;
+    root["tracks"] = QJsonArray{false};
+    reject(root, LibraryJsonError::invalid_record);
+    auto changed = track;
+    changed["overrides"] = QJsonObject{
+        {"title", false}
+    };
+    root = valid;
+    root["tracks"] = QJsonArray{changed};
+    reject(root, LibraryJsonError::invalid_record);
+
+    QJsonArray excessive_locations;
+    for (int i = 0; i < 65; ++i)
+        excessive_locations.append(QString::number(i));
+    changed = track;
+    changed["locations"] = excessive_locations;
+    root["tracks"] = QJsonArray{changed};
+    reject(root, LibraryJsonError::limit_exceeded);
+
+    const QJsonObject playlist{
+        {"id",      "saved"     },
+        {"entries", QJsonArray{}}
+    };
+    root = valid;
+    root["playlists"] = QJsonArray{playlist, playlist};
+    reject(root, LibraryJsonError::invalid_record);
+    auto invalid_entry = playlist;
+    invalid_entry["entries"] = QJsonArray{false};
+    root["playlists"] = QJsonArray{invalid_entry};
+    reject(root, LibraryJsonError::invalid_record);
+    QJsonArray excessive_entries;
+    for (int i = 0; i < 100001; ++i)
+        excessive_entries.append(false);
+    invalid_entry["entries"] = excessive_entries;
+    root["playlists"] = QJsonArray{invalid_entry};
+    reject(root, LibraryJsonError::limit_exceeded);
+
+    const QJsonObject folder{
+        {"id",   "folder"},
+        {"root", "music" }
+    };
+    root = valid;
+    root["workspaces"] = QJsonArray{folder, folder};
+    reject(root, LibraryJsonError::invalid_record);
+    for (const auto& [key, count] : std::array{
+             std::pair{"tracks",     10001},
+             std::pair{"playlists",  1001 },
+             std::pair{"workspaces", 1001 }
+    }) {
+        QJsonArray oversized;
+        for (int i = 0; i < count; ++i)
+            oversized.append(false);
+        root = valid;
+        root[key] = oversized;
+        reject(root, LibraryJsonError::limit_exceeded);
+    }
+}
+
+TEST(LibraryJson, OversizedSerializationKeepsTheCallersPreviouslyAcceptedBytes)
+{
+    LibrarySnapshot large;
+    auto track = track_record();
+    track.embedded.title.assign(static_cast<std::size_t>(max_library_document_bytes), 'x');
+    large.tracks.push_back(std::move(track));
+    QByteArray output{"previous document"};
+
+    EXPECT_EQ(write_library_json(large, output), LibraryJsonError::too_large);
+    EXPECT_EQ(output, "previous document");
 }
 
 } // namespace
