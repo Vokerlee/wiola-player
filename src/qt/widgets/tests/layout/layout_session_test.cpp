@@ -311,6 +311,25 @@ TEST(LayoutSession, InvalidEnvelopesAndNestedFutureSchemasPreserveTheFallbackAnd
     EXPECT_EQ(fresh.restore_error(), LayoutSessionError::unavailable_views);
 }
 
+TEST(LayoutSession, AViewLostBeforeAcceptanceDoesNotWriteOrReplaceTheAcceptedLayout)
+{
+    QTemporaryDir directory;
+    QWidget owner;
+    LayoutBuilder builder;
+    auto* borrowed = new QWidget{&owner};
+    ASSERT_TRUE(builder.views().add(component_view("live"), borrowed, LayoutComponentKind::status));
+    auto candidate = document("candidate");
+    candidate.root.view = component_view("live");
+    auto prepared = builder.prepare(candidate.root, {}, &owner);
+    ASSERT_NE(prepared, nullptr);
+    delete borrowed;
+    LayoutSession session{path(directory), document("accepted"), LayoutChoice::classic};
+    EXPECT_EQ(session.accept(candidate, LayoutChoice::custom, std::move(prepared), &owner).error,
+        LayoutSessionError::unavailable_views);
+    EXPECT_EQ(session.document().root.id, "accepted");
+    EXPECT_TRUE(bytes(directory).isEmpty());
+}
+
 } // namespace
 
 int main(int argc, char** argv)

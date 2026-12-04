@@ -728,6 +728,28 @@ TEST(TrackTableView, LeavingAnAcceptedDragClearsItsInsertionFeedbackWithoutSubmi
     EXPECT_EQ(view.displayed_rows().size(), rows.size());
 }
 
+TEST(TrackTableView, MissingCatalogTagsRemainAvailableWhileTheirSavedColumnsAreVisible)
+{
+    using namespace wiola::gui;
+    TrackTableView view;
+    BrowserViewState saved;
+    saved.columns[CustomTagColumn{"Mood"}] = {.width = 180, .order = 5, .visible = true};
+    view.restore_browser_state(saved);
+    view.finish_browser_restore();
+    wiola::library::InMemoryRepository empty_catalog;
+    view.show_library(empty_catalog);
+    EXPECT_EQ(view.model()->columnCount(), StandardTrackColumn::num_columns + 1);
+    auto* header = view.horizontalHeader();
+    const auto actions = header->actions();
+    EXPECT_TRUE(std::ranges::any_of(actions, [](const auto* action) {
+        return action->property("tagKey").toString() == "Mood" && action->isChecked();
+    }));
+    const auto accepted = view.view_state();
+    header->sectionClicked(-1);
+    header->sectionClicked(0);
+    EXPECT_EQ(view.view_state(), accepted);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

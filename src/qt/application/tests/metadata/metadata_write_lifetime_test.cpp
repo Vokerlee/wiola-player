@@ -36,6 +36,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -191,6 +192,56 @@ TEST_F(DeferredMetadataWrites, ClosingCancelsPreparedJobsWaitingBehindADurabilit
     EXPECT_TRUE(acknowledgments_.empty());
     for (const auto& result : results)
         EXPECT_FALSE(result.outcome.source_modified);
+}
+
+TEST_F(DeferredMetadataWrites, DuplicateIntentAcknowledgmentsCannotRestartARejectedCommit)
+{
+    const auto track = add_track("late-intent");
+    const auto source = library::preferred_location(*repository_.track(track));
+    const auto original = media::fingerprint_media(source);
+    ASSERT_EQ(submit(track).size(), 1);
+    ASSERT_TRUE(await([&] { return !acknowledgments_.empty(); }));
+    auto completion = std::move(acknowledgments_.front());
+    acknowledgments_.pop_front();
+    completion(false);
+    ASSERT_EQ(terminal().size(), 1);
+    const auto before = terminal().size();
+    completion(true);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(terminal().size(), before);
+    EXPECT_EQ(media::fingerprint_media(source), original);
+}
+
+TEST_F(DeferredMetadataWrites, DuplicateResultAcknowledgmentsCannotPublishASecondTerminalOutcome)
+{
+    const auto track = add_track("duplicate-result");
+    ASSERT_EQ(submit(track).size(), 1);
+    ASSERT_TRUE(await([&] { return !acknowledgments_.empty(); }));
+    acknowledge(true);
+    ASSERT_TRUE(await([&] { return !acknowledgments_.empty(); }));
+    auto completion = std::move(acknowledgments_.front());
+    acknowledgments_.pop_front();
+    completion(true);
+    ASSERT_EQ(terminal().size(), 1);
+    EXPECT_EQ(terminal().front().stage, app::MetadataWriteStage::complete);
+    completion(false);
+    EXPECT_EQ(terminal().size(), 1);
+    EXPECT_EQ(terminal().front().stage, app::MetadataWriteStage::complete);
+}
+
+TEST_F(DeferredMetadataWrites, DurabilityFlushMayReleaseTheClosingService)
+{
+    service_->set_durability({}, [&] { service_.reset(); });
+    auto* closing = service_.get();
+    EXPECT_NO_THROW(closing->stop());
+    EXPECT_EQ(service_, nullptr);
+}
+
+TEST_F(DeferredMetadataWrites, DestructorContainsAFlushFailureAfterJoiningItsWorkers)
+{
+    service_->set_durability({}, [] { throw std::runtime_error{"flush unavailable"}; });
+    EXPECT_NO_THROW(service_.reset());
+    EXPECT_EQ(service_, nullptr);
 }
 
 } // namespace

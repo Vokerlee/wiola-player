@@ -380,6 +380,25 @@ TEST(ThemeJson, EveryMalformedFieldKeepsTheLastAcceptedTheme)
     EXPECT_TRUE(write_theme_json(bad_choice).isEmpty());
 }
 
+TEST(ThemeDocument, IncompleteAndUnreadablePalettesCannotReplaceTheAcceptedProfile)
+{
+    const ThemeState initial;
+    const auto envelope = QJsonDocument::fromJson(write_theme_json(initial)).object();
+    const auto colors = envelope["custom"].toObject();
+    auto incomplete = colors;
+    incomplete.remove(incomplete.keys().front());
+    auto unreadable = colors;
+    for (auto item = unreadable.begin(); item != unreadable.end(); ++item)
+        item.value() = "#000000";
+    for (const auto& invalid : {incomplete, unreadable}) {
+        auto input = envelope;
+        input["custom"] = invalid;
+        auto accepted = initial;
+        EXPECT_EQ(read_theme_json(QJsonDocument{input}.toJson(), accepted), ThemeError::invalid);
+        EXPECT_EQ(accepted, initial);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
