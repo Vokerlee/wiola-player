@@ -29,6 +29,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QTest>
 #include <gtest/gtest.h>
 
 #include <array>
@@ -385,6 +386,71 @@ TEST(TrackBrowser, HiddenCustomTagsSuspendSavedQueriesColumnsAndSortingWithoutDi
     EXPECT_EQ(browser.table().visible_count(), 0);
     EXPECT_EQ(browser.table().model()->columnCount(), StandardTrackColumn::num_columns + 1);
     EXPECT_EQ(browser.capture_browser_state().columns, saved.columns);
+}
+
+TEST(TrackBrowser, LargeDocumentsApplyOnlyTheLatestDebouncedSearch)
+{
+    const auto count = TrackTableModel::asynchronous_projection_threshold;
+    std::vector<TrackRow> rows;
+    rows.reserve(count);
+
+    for (std::size_t i = 0; i < count; ++i) {
+        TrackRow row;
+        row.id = wiola::library::PlaylistEntryId{std::to_string(i)};
+        row.media = {std::to_string(i)};
+        row.metadata.title = "Track " + std::to_string(i);
+        rows.push_back(std::move(row));
+    }
+
+    TrackBrowser browser{TrackCapabilities::playlist()};
+    browser.show_rows(rows);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return browser.table().visible_count() == count; }));
+
+    auto* title = browser.findChild<QLineEdit*>("searchTitle");
+    ASSERT_NE(title, nullptr);
+
+    title->setText("no such title");
+    const auto last_title = rows.back().metadata.title;
+    title->setText(QString::fromStdString(last_title));
+
+    EXPECT_TRUE(browser.view_state().query.title.empty());
+    ASSERT_TRUE(QTest::qWaitFor([&] {
+        return browser.view_state().query.title ==
+            QString::fromStdString(last_title).toLower().toStdString() &&
+            browser.table().visible_count() == 1;
+    }));
+    EXPECT_EQ(browser.table().displayed_rows(), (std::vector<TrackRowId>{rows.back().id}));
+    EXPECT_EQ(browser.table().total_count(), count);
+}
+
+TEST(TrackBrowser, RemovingAFilterChipRestoresTheUnfilteredDocument)
+{
+    TrackRow row;
+    row.id = wiola::library::PlaylistEntryId{"track"};
+    row.media = {"track"};
+
+    TrackBrowser browser{TrackCapabilities::playlist()};
+    browser.show_rows({row});
+    auto* key = browser.findChild<QLineEdit*>("tagFilterKey");
+    auto* value = browser.findChild<QLineEdit*>("tagFilterValue");
+    auto* include = browser.findChild<QPushButton*>("includeTagFilter");
+
+    ASSERT_NE(key, nullptr);
+    ASSERT_NE(value, nullptr);
+    ASSERT_NE(include, nullptr);
+
+    key->setText("Mood");
+    value->setText("Calm");
+    include->click();
+    ASSERT_EQ(browser.view_state().query.filters.size(), 1);
+    EXPECT_EQ(browser.table().visible_count(), 0);
+
+    auto* chip = browser.findChild<QPushButton*>("tagFilterChip");
+    ASSERT_NE(chip, nullptr);
+    chip->click();
+
+    EXPECT_TRUE(browser.view_state().query.filters.empty());
+    EXPECT_EQ(browser.table().displayed_rows(), (std::vector<TrackRowId>{row.id}));
 }
 
 } // namespace

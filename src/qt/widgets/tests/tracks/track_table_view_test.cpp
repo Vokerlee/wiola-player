@@ -32,6 +32,8 @@
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QFrame>
 #include <QHeaderView>
 #include <QItemSelectionModel>
@@ -572,6 +574,80 @@ TEST(TrackTableView, NativeMouseGestureStartsAnOccurrenceDragWithoutDeletingRows
 
     EXPECT_TRUE(observed);
     EXPECT_EQ(view.model()->rowCount(), 4);
+}
+
+TEST(TrackTableView, UnresolvedRestorationIsBoundedAndDoesNotResurrectRemovedSelection)
+{
+    using namespace wiola::gui;
+    TrackTableView view;
+    BrowserViewState saved;
+    const TrackRowId missing = wiola::library::PlaylistEntryId{"removed"};
+    saved.selected.assign(10001, missing);
+    saved.current = missing;
+    saved.anchor = missing;
+    saved.columns[CustomTagColumn{"Mood"}] = {.width = 180, .order = 5, .visible = true};
+
+    view.restore_browser_state(saved);
+    const auto pending = view.capture_browser_state();
+    EXPECT_EQ(pending.selected.size(), 10000);
+    EXPECT_EQ(pending.current, missing);
+    EXPECT_EQ(view.model()->columnCount(), StandardTrackColumn::num_columns + 1);
+
+    int changes{};
+    QObject::connect(&view, &TrackTableView::browser_preferences_changed, [&] { ++changes; });
+    view.finish_browser_restore();
+    EXPECT_EQ(changes, 1);
+
+    TrackRow returned;
+    returned.id = missing;
+    view.show_rows({returned});
+    EXPECT_TRUE(view.chosen_rows().empty());
+    EXPECT_FALSE(view.capture_browser_state().current);
+}
+
+TEST(TrackTableView, ReorderingRejectsMixedOccurrencesAndInvalidDropActions)
+{
+    using namespace wiola::gui;
+    QTableView table;
+    TrackTableModel model{table};
+    table.setModel(&model);
+    table.setSelectionBehavior(QAbstractItemView::SelectRows);
+
+    auto rows = reorder_rows();
+    rows.back().id = wiola::engine::QueueEntryId{42};
+    model.show_rows(rows);
+    int requests{};
+    TrackReordering reordering{table, model, [&](auto) { ++requests; }};
+
+    reordering.start();
+    reordering.set_available(true);
+    reordering.start();
+    table.selectRow(static_cast<int>(rows.size() - 1));
+    reordering.start();
+
+    QKeyEvent key{QEvent::KeyPress, Qt::Key_Up, Qt::AltModifier};
+    EXPECT_TRUE(reordering.key(key));
+    EXPECT_EQ(requests, 0);
+
+    TrackReorderData data{table, {std::get<wiola::library::PlaylistEntryId>(rows.front().id)}};
+    QDragEnterEvent copy{{}, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier};
+    EXPECT_FALSE(reordering.enter(copy));
+
+    QDropEvent mixed{{}, Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier};
+    reordering.drop(mixed);
+    EXPECT_FALSE(mixed.isAccepted());
+    EXPECT_EQ(requests, 0);
+
+    QMimeData foreign;
+    QDragMoveEvent move{{}, Qt::MoveAction, &foreign, Qt::LeftButton, Qt::NoModifier};
+    reordering.move(move);
+    EXPECT_FALSE(move.isAccepted());
+
+    QDropEvent invalid{{}, Qt::MoveAction, &foreign, Qt::LeftButton, Qt::NoModifier};
+    reordering.drop(invalid);
+    EXPECT_FALSE(invalid.isAccepted());
+    EXPECT_TRUE(table.findChild<QFrame*>("playlistDropIndicator")->isHidden());
+    EXPECT_EQ(requests, 0);
 }
 
 } // namespace

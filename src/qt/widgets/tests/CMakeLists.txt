@@ -192,7 +192,7 @@ target_link_libraries(gui_track_row_test PRIVATE wiola::local_media)
 wiola_add_test(
     gui_track_browser_test
     SOURCES tracks/track_browser_test.cpp
-    LIBS wiola::qt_widgets
+    LIBS wiola::qt_widgets Qt6::Test
 )
 
 wiola_add_test(
