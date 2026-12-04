@@ -242,4 +242,155 @@ TEST(FileReplacement, TruncatedTrailingAndAliasedRecoveryRecordsRemainUntouched)
     }
 }
 
+TEST(FileReplacement, DisappearingStagedFileAndJournalRacesFailBeforeChangingTheSource)
+{
+    for (const bool journal_race : {false, true}) {
+        SCOPED_TRACE(journal_race);
+        Files files;
+        const auto request = files.request();
+        auto journal = files.source;
+        journal += ".wiola-replacement";
+        auto port = native_file_replacement([&](const auto& path) {
+            auto digest = fingerprint_media(path);
+
+            if (path == files.output) {
+                if (journal_race)
+                    std::filesystem::create_directory(journal);
+                else
+                    std::filesystem::remove(files.output);
+            }
+
+            return digest;
+        });
+
+        const auto result = port->replace(request);
+        EXPECT_EQ(result.error, FileReplacementError::io);
+        EXPECT_FALSE(result.source_modified);
+        EXPECT_EQ(fingerprint_media(files.source), request.original_digest);
+        EXPECT_FALSE(std::filesystem::exists(files.backup));
+    }
+}
+
+#ifndef _WIN32
+TEST(FileReplacement, BackupRacesReportFailureAndRetainTheOperationRecord)
+{
+    enum class Race {
+        source_removed,
+        output_removed,
+        backup_occupied,
+    };
+
+    for (const auto race : {Race::source_removed, Race::output_removed, Race::backup_occupied}) {
+        SCOPED_TRACE(static_cast<int>(race));
+        Files files;
+        const auto request = files.request();
+        auto port = native_file_replacement(fingerprint_media, [&](auto step) {
+            if (step == FileReplacementStep::before_backup) {
+                switch (race) {
+                case Race::source_removed:
+                    std::filesystem::remove(files.source);
+                    break;
+                case Race::output_removed:
+                    std::filesystem::remove(files.output);
+                    break;
+                case Race::backup_occupied:
+                    std::ofstream{files.backup} << "external backup";
+                    break;
+                }
+            }
+
+            return true;
+        });
+
+        const auto result = port->replace(request);
+        EXPECT_EQ(result.error, FileReplacementError::io);
+        EXPECT_FALSE(result.source_modified);
+        EXPECT_TRUE(std::filesystem::exists(result.journal));
+
+        if (race != Race::source_removed)
+            EXPECT_EQ(fingerprint_media(files.source), request.original_digest);
+    }
+}
+#endif
+
+TEST(FileReplacement, CleanupFailureAfterCommitRetainsTheVerifiedBackup)
+{
+    Files files;
+    const auto request = files.request();
+    auto journal = files.source;
+    journal += ".wiola-replacement";
+    auto port = native_file_replacement(fingerprint_media, [&](auto step) {
+        if (step == FileReplacementStep::replaced) {
+            std::filesystem::remove(journal);
+            std::filesystem::create_directory(journal);
+            std::ofstream{journal / "external"} << "keep";
+        }
+
+        return true;
+    });
+
+    const auto result = port->replace(request);
+    EXPECT_EQ(result.error, FileReplacementError::io);
+    EXPECT_TRUE(result.source_modified);
+    EXPECT_EQ(fingerprint_media(files.source), request.output_digest);
+    EXPECT_EQ(fingerprint_media(files.backup), request.original_digest);
+    EXPECT_TRUE(std::filesystem::exists(journal / "external"));
+}
+
+TEST(FileReplacement, FailedRecoveryVerificationRetainsBackupAndJournalForReview)
+{
+    Files files;
+    const auto request = files.request();
+    auto interrupted = native_file_replacement(fingerprint_media,
+        [](auto step) { return step != FileReplacementStep::before_replace; });
+    const auto pending = interrupted->replace(request);
+    ASSERT_NE(pending.error, FileReplacementError::none);
+
+    // Windows creates its native backup at commit; model the same interrupted recovery state.
+    if (!std::filesystem::exists(files.backup))
+        std::filesystem::copy_file(files.source, files.backup);
+
+    std::filesystem::remove(files.source);
+    auto port = native_file_replacement([&](const auto& path) -> std::optional<std::string> {
+        if (path == files.source)
+            return {};
+
+        return fingerprint_media(path);
+    });
+
+    const auto result = port->recover(files.source);
+    EXPECT_EQ(result.error, FileReplacementError::recovery_required);
+    EXPECT_FALSE(result.recovered);
+    EXPECT_EQ(fingerprint_media(files.backup), request.original_digest);
+    EXPECT_TRUE(std::filesystem::exists(pending.journal));
+}
+
+TEST(FileReplacement, RecoveryDoesNotDeleteAStagedPathReplacedByANonemptyDirectory)
+{
+    Files files;
+    const auto request = files.request();
+    auto interrupted = native_file_replacement(fingerprint_media,
+        [](auto step) { return step != FileReplacementStep::journal_created; });
+    const auto pending = interrupted->replace(request);
+    ASSERT_NE(pending.error, FileReplacementError::none);
+
+    std::filesystem::remove(files.output);
+    std::filesystem::create_directory(files.output);
+    std::ofstream{files.output / "external"} << "keep";
+
+    auto port = native_file_replacement([&](const auto& path) {
+        if (path == files.output)
+            return std::optional{request.output_digest};
+
+        return fingerprint_media(path);
+    });
+    const auto result = port->recover(files.source);
+
+    EXPECT_EQ(result.error, FileReplacementError::io);
+    EXPECT_FALSE(result.recovered);
+    EXPECT_EQ(fingerprint_media(files.source), request.original_digest);
+    EXPECT_TRUE(std::filesystem::exists(pending.journal));
+    EXPECT_TRUE(std::filesystem::exists(files.output / "external"));
+}
+
 } // namespace
