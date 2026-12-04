@@ -722,6 +722,30 @@ TEST(LayoutBuilder, RemovingSplitterOverridesRestoresOrientationAndDefaultWeight
     EXPECT_LE(std::abs(sizes[0] - sizes[1]), 1);
 }
 
+TEST(LayoutBuilder, ViewRegistryRejectsInvalidOwnershipAndReusesOnlyExpiredRegistrations)
+{
+    using namespace wiola::gui;
+    QWidget owner;
+    ViewRegistry registry;
+    auto* retired = new QWidget{&owner};
+    const auto reference = component_view("live");
+
+    EXPECT_FALSE(registry.add(reference, nullptr, LayoutComponentKind::status));
+    EXPECT_FALSE(registry.add(component_view(""), retired, LayoutComponentKind::status));
+    EXPECT_FALSE(registry.add(reference, retired, static_cast<LayoutComponentKind>(999)));
+    EXPECT_FALSE(registry.add(reference, retired, LayoutComponentKind::button, true));
+    ASSERT_TRUE(registry.add(reference, retired, LayoutComponentKind::status));
+    EXPECT_FALSE(registry.add(reference, retired, LayoutComponentKind::status));
+    EXPECT_FALSE(registry.add(component_view("other"), retired, LayoutComponentKind::status));
+
+    delete retired;
+    EXPECT_EQ(registry.find(reference), nullptr);
+    auto* replacement = new QWidget{&owner};
+    ASSERT_TRUE(registry.add(reference, replacement, LayoutComponentKind::status));
+    ASSERT_NE(registry.find(reference), nullptr);
+    EXPECT_EQ(registry.find(reference)->widget, replacement);
+}
+
 } // namespace
 
 int main(int argc, char** argv)

@@ -21,6 +21,7 @@
 #include <qt/widgets/layout/classic_layout.hpp>
 #include <qt/widgets/layout/focused_layout.hpp>
 #include <qt/widgets/layout/layout_document.hpp>
+#include <qt/widgets/layout/layout_tree.hpp>
 #include <qt/widgets/layout/view_reference.hpp>
 
 #include <QByteArray>
@@ -364,6 +365,72 @@ TEST(LayoutDocument, MalformedNodePropertiesAreRejectedWithoutReplacingTheAccept
     invalid = accepted;
     invalid.root.orientation = static_cast<Qt::Orientation>(999);
     EXPECT_EQ(validate_layout_document(invalid), LayoutJsonError::invalid_component);
+}
+
+TEST(LayoutDocument, InvalidDimensionsViewsAndChildLimitsPreserveTheAcceptedLayout)
+{
+    using namespace wiola::gui;
+    const auto accepted = classic_layout_document();
+    auto envelope = QJsonDocument::fromJson(write_layout_json(accepted)).object();
+
+    for (const auto& [key, value] : std::vector<std::pair<QString, QJsonValue>>{
+             {"size",     QJsonObject{{"width", -1}}                                             },
+             {"view",     false                                                                  },
+             {"children", [] {
+                                                                         QJsonArray children;
+                                                                         for (int i = 0; i < 33;
+                                                                             ++i)
+                                                                             children.append(false);
+                                                                         return children;
+                                                                     }()}
+    }) {
+        auto root = envelope["root"].toObject();
+        root[key] = value;
+        auto invalid = envelope;
+        invalid["root"] = root;
+        auto restored = accepted;
+
+        EXPECT_EQ(read_layout_json(QJsonDocument{invalid}.toJson(), restored),
+            LayoutJsonError::invalid_component);
+        EXPECT_EQ(write_layout_json(restored), write_layout_json(accepted));
+    }
+
+    auto invalid = accepted;
+    invalid.root.width = -1;
+    EXPECT_EQ(validate_layout_document(invalid), LayoutJsonError::invalid_component);
+    invalid = accepted;
+    invalid.root.children.resize(33);
+    EXPECT_EQ(validate_layout_document(invalid), LayoutJsonError::invalid_component);
+}
+
+TEST(LayoutDocument, TreeHelpersBoundDepthAndNodeCountBeforeWalkingUntrustedLayouts)
+{
+    using namespace wiola::gui;
+    LayoutNode deep{.id = "root", .kind = LayoutComponentKind::column};
+    auto* leaf = &deep;
+
+    for (int depth = 1; depth <= 17; ++depth) {
+        leaf->children.push_back({.id = QString::number(depth),
+            .kind = LayoutComponentKind::column});
+        leaf = &leaf->children.back();
+    }
+
+    EXPECT_EQ(layout_node_count(deep), 257);
+    EXPECT_EQ(locate_layout_node(deep, "17").node, nullptr);
+    EXPECT_NE(locate_layout_node(deep, "16").node, nullptr);
+    EXPECT_EQ(validate_layout_document({.root = deep}), LayoutJsonError::limit_exceeded);
+
+    LayoutNode broad{.id = "root", .kind = LayoutComponentKind::column};
+    for (int group = 0; group < 16; ++group) {
+        LayoutNode nested{.id = QString("group%1").arg(group), .kind = LayoutComponentKind::column};
+        for (int child = 0; child < 16; ++child)
+            nested.children.push_back({.id = QString("child%1_%2").arg(group).arg(child),
+                .kind = LayoutComponentKind::status});
+        broad.children.push_back(std::move(nested));
+    }
+
+    EXPECT_EQ(layout_node_count(broad), 257);
+    EXPECT_EQ(validate_layout_document({.root = broad}), LayoutJsonError::limit_exceeded);
 }
 
 } // namespace
