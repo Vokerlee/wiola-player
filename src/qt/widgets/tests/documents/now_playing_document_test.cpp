@@ -242,6 +242,32 @@ TEST(NowPlayingDocument,
     EXPECT_EQ(model->index(0, 2).data().toString(), "Raw artist");
 }
 
+TEST(NowPlayingDocument, QueueCommandsForwardTheirOwnIntentWithoutChangingTheDocument)
+{
+    using namespace wiola::gui;
+    NowPlayingDocument document;
+    QSignalSpy remove{&document, &NowPlayingDocument::removal_asked};
+    QSignalSpy transfer{&document, &NowPlayingDocument::transfer_active_asked};
+    QSignalSpy destination{&document, &NowPlayingDocument::transfer_destination_asked};
+    QSignalSpy order{&document, &NowPlayingDocument::order_application_asked};
+
+    document.browser().command_requested(TrackCommand::transfer);
+    EXPECT_EQ(transfer.count(), 1);
+    document.browser().command_requested(TrackCommand::transfer_destination);
+    EXPECT_EQ(destination.count(), 1);
+    document.browser().command_requested(TrackCommand::apply_order);
+    EXPECT_EQ(order.count(), 1);
+    document.browser().command_requested(TrackCommand::remove);
+    EXPECT_EQ(remove.count(), 1);
+    document.browser().command_requested(TrackCommand::append);
+
+    EXPECT_EQ(transfer.count(), 1);
+    EXPECT_EQ(destination.count(), 1);
+    EXPECT_EQ(order.count(), 1);
+    EXPECT_EQ(remove.count(), 1);
+    EXPECT_EQ(document.browser().table().total_count(), 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
