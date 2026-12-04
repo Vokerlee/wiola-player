@@ -497,3 +497,23 @@ channel balance intact. It adds no lookahead latency. The lock-free reduction
 reading reports actual sample-peak attenuation in dB. It is not true-peak or
 inter-sample protection. See the envelope equations below. The native legacy
 policy remains available with the option off; the player opts into preservation.
+
+### Short-term loudness for comparisons
+
+`LoudnessMeter` measures three seconds of K-weighted channel energy in 30 rolling
+100 ms blocks. It is an analysis owner, separate from audio rendering. K weighting
+uses the BS.1770 high shelf (f₀ = 1681.974450955533 Hz, G = 3.999843853973347 dB,
+Q = 0.7071752369554196) followed by the RLB high pass (f₀ = 38.13547087602444 Hz,
+Q = 0.5003270373238773), bilinearly transformed at the decoded sample rate. The
+high-pass numerator is (1, −2, 1), without denominator normalization of that numerator.
+The implementation follows the design constants also used by libebur128 and
+FFmpeg's `ebur128` filter.
+
+For weighted mean squares Eᵢ, L = −0.691 + 10 log₁₀(Σ wᵢ Eᵢ) LUFS.
+Front/mono weights are 1, surround weights 1.41 and LFE is excluded. Unknown
+multichannel mappings, incomplete three-second windows and silence below −70 LUFS
+produce no reading. This is **short-term comparison loudness**, not a gated,
+integrated EBU R128 programme measurement or loudness normalization of a library.
+Reset clears both filters and the energy window. No process-time allocation occurs.
+Reference qualification: a 1 kHz, amplitude 0.1 mono sine reads −23.0 LUFS in FFmpeg;
+unit tests cover 44.1/48/96 kHz and declared surround channel weighting.
