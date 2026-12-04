@@ -27,6 +27,7 @@ namespace wiola::app {
 PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     : settings_{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"}
     , settings_adapter_{settings_}
+    , sound_tools_store_{settings_}
     , ui_session_{settings_}
     , queue_{playback, settings_adapter_,
           [](const auto& path) {
@@ -36,6 +37,7 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     , volume_{playback, settings_adapter_}
     , equalizer_presets_{settings_adapter_, playback.equalizer_config().max_band_gain_db}
     , equalizer_{playback, settings_adapter_, &equalizer_presets_}
+    , sound_tools_{playback.sound_tools(), sound_tools_store_}
 {
     const auto restored = platform::qt::QtSettingsAdapter{settings_}.read(volume_.scale(),
         playback.equalizer_config());

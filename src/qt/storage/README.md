@@ -45,3 +45,8 @@ changes. GUI file dialogs select paths; this adapter owns format validation and 
 A failed named-preset write restores the previous QSettings cache entry (including absence),
 not just the application's library snapshot. A later settings flush therefore cannot apply
 a deletion or replacement that the user was told had failed.
+
+`QtSoundToolsStore` implements the separate application `SoundToolsStore` port. It owns the
+versioned representation of de-esser, rumble and compression settings. Missing, unsupported
+or malformed records restore bypassed defaults without rewriting the original record. It
+never reads or modifies queue, volume, manual EQ bands, comparison slots or presets.

@@ -137,3 +137,7 @@ it deliberately lowers the louder comparison curve and must not silently change
 ordinary EQ editing after three seconds. Old settings without this option migrate
 to matching off. Enabling it in the listening view starts comparison analysis;
 disabling it stops the worker and ramps comparison attenuation back to unity.
+
+The independently retained [sound-tools control](sound_tools/README.md) connects listening
+filters and their own persistence port. The processing composition places that stage before
+comparison capture and EQ; it does not change the playback kernel or its driver contracts.

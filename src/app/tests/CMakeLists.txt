@@ -138,6 +138,7 @@ if(TARGET wiola_playback_service)
         test
         IN
         ITEMS
+            sound_tools_control
             playback_service
             playback_preferences
             comparison_monitor
