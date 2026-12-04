@@ -54,12 +54,13 @@ bool EqualizerBand::valid(float gain_limit) const noexcept
 bool EqualizerProgram::operator==(const EqualizerProgram& other) const noexcept
 {
     return count == other.count && enabled == other.enabled && independent == other.independent &&
-        std::ranges::equal(view(), other.view());
+        tones == other.tones && std::ranges::equal(view(), other.view());
 }
 
 bool EqualizerProgram::valid(float gain_limit) const noexcept
 {
-    if (count > storage_capacity || !std::isfinite(gain_limit) || gain_limit <= 0.0F)
+    if (!tones.valid(gain_limit) || count > storage_capacity || !std::isfinite(gain_limit) ||
+        gain_limit <= 0.0F)
         return false;
 
     std::array<std::size_t, max_channels + 1> counts{};
@@ -82,6 +83,30 @@ bool EqualizerProgram::valid(float gain_limit) const noexcept
     }
 
     return true;
+}
+
+std::array<EqualizerBand, ToneSettings::count> EqualizerProgram::tone_bands() const noexcept
+{
+    constexpr double quality{0.7071067811865476};
+    return {
+        {
+         {.id = {1},
+                .kind = FilterKind::low_shelf,
+                .frequency = units::Frequency{150},
+                .gain_db = tones.bass,
+                .quality = quality},
+         {.id = {2},
+                .kind = FilterKind::bell,
+                .frequency = units::Frequency{350},
+                .gain_db = tones.warmth,
+                .quality = quality},
+         {.id = {3},
+                .kind = FilterKind::high_shelf,
+                .frequency = units::Frequency{4000},
+                .gain_db = tones.brightness,
+                .quality = quality},
+         }
+    };
 }
 
 std::span<const EqualizerBand> EqualizerProgram::view() const noexcept

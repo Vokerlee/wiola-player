@@ -50,7 +50,8 @@ void EqualizerProcessor::State::accept(const EqualizerPublication::Bank& bank,
 
         if (retain) {
             const auto matches = [&](std::size_t candidate) {
-                return settings.identities[index] == previous->settings.identities[candidate] &&
+                return settings.tones[index] == previous->settings.tones[candidate] &&
+                    settings.identities[index] == previous->settings.identities[candidate] &&
                     settings.kinds[index] == previous->settings.kinds[candidate] &&
                     (settings.channels[index] == previous->settings.channels[candidate] ||
                         !previous->settings.channels[candidate]);
@@ -108,7 +109,8 @@ void EqualizerProcessor::configure(pcm::StreamSpec spec)
     for (auto& state : states_) {
         state.input_history.configure({}, channels_);
         state.filters.resize(EqualizerProgram::capacity *
-            std::max(std::size_t{1}, std::min(channels_, EqualizerProgram::max_channels)));
+                std::max(std::size_t{1}, std::min(channels_, EqualizerProgram::max_channels)) +
+            ToneSettings::count);
 
         for (auto& filter : state.filters)
             filter.configure({}, channels_);

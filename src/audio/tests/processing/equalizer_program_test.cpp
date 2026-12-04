@@ -565,3 +565,55 @@ TEST(EqualizerProgram, EqualityUsesAuthoredBandsRatherThanUnusedStorage)
     second.count = 2;
     EXPECT_NE(first, second);
 }
+
+TEST(EqualizerTones, GentleControlsRetainManualBandsAndCommonChannelResponse)
+{
+    const auto eq = wiola::core::Lease<Equalizer>::make(stereo);
+    EqualizerProgram program;
+    program.count = 1;
+    program.bands[0] = {.id = {1}, .frequency = 1_kHz, .gain_db = -3};
+    const auto manual = program.bands[0];
+    program.tones = {.bass = 4, .warmth = -2, .brightness = 3};
+    ASSERT_TRUE(eq->apply_program(program));
+    EXPECT_EQ(eq->program().bands[0], manual);
+    EXPECT_GT(*eq->response_db(30_Hz), *eq->response_db(350_Hz));
+    EXPECT_EQ(eq->response_db(30_Hz, 0), eq->response_db(30_Hz, 1));
+
+    auto invalid = program;
+    invalid.tones.bass = 7;
+    EXPECT_FALSE(eq->apply_program(invalid));
+    EXPECT_EQ(eq->program(), program);
+    invalid.tones.bass = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_FALSE(eq->apply_program(invalid));
+
+    program.tones = {};
+    ASSERT_TRUE(eq->apply_program(program));
+    EXPECT_EQ(eq->program().bands[0], manual);
+    EXPECT_NEAR(*eq->response_db(1_kHz), -3, .001);
+}
+
+TEST(EqualizerTones, MaximumIndependentRoutesLeaveRoomForCommonToneSections)
+{
+    const wiola::pcm::StreamSpec spec{.sample_rate = 48_kHz, .num_channels = 8};
+    const auto eq = wiola::core::Lease<Equalizer>::make(spec);
+    EqualizerProgram program;
+    program.independent = true;
+    program.tones = {.bass = 1, .warmth = -1, .brightness = 1};
+    for (std::size_t channel = 0; channel < 8; ++channel) {
+        for (std::size_t band = 0; band < EqualizerProgram::capacity; ++band)
+            program.bands[program.count++] = {.id = {band + 1},
+                .frequency = 1_kHz,
+                .gain_db = -.01F,
+                .channel = channel};
+    }
+    ASSERT_TRUE(eq->apply_program(program));
+    std::array<float, 4096> samples{};
+    samples[0] = .1F;
+    {
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+        const wiola::testing::AllocationFailure failure{0};
+#endif
+        eq->process(samples);
+    }
+    EXPECT_TRUE(std::ranges::all_of(samples, [](float x) { return std::isfinite(x); }));
+}

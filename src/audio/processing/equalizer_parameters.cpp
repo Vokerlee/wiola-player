@@ -204,6 +204,19 @@ bool EqualizerParameters::compile(const EqualizerProgram& program, bool preview)
         }
     }
 
+    for (const auto& band : program.tone_bands()) {
+        if (band.gain_db == 0 || band.frequency > spec_.sample_rate * config_.highest_band_share)
+            continue;
+        const auto peak = BiquadCoefficients::design(spec_, band).peak_db();
+        if (!peak || !std::isfinite(*peak))
+            return false;
+        for (auto& reserved : reserved_gain_db) {
+            reserved += std::max(0.0, *peak);
+            if (reserved > working_gain_db)
+                return false;
+        }
+    }
+
     if (preview)
         preview_ = program;
     else {
@@ -257,13 +270,23 @@ void EqualizerParameters::prepare(std::span<const BiquadCoefficients> coefficien
             coefficients.empty() ? BiquadCoefficients::design(spec_, band) : coefficients[index];
     }
 
+    for (const auto& band : rendering.tone_bands()) {
+        if (band.gain_db == 0 || band.frequency > spec_.sample_rate * config_.highest_band_share)
+            continue;
+        const auto slot = prepared.num_bands++;
+        prepared.identities[slot] = band.id;
+        prepared.kinds[slot] = band.kind;
+        prepared.tones[slot] = true;
+        prepared.coefficients[slot] = BiquadCoefficients::design(spec_, band);
+    }
+
     float peak_db{0.0F};
     const auto paths = rendering.independent
         ? std::min(spec_.num_channels, EqualizerProgram::max_channels)
         : std::size_t{1};
 
     for (std::size_t channel = 0; channel < paths; ++channel) {
-        std::array<BiquadCoefficients, EqualizerProgram::capacity> path;
+        std::array<BiquadCoefficients, EqualizerProgram::capacity + ToneSettings::count> path;
         std::size_t count{0};
         for (std::size_t index = 0; index < prepared.num_bands; ++index) {
             if (!prepared.channels[index] || *prepared.channels[index] == channel)
