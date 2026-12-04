@@ -36,6 +36,7 @@ add_library(
     processing/output_sanitizer.cpp
     processing/processing_chain.cpp
     processing/volume.cpp
+    processing/loudness_meter.cpp
     processing/level_meter.cpp
     processing/peak_guard.cpp
     processing/smoothed_gain.cpp
@@ -62,6 +63,7 @@ wiola_target_headers(
         processing/equalizer_settings.hpp
         processing/output_sanitizer.hpp
         processing/processing_chain.hpp
+        processing/loudness_meter.hpp
         processing/level_meter.hpp
         processing/peak_guard.hpp
         processing/smoothed_gain.hpp

@@ -3,6 +3,7 @@ foreach(
     IN
     ITEMS
         biquad
+        loudness_meter
         level_meter
         gain_protection
         cascade_peak
