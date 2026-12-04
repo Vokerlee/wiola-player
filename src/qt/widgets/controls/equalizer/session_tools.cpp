@@ -31,7 +31,6 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QSignalBlocker>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -69,17 +68,17 @@ QString channel_name(pcm::StreamSpec spec, std::size_t channel)
 } // namespace
 
 EqualizerSessionTools::EqualizerSessionTools(app::EqualizerControl& control, QWidget* parent)
-    : QWidget{
-          parent
-}
+    : QWidget(parent)
     , control_{control}
     , undo_{Text::make<QPushButton>(this, [] { return Text::tr("Undo"); })}
     , redo_{Text::make<QPushButton>(this, [] { return Text::tr("Redo"); })}
     , reset_{Text::make<QPushButton>(this, [] { return Text::tr("Reset EQ"); })}
-    , a_{new QPushButton{QStringLiteral("A"), this}},
-    b_{new QPushButton{QStringLiteral("B"), this}}, copy_{new QPushButton{this}},
-    separate_{Text::make<QCheckBox>(this, [] { return Text::tr("Edit channels separately"); })},
-    channel_{new QComboBox{this}}, mode_{new QLabel{this}}
+    , a_{new QPushButton{QStringLiteral("A"), this}}
+    , b_{new QPushButton{QStringLiteral("B"), this}}
+    , copy_{new QPushButton{this}}
+    , separate_{Text::make<QCheckBox>(this, [] { return Text::tr("Edit channels separately"); })}
+    , channel_{new QComboBox{this}}
+    , mode_{new QLabel{this}}
 {
     undo_->setObjectName("equalizerUndo");
     redo_->setObjectName("equalizerRedo");
@@ -97,12 +96,6 @@ EqualizerSessionTools::EqualizerSessionTools(app::EqualizerControl& control, QWi
     actions->addWidget(redo_);
     actions->addStretch();
 
-    auto* compare = Text::make<QToolButton>(this, [] { return Text::tr("Compare"); });
-    compare->setObjectName("equalizerComparisonSettings");
-    compare->setCheckable(true);
-    compare->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    compare->setArrowType(Qt::RightArrow);
-    actions->addWidget(compare);
     actions->addWidget(reset_);
     layout->addLayout(actions);
 
@@ -117,34 +110,16 @@ EqualizerSessionTools::EqualizerSessionTools(app::EqualizerControl& control, QWi
     }
     comparison_layout->addWidget(copy_);
     comparison_layout->addStretch();
-    comparison->hide();
     layout->addWidget(comparison);
-    connect(compare, &QToolButton::toggled, this, [comparison, compare](bool open) {
-        comparison->setVisible(open);
-        compare->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-    });
-
-    auto* details = new QHBoxLayout;
-    details->addWidget(mode_);
-    details->addStretch();
-    auto* advanced = Text::make<QToolButton>(this, [] { return Text::tr("Channel settings"); });
-    advanced->setObjectName("equalizerChannelSettings");
-    advanced->setCheckable(true);
-    advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    advanced->setArrowType(Qt::RightArrow);
-    details->addWidget(advanced);
-    layout->addLayout(details);
-    auto* channels = new QWidget{this};
-    auto* channel_layout = new QHBoxLayout{channels};
-    channel_layout->setContentsMargins(0, 0, 0, 0);
+    auto* channels = new QGroupBox{this};
+    Text::bind(*channels, &QGroupBox::setTitle, [] { return Text::tr("Channel settings"); });
+    auto* channel_layout = new QVBoxLayout{channels};
+    mode_->setWordWrap(true);
+    channel_layout->addWidget(mode_);
     channel_layout->addWidget(separate_);
-    channel_layout->addWidget(channel_, 1);
-    channels->hide();
+    channel_layout->addWidget(channel_);
     layout->addWidget(channels);
-    connect(advanced, &QToolButton::toggled, this, [channels, advanced](bool open) {
-        channels->setVisible(open);
-        advanced->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-    });
+
     Text::bind(*reset_, &QWidget::setToolTip, [] {
         return Text::tr("Return this audio mode to flat, linked EQ. Undo restores your changes. "
                         "Other modes and saved presets are kept.");

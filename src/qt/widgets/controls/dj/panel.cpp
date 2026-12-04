@@ -30,7 +30,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
-#include <QTabWidget>
+#include <QSplitter>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -43,12 +43,10 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     , equalizer_{equalizer}
     , tones_{new DjToneControls{equalizer, this}}
     , filters_{new DjFilterControls{filters, this}}
-    , pages_{new QTabWidget{this}}
     , unavailable_{new QLabel{this}}
     , timer_{new QTimer{this}}
 {
     setObjectName("djPanel");
-    pages_->setObjectName("djPages");
     Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("DJ tools"); });
     auto* layout = new QVBoxLayout{this};
     auto* description = Text::make<QLabel>(this,
@@ -56,21 +54,33 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     description->setWordWrap(true);
     layout->addWidget(description);
 
-    auto* scroll = new QScrollArea{pages_};
+    auto* scroll = new QScrollArea{this};
+    scroll->setObjectName("djWindowScroll");
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidget(tones_);
-    pages_->addTab(scroll, {});
-    auto* filter_scroll = new QScrollArea{pages_};
-    filter_scroll->setWidgetResizable(true);
-    filter_scroll->setFrameShape(QFrame::NoFrame);
-    filter_scroll->setWidget(filters_);
-    pages_->addTab(filter_scroll, {});
-    Text::on_change(*this, [this] {
-        pages_->setTabText(0, Text::tr("Tone"));
-        pages_->setTabText(1, Text::tr("Filters"));
-    });
-    layout->addWidget(pages_, 1);
+    auto* content = new QWidget{scroll};
+    auto* content_layout = new QVBoxLayout{content};
+    content_layout->setSizeConstraint(QLayout::SetMinimumSize);
+    content_layout->setContentsMargins(0, 0, 0, 0);
+    auto* workspace = new QSplitter{Qt::Horizontal, content};
+    workspace->setObjectName("djWorkspace");
+    workspace->setChildrenCollapsible(false);
+    auto* tone_area = new QWidget{workspace};
+    auto* tone_layout = new QVBoxLayout{tone_area};
+    tone_layout->setContentsMargins(0, 0, 0, 0);
+    auto* title = Text::make<QLabel>(tone_area, [] { return Text::tr("Tone"); });
+    title->setObjectName("djToneTitle");
+    tone_layout->addWidget(title);
+    tone_layout->addWidget(tones_, 1);
+    workspace->addWidget(tone_area);
+    workspace->addWidget(filters_);
+    workspace->setStretchFactor(0, 2);
+    workspace->setStretchFactor(1, 3);
+    workspace->setSizes({fontMetrics().averageCharWidth() * 52,
+        fontMetrics().averageCharWidth() * 84});
+    content_layout->addWidget(workspace);
+    scroll->setWidget(content);
+    layout->addWidget(scroll, 1);
 
     unavailable_->setWordWrap(true);
     Text::bind(*unavailable_, &QLabel::setText,
@@ -92,8 +102,8 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     timer_->setObjectName("djRefresh");
     timer_->setInterval(100);
     refresh();
-    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 76),
-        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 34));
+    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 150),
+        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 42));
 }
 
 void DjPanel::refresh()

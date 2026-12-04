@@ -19,11 +19,11 @@ are in the [processing README](../../../../audio/processing/README.md).
 
 A held fader is one edit gesture. Hiding the controls ends that gesture even when the mouse
 release arrives elsewhere. Reopening refreshes accepted values; visible windows observe
-external edits without writing them back. A scrollable page preserves native control sizes
+external edits without writing them back. A single scrollable workspace preserves native control sizes
 at large fonts, translation bindings update in place, and the shared theme styles vertical
 sliders using its existing palette tokens.
 
-The Filters page contains `DjFilterControls`, backed by the independent application
+The adjacent filter region contains `DjFilterControls`, backed by the independent application
 `SoundToolsControl`. It offers a dynamic de-esser, gentle compression and rumble cut. Each
 filter starts off; its strength/frequency controls stay together in a labelled group with
 an explanation. Native settings own frequency bounds. Bypassing additional filters retains
@@ -38,5 +38,6 @@ the gain limits and full-mix behavior.
 Display polling updates numeric controls only when accepted settings change, so a frequency
 draft survives timer ticks. Commands refresh accepted values after rejection and report
 saving failures without pretending the audible state was rolled back. Translation rerenders
-labels and percentages without issuing audio commands. Both pages remain scrollable at large
-fonts; opening/closing/switching pages performs no audio reset.
+labels and percentages without issuing audio commands. Tone and filters stay visible side by side in a resizable splitter. The whole window scrolls
+at large fonts or small sizes; there are no tabs or expanding sections. Opening, closing or
+resizing the window performs no audio reset.

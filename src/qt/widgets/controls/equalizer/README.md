@@ -75,14 +75,15 @@ measurements. The hop duration comes from the current stream sample rate and cap
 for paused/stopped audio and is recalculated when the stream changes. Disabling live capture or hiding clears both the snapshot and freeze state; reopening or
 re-enabling starts fresh display state. A cleared view cannot remain frozen.
 
-Resizable splitters divide graph, band list and editor. The numeric form can wrap rows and scroll
-at large fonts/small sizes. A window-level scroll area preserves font-derived plot/list minimum
-sizes when the display cannot fit the complete interface, rather than compressing labels or commands. Translation bindings update labels and filter names without replacing
+Resizable splitters place graph/meters beside the band workspace. The numeric form wraps rows;
+its fields stay together without an inner scrollbar. The band list can grow when its divider is
+moved, but starts compactly so it does not push numeric controls out of view. A single window-level
+scroll area preserves font-derived minimum sizes on small displays. Translation bindings update labels and filter names without replacing
 the widgets or resetting numeric drafts. Adding a native filter or another frontend does not
 require editing this module's rendering or the playback kernel.
 
 `EqualizerSessionTools` contains recovery, A/B and optional channel controls. The normal view
-shows Undo, Redo and Reset EQ; speaker controls are disclosed by Channel settings. Detected
+shows Undo, Redo, Reset EQ, A/B and speaker controls directly. Detected
 speaker names describe the decoded track, not an assumed output device. Reset restores both
 comparison versions of the current mode to linked flat bands, and Undo recovers them. A/B
 compares the two saved settings without claiming measured loudness matching. Graph gestures
@@ -90,8 +91,8 @@ emit explicit begin/end events so a drag is one undo step and one settings write
 failures are shown without discarding the audible edit or its recovery history.
 
 `EqualizerPresetBrowser` keeps the ordinary picker short: choose a sound, Save as, or open
-Saved presets. Naming, copying with another name, renaming and deletion are disclosed in an
-inline panel. Presets save the complete active A/B version, including retained channel routes,
+Saved presets. Naming, copying with another name, renaming, deletion and file exchange live
+in one ordinary reusable library dialog. Closing the EQ window also hides that dialog. Presets save the complete active A/B version, including retained channel routes,
 not only the visible speaker. Loading is undoable. Unsupported layouts and invalid names
 leave the current sound and existing named presets intact.
 
@@ -109,15 +110,15 @@ listening status. The native processing README defines the window's physical res
 
 The separate [DJ window](../dj/README.md) owns Bass/Warmth/Brightness faders.
 The EQ listening details contain input/output peak/RMS meters, clipping warnings, actual
-peak-protection reduction and loudness matching. Advanced manual bands are collapsible;
-changing visibility never changes audio. Reset tone affects only the three gentle
+peak-protection reduction and loudness matching. Manual bands, comparison, channels and
+monitoring remain visible together; changing window geometry never changes audio. Reset tone affects only the three gentle
 controls and is undoable. Comparison waits for measured audio and never boosts volume.
 Meters and loudness matching are independent of live spectrum subscription/freeze.
 
 The solid graph curve is the combined steady response including comparison trim;
 the dashed curve is only the selected manual band. Side handles edit nominal band
 width for bell/notch filters. Reset selected band returns it to a flat bell at the
-same frequency and keeps other bands; Undo recovers it. Spectrum options contain
+same frequency and keeps other bands; Undo recovers it. Visible checkboxes control
 averaging (120 ms power smoothing) and optional peak hold, both display-only. Hold
 clears on source discontinuities, subscription changes and track changes. No DSP
 filter design or loudness calculation lives in these widgets.
@@ -125,11 +126,11 @@ filter design or loudness calculation lives in these widgets.
 Match A/B volume starts off so ordinary EQ edits do not acquire a delayed loudness
 trim. Users enable it when comparing two versions; its checked state is saved.
 
-The response graph precedes secondary controls. Spectrum display controls sit directly beneath
-it; Undo and Reset EQ stay visible. A/B actions and level diagnostics have separate disclosures,
-so opening a meter does not expand unrelated editing controls. Level readings wrap above their
-full-width meters rather than squeezing alongside several buttons. Clear clipping warnings only
-acknowledges the UI warning counters; it never resets processing, reduces gain or repairs audio.
+The workspace has no expanding subpanels or spectrum-options menu. Graph, spectrum controls
+and meters occupy one region; band editing, comparison and channels occupy the other. The
+separate DJ window remains directly reachable. Meter readouts reserve space for changing peak/RMS
+text so ordinary audio updates do not resize a frozen response graph. Clear clipping warnings only
+acknowledges UI warning counters; it never resets processing, reduces gain or repairs audio.
 
 Manual band commands start from the latest accepted program, so editing a band immediately
 after a DJ fader cannot overwrite a tone change that has not yet reached the display poll.

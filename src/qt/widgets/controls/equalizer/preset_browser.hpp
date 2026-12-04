@@ -29,6 +29,7 @@
 #include <string>
 
 class QComboBox;
+class QDialog;
 class QLineEdit;
 class QPushButton;
 
@@ -45,6 +46,9 @@ signals:
     void changed();
     void message(const QString& text);
 
+protected:
+    void hideEvent(QHideEvent*) override;
+
 private:
     void load(int index);
     void save();
@@ -56,6 +60,7 @@ private:
     void report(bool accepted);
 
     app::EqualizerControl& control_;
+    QDialog* details_;
     QComboBox* presets_;
     QLineEdit* name_;
     QPushButton* rename_;
