@@ -25,6 +25,8 @@ target_link_libraries(
 
 add_library(
     wiola_audio_dsp
+    processing/sound_tools/processor.cpp
+    processing/sound_tools/sound_tools_settings.cpp
     processing/biquad.cpp
     processing/cascade_peak.cpp
     processing/equalizer.cpp
@@ -59,6 +61,8 @@ wiola_target_headers(
         processing/equalizer_config.hpp
         processing/equalizer_program.hpp
         processing/tone_settings.hpp
+        processing/sound_tools/sound_tools_settings.hpp
+        processing/sound_tools/sound_tools.hpp
         processing/equalizer_audition.hpp
         processing/equalizer_settings.hpp
         processing/output_sanitizer.hpp
