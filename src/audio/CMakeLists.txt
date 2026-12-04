@@ -37,6 +37,8 @@ add_library(
     processing/processing_chain.cpp
     processing/volume.cpp
     processing/level_meter.cpp
+    processing/peak_guard.cpp
+    processing/smoothed_gain.cpp
 )
 
 add_library(wiola::audio_dsp ALIAS wiola_audio_dsp)
@@ -60,6 +62,8 @@ wiola_target_headers(
         processing/output_sanitizer.hpp
         processing/processing_chain.hpp
         processing/level_meter.hpp
+        processing/peak_guard.hpp
+        processing/smoothed_gain.hpp
         processing/volume.hpp
         processing/volume_policy.hpp
 )
