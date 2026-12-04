@@ -23,6 +23,7 @@
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/transactional_repository.hpp>
 
+#include <optional>
 #include <utility>
 
 namespace wiola::testing {
@@ -31,6 +32,18 @@ namespace wiola::testing {
 /// Exercises portable clients and edit dispatch without a second production storage engine.
 class ForwardingRepository final : public library::TransactionalRepository {
 public:
+    enum class Write {
+        track,
+        playlist,
+        append_entry,
+        remove_entry,
+        create_workspace,
+        workspace,
+        remove_tag,
+        add_tag,
+    };
+    std::optional<Write> rejected_write;
+
     bool replace_all(const std::vector<library::TrackRecord>& tracks,
         const std::vector<library::PlaylistRecord>& playlists,
         const std::vector<library::WorkspaceRecord>& workspaces) override
@@ -40,6 +53,9 @@ public:
 
     bool put_track(library::TrackRecord value) override
     {
+        if (rejected_write == Write::track)
+            return false;
+
         return records_.put_track(std::move(value));
     }
 
@@ -57,6 +73,9 @@ public:
 
     bool put_playlist(library::PlaylistRecord value) override
     {
+        if (rejected_write == Write::playlist)
+            return false;
+
         return records_.put_playlist(std::move(value));
     }
 
@@ -80,22 +99,34 @@ public:
     std::optional<library::PlaylistEntryId> append_track(const library::PlaylistId& id,
         const library::MediaId& media) override
     {
+        if (rejected_write == Write::append_entry)
+            return {};
+
         return records_.append_track(id, media);
     }
 
     bool remove_entry(const library::PlaylistId& id, const library::PlaylistEntryId& entry) override
     {
+        if (rejected_write == Write::remove_entry)
+            return false;
+
         return records_.remove_entry(id, entry);
     }
 
     library::WorkspaceId create_workspace(std::filesystem::path root,
         bool recursive = true) override
     {
+        if (rejected_write == Write::create_workspace)
+            return {};
+
         return records_.create_workspace(std::move(root), recursive);
     }
 
     bool put_workspace(library::WorkspaceRecord value) override
     {
+        if (rejected_write == Write::workspace)
+            return false;
+
         return records_.put_workspace(std::move(value));
     }
 
@@ -116,11 +147,17 @@ public:
 
     library::TagId add_tag(const library::MediaId& id, std::string key, std::string value) override
     {
+        if (rejected_write == Write::add_tag)
+            return {};
+
         return records_.add_tag(id, std::move(key), std::move(value));
     }
 
     bool remove_tag(const library::MediaId& id, const library::TagId& tag) override
     {
+        if (rejected_write == Write::remove_tag)
+            return false;
+
         return records_.remove_tag(id, tag);
     }
 

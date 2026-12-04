@@ -19,6 +19,7 @@
  */
 
 #include <allocation_failure.hpp>
+#include <fakes/repository.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 
@@ -566,6 +567,31 @@ TEST_F(MetadataEditService,
 TEST_F(MetadataEditService, RejectsAnEmptyPersistencePolicyBeforeAcceptingEdits)
 {
     EXPECT_THROW((wiola::app::MetadataEditService{repository, {}}), std::invalid_argument);
+}
+
+TEST(MetadataEditRepository, RefusedTrackUpdatesAreReportedUnavailableWithoutPersistingPartialEdits)
+{
+    using namespace wiola;
+    wiola::testing::ForwardingRepository repository;
+    library::TrackRecord track;
+    track.id = {"media"};
+    track.embedded.title = "Original";
+    ASSERT_TRUE(repository.put_track(track));
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::track;
+    int saves{};
+    app::MetadataEditService commands{repository, [&](const auto&) {
+                                          ++saves;
+                                          return true;
+                                      }};
+    library::StandardMetadataPatch patch;
+    patch.title = "Replacement";
+    const auto result = commands.apply({track.id}, patch);
+
+    EXPECT_TRUE(result.succeeded());
+    EXPECT_EQ(result.missing, 1);
+    EXPECT_EQ(result.changed, 0);
+    EXPECT_EQ(*repository.track(track.id), track);
+    EXPECT_EQ(saves, 0);
 }
 
 } // namespace
