@@ -19,6 +19,7 @@
  */
 
 #include <qt/widgets/layout/layout_builder.hpp>
+#include <qt/widgets/layout/layout_widget_operations.hpp>
 #include <qt/widgets/tracks/track_table_view.hpp>
 
 #include <QApplication>
@@ -744,6 +745,81 @@ TEST(LayoutBuilder, ViewRegistryRejectsInvalidOwnershipAndReusesOnlyExpiredRegis
     ASSERT_TRUE(registry.add(reference, replacement, LayoutComponentKind::status));
     ASSERT_NE(registry.find(reference), nullptr);
     EXPECT_EQ(registry.find(reference)->widget, replacement);
+}
+
+TEST(LayoutBuilder, NativeComponentMinimumsRejectBothRootAndNestedTreesBeforeAttachment)
+{
+    using namespace wiola::gui;
+    QWidget owner;
+    TrackTableView reference;
+    ASSERT_GT(reference.minimumHeight(), 0);
+    LayoutBuilder builder;
+    LayoutNode table{.id = "table",
+        .kind = LayoutComponentKind::track_table,
+        .height = reference.minimumHeight() - 1};
+
+    EXPECT_EQ(builder.build(table, {}, &owner), nullptr);
+    LayoutNode root{.id = "root", .kind = LayoutComponentKind::column, .children = {table}};
+    EXPECT_EQ(builder.build(root, {}, &owner), nullptr);
+    EXPECT_TRUE(owner.findChildren<QWidget*>().empty());
+}
+
+TEST(LayoutBuilder, IncorrectNativeContainerRegistrationsAreRejectedWithoutReparenting)
+{
+    using namespace wiola::gui;
+    QWidget owner;
+    QWidget incorrect{&owner};
+    LayoutBuilder builder;
+    ASSERT_TRUE(builder.views().add(component_view("split"), &incorrect,
+        LayoutComponentKind::splitter, true));
+    LayoutNode node{.id = "split",
+        .kind = LayoutComponentKind::splitter,
+        .view = component_view("split")};
+    EXPECT_EQ(builder.build(node, {}, &owner), nullptr);
+
+    node.children = {
+        {.id = "child", .kind = LayoutComponentKind::status}
+    };
+    EXPECT_EQ(builder.build(node, {}, &owner), nullptr);
+    EXPECT_EQ(incorrect.parentWidget(), &owner);
+}
+
+TEST(LayoutBuilder, IsolatedWidgetOperationsRejectUnsupportedContainersAndRetainExplicitOwnership)
+{
+    using namespace wiola::gui;
+    QWidget owner, unsupported;
+    QWidget child;
+    LayoutNode node{.id = "row", .kind = LayoutComponentKind::row};
+    EXPECT_FALSE(layout_detail::matches_container(&unsupported, LayoutComponentKind::status));
+    EXPECT_FALSE(layout_detail::append_child(&unsupported, &child, node, node, 0));
+    EXPECT_EQ(child.parentWidget(), nullptr);
+
+    node.kind = LayoutComponentKind::splitter;
+    layout_detail::configure_widget(unsupported, node);
+    EXPECT_EQ(unsupported.objectName(), node.id);
+
+    QWidget placeholder;
+    layout_detail::replace_placeholder(&placeholder, &child, &owner);
+    EXPECT_EQ(child.parentWidget(), &owner);
+}
+
+TEST(LayoutBuilder, ExpiredUnusedViewsDoNotPreventAttachingAValidTree)
+{
+    using namespace wiola::gui;
+    QWidget owner;
+    LayoutBuilder builder;
+    auto* expired = new QWidget;
+    ASSERT_TRUE(builder.views().add(component_view("expired"), expired,
+        LayoutComponentKind::status));
+    delete expired;
+
+    LayoutNode node{.id = "valid", .kind = LayoutComponentKind::status};
+    auto prepared = builder.prepare(node, {}, &owner);
+    ASSERT_NE(prepared, nullptr);
+    auto* attached = prepared->attach(&owner);
+    ASSERT_NE(attached, nullptr);
+    EXPECT_EQ(attached->parentWidget(), &owner);
+    EXPECT_EQ(attached->objectName(), "valid");
 }
 
 } // namespace
