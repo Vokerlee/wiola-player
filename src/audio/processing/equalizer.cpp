@@ -151,6 +151,11 @@ std::size_t Equalizer::num_bands() const noexcept
     return impl_->processing->parameters.num_bands();
 }
 
+float Equalizer::reduction_db() const noexcept
+{
+    return impl_->processing->processor.reduction_db();
+}
+
 float Equalizer::preamp() const noexcept
 {
     return impl_->processing->parameters.preamp();

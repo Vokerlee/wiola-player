@@ -73,6 +73,7 @@ public:
     [[nodiscard]] float band_gain(std::size_t index) const noexcept;
 
     [[nodiscard]] float preamp() const noexcept;
+    [[nodiscard]] float reduction_db() const noexcept;
 
     /// Control-thread query of the current steady-state response, including preamp and bypass.
     /// Uses active bands and the exact coefficients used for rendering. Accepts DC through

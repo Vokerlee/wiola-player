@@ -59,6 +59,7 @@ struct EqualizerSettings {
     std::array<EqualizerProgram, mode_count> programs{};
     /// False preserves the legacy single-program API until layout settings are supplied.
     bool per_layout{true};
+    bool preserve_volume{false};
 
     [[nodiscard]] EqualizerProgram& for_stream(pcm::StreamSpec spec) noexcept
     {

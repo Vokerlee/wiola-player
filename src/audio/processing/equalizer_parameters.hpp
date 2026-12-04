@@ -90,7 +90,8 @@ public:
 
 private:
     [[nodiscard]] const EqualizerProgram& render_program() const noexcept;
-    [[nodiscard]] bool compile(const EqualizerProgram& program, bool preview) noexcept;
+    [[nodiscard]] bool compile(const EqualizerProgram& program, bool preview,
+        bool force = false) noexcept;
     [[nodiscard]] bool active(const EqualizerProgram& program, std::size_t index) const noexcept;
     void configure(pcm::StreamSpec spec) noexcept;
     void prepare(std::span<const BiquadCoefficients> coefficients = {}) noexcept;

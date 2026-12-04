@@ -485,3 +485,15 @@ bands. A separate identity domain prevents their filter histories colliding with
 user band IDs. Zero controls omit the identity sections; frequencies above the
 stream's usable range remain saved and resume on a suitable stream. Common tones
 apply equally to every channel, including independently edited channel programs.
+
+### Volume preservation and overload protection
+
+`EqualizerSettings::preserve_volume` replaces fixed worst-frequency headroom with
+unity preamp followed by `PeakGuard` on the **double precision output**. A narrow
+boost no longer turns down unrelated quiet frequencies. The guard observes the
+mixed output of both banks during the 10 ms edit crossfade, before conversion to
+float; this also protects transition overshoot. Its single linked envelope keeps
+channel balance intact. It adds no lookahead latency. The lock-free reduction
+reading reports actual sample-peak attenuation in dB. It is not true-peak or
+inter-sample protection. See the envelope equations below. The native legacy
+policy remains available with the option off; the player opts into preservation.
