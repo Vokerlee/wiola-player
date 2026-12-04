@@ -50,6 +50,9 @@ public:
     EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent);
     ~EqualizerPanel() override;
 
+signals:
+    void dj_requested();
+
 protected:
     bool event(QEvent*) override;
     bool eventFilter(QObject*, QEvent*) override;

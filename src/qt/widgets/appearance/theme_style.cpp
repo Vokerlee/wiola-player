@@ -186,6 +186,11 @@ QSlider::sub-page:horizontal { background: @accent@; border-radius: 2px; }
 QSlider::handle:horizontal { width: 12px; margin: -4px 0; background: @text@; border-radius: 6px; }
 QSlider::handle:horizontal:hover { background: @accent@; }
 QSlider::handle:horizontal:disabled { background: @disabled-text@; }
+QSlider::groove:vertical { width: 4px; background: @border@; border-radius: 2px; }
+QSlider::sub-page:vertical { background: @accent@; border-radius: 2px; }
+QSlider::handle:vertical { height: 12px; margin: 0 -4px; background: @text@; border-radius: 6px; }
+QSlider::handle:vertical:hover { background: @accent@; }
+QSlider::handle:vertical:disabled { background: @disabled-text@; }
 QScrollBar:vertical { width: 10px; margin: 0; background: transparent; }
 QScrollBar:horizontal { height: 10px; margin: 0; background: transparent; }
 QScrollBar::handle { background: @border@; border-radius: 5px; }

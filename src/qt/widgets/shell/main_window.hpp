@@ -80,6 +80,7 @@ class SavedPlaylistManager;
 class DocumentHost;
 class TrackInspector;
 class EqualizerPanel;
+class DjPanel;
 class DocumentCommandRouter;
 class MetadataInspectorBinding;
 
@@ -146,6 +147,7 @@ private:
 
     /// Opens the equalizer, building it the first time it is asked for.
     void show_equalizer();
+    void show_dj();
 
     /// Sets how loud the output is, from a slider position out of a hundred, and keeps it for the
     /// runs after this one.
@@ -212,6 +214,7 @@ private:
     DocumentHost* document_host_{nullptr};
     TrackInspector* inspector_{nullptr};
     EqualizerPanel* equalizer_panel_{nullptr};
+    DjPanel* dj_panel_{nullptr};
 };
 
 } // namespace wiola::gui

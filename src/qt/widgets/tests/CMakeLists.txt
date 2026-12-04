@@ -376,3 +376,9 @@ wiola_add_test(
 if(ENABLE_TSAN)
     target_compile_definitions(gui_file_commands_test PRIVATE WIOLA_TEST_TSAN)
 endif()
+
+wiola_add_test(
+    gui_dj_test
+    SOURCES controls/dj_test.cpp
+    LIBS wiola::qt_widgets wiola::qt_settings Qt6::Test
+)

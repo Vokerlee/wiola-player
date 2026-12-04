@@ -1,6 +1,8 @@
 wiola_add_library(
     wiola_qt_widgets
     SOURCES
+        controls/dj/panel.cpp
+        controls/dj/tone_controls.cpp
         controls/clock.cpp
         controls/transport_view.cpp
         controls/volume_view.cpp

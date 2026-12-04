@@ -34,11 +34,10 @@
 class QCheckBox;
 class QLabel;
 class QProgressBar;
-class QSlider;
 
 namespace wiola::gui {
 
-/// Gentle tone editing and audio readings, independent of the advanced band editor.
+/// Volume options and audio readings, independent of band and DJ tone editing.
 class EqualizerListeningTools final : public QWidget {
     Q_OBJECT
 public:
@@ -53,8 +52,6 @@ signals:
 private:
     void run(const std::function<void()>& command);
     app::EqualizerControl& control_;
-    std::array<QSlider*, 3> tones_;
-    std::array<QLabel*, 3> tone_values_;
     std::array<QProgressBar*, 2> meters_;
     std::array<QLabel*, 2> levels_;
     std::array<std::uint64_t, 2> sequences_{};

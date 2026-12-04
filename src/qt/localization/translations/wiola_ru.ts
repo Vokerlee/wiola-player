@@ -2343,5 +2343,25 @@
         <source>Before EQ: gray · After EQ: accent · Dashed: selected band</source>
         <translation>До обработки: серый · После: акцентный цвет · Пунктир: выбранная полоса</translation>
     </message>
+    <message>
+        <source>DJ tools</source>
+        <translation>DJ-инструменты</translation>
+    </message>
+    <message>
+        <source>DJ tools…</source>
+        <translation>DJ-инструменты…</translation>
+    </message>
+    <message>
+        <source>Shape the sound without changing your manual EQ bands.</source>
+        <translation>Меняйте звучание, сохраняя настроенные полосы эквалайзера.</translation>
+    </message>
+    <message>
+        <source>Enable the equalizer to use the tone faders.</source>
+        <translation>Включите эквалайзер, чтобы использовать регуляторы тембра.</translation>
+    </message>
+    <message>
+        <source>Open equalizer</source>
+        <translation>Открыть эквалайзер</translation>
+    </message>
 </context>
 </TS>
