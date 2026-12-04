@@ -85,3 +85,6 @@ Reduction is capped at 6 dB with no automatic makeup gain. This narrows loud pea
 raises quiet passages or guarantees that every recording improves. It is not a brick-wall
 limiter: attack is finite, and the player's final output protection remains responsible for
 its own overload policy. Amount zero and a disabled master return to neutral smoothly.
+
+The frequency limits are named constants on each settings type. The validator and frontend
+share those bounds; a view cannot silently diverge from the native parameter contract.

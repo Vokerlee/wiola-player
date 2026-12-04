@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "filter_controls.hpp"
 #include "panel.hpp"
 #include "tone_controls.hpp"
 
@@ -37,13 +38,14 @@
 
 namespace wiola::gui {
 
-DjPanel::DjPanel(app::EqualizerControl& equalizer, QWidget* parent)
-    : QWidget{
-          parent, Qt::Window
-}
+DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filters, QWidget* parent)
+    : QWidget(parent, Qt::Window)
     , equalizer_{equalizer}
-    , tones_{new DjToneControls{equalizer, this}},
-    pages_{new QTabWidget{this}}, unavailable_{new QLabel{this}}, timer_{new QTimer{this}}
+    , tones_{new DjToneControls{equalizer, this}}
+    , filters_{new DjFilterControls{filters, this}}
+    , pages_{new QTabWidget{this}}
+    , unavailable_{new QLabel{this}}
+    , timer_{new QTimer{this}}
 {
     setObjectName("djPanel");
     pages_->setObjectName("djPages");
@@ -59,7 +61,15 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, QWidget* parent)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidget(tones_);
     pages_->addTab(scroll, {});
-    Text::on_change(*this, [this] { pages_->setTabText(0, Text::tr("Tone")); });
+    auto* filter_scroll = new QScrollArea{pages_};
+    filter_scroll->setWidgetResizable(true);
+    filter_scroll->setFrameShape(QFrame::NoFrame);
+    filter_scroll->setWidget(filters_);
+    pages_->addTab(filter_scroll, {});
+    Text::on_change(*this, [this] {
+        pages_->setTabText(0, Text::tr("Tone"));
+        pages_->setTabText(1, Text::tr("Filters"));
+    });
     layout->addWidget(pages_, 1);
 
     unavailable_->setWordWrap(true);
@@ -76,7 +86,10 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, QWidget* parent)
     layout->addWidget(status);
     connect(tones_, &DjToneControls::changed, status, &QLabel::clear);
     connect(tones_, &DjToneControls::failed, status, &QLabel::setText);
+    connect(filters_, &DjFilterControls::changed, status, &QLabel::clear);
+    connect(filters_, &DjFilterControls::failed, status, &QLabel::setText);
     connect(timer_, &QTimer::timeout, this, &DjPanel::refresh);
+    timer_->setObjectName("djRefresh");
     timer_->setInterval(100);
     refresh();
     resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 76),
@@ -86,6 +99,7 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, QWidget* parent)
 void DjPanel::refresh()
 {
     tones_->refresh();
+    filters_->refresh();
     unavailable_->setVisible(!equalizer_.enabled());
 }
 

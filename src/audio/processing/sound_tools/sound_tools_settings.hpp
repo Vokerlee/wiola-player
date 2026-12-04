@@ -25,6 +25,8 @@
 namespace wiola::audio {
 
 struct DeEsserSettings {
+    static constexpr units::Frequency minimum_frequency{2000};
+    static constexpr units::Frequency maximum_frequency{12000};
     bool enabled{false};
     float amount{0.5F};
     units::Frequency frequency{6000};
@@ -38,6 +40,8 @@ struct CompressionSettings {
 };
 
 struct RumbleCutSettings {
+    static constexpr units::Frequency minimum_frequency{20};
+    static constexpr units::Frequency maximum_frequency{160};
     bool enabled{false};
     units::Frequency frequency{40};
     bool operator==(const RumbleCutSettings&) const = default;

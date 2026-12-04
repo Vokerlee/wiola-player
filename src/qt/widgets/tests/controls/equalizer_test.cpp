@@ -29,8 +29,10 @@
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <qt/widgets/tests/support/modal_answer.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/app/playback/sound_tools_control.hpp>
 #include <wiola/qt/storage/equalizer_preset_file.hpp>
 #include <wiola/qt/storage/settings.hpp>
+#include <wiola/qt/storage/sound_tools_store.hpp>
 
 #include <QAction>
 #include <QCheckBox>
@@ -164,6 +166,8 @@ protected:
     platform::qt::QtSettingsAdapter writer{settings};
     app::EqualizerPresets presets{writer, 12};
     app::EqualizerControl control{playback, writer, &presets};
+    platform::qt::QtSoundToolsStore filter_store{settings};
+    app::SoundToolsControl filters{playback.sound_tools(), filter_store};
 };
 
 TEST_F(EqualizerUi, NumericEditingAddsRemovesAndPersistsEveryFilterType)
@@ -821,7 +825,7 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     EXPECT_EQ(editing.program().count, 0);
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
 
-    DjPanel dj{editing, nullptr};
+    DjPanel dj{editing, filters, nullptr};
     find<QSlider>(dj, "djBass")->setValue(25);
     EXPECT_FLOAT_EQ(editing.program().tones.bass, 2.5F);
     EXPECT_TRUE(find<QLabel>(dj, "djStatus")->text().contains("Undo"));
@@ -1111,7 +1115,7 @@ TEST_F(EqualizerUi, AnImmediateBandEditPreservesToneChangesFromTheDjWindow)
     EqualizerPanel panel{control, nullptr};
     panel.show();
     show_advanced(panel);
-    DjPanel dj{control, nullptr};
+    DjPanel dj{control, filters, nullptr};
     find<QSlider>(dj, "djBass")->setValue(35);
 
     auto* frequency = find<QDoubleSpinBox>(panel, "equalizerBandFrequency");
@@ -1128,7 +1132,7 @@ TEST_F(EqualizerUi, SimpleToneModePreservesManualBandsAndAdvancedVisibilityDoesN
     EXPECT_FALSE(advanced->isChecked());
     EXPECT_FALSE(find<QListWidget>(panel, "equalizerBands")->isVisible());
     const auto original = control.program();
-    DjPanel dj{control, nullptr};
+    DjPanel dj{control, filters, nullptr};
     find<QSlider>(dj, "djBass")->setValue(35);
     EXPECT_EQ(control.program().tones.bass, 3.5F);
     EXPECT_EQ(control.program().bands, original.bands);
@@ -1351,7 +1355,7 @@ TEST_F(EqualizerUi, RejectedPresetAndToneCommandsRestoreTheAcceptedControls)
     ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not apply"));
 
-    DjPanel dj{control, nullptr};
+    DjPanel dj{control, filters, nullptr};
     find<QSlider>(dj, "djBass")->setValue(20);
     EXPECT_EQ(control.workspace(), before);
     EXPECT_EQ(find<QSlider>(dj, "djBass")->value(), 0);

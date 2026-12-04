@@ -5,13 +5,24 @@
 #include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/app/playback/sound_tools_control.hpp>
 #include <wiola/qt/storage/settings.hpp>
+#include <wiola/qt/storage/sound_tools_store.hpp>
 
+#include <QCheckBox>
+#include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QTabWidget>
+#include <QTimer>
+
+#include <stdexcept>
+#include <vector>
 
 namespace {
 
@@ -27,11 +38,13 @@ protected:
     QSettings settings{data_.filePath("dj.ini"), QSettings::IniFormat};
     platform::qt::QtSettingsAdapter writer{settings};
     app::EqualizerControl equalizer{playback, writer};
+    platform::qt::QtSoundToolsStore filter_store{settings};
+    app::SoundToolsControl filters{playback.sound_tools(), filter_store};
 };
 
 TEST_F(DjUi, FadersShareSavedEqualizerHistoryWithoutChangingManualBands)
 {
-    DjPanel panel{equalizer, nullptr};
+    DjPanel panel{equalizer, filters, nullptr};
     watch(panel);
     panel.show();
     auto* bass = panel.findChild<QSlider*>("djBass");
@@ -56,7 +69,7 @@ TEST_F(DjUi, FadersShareSavedEqualizerHistoryWithoutChangingManualBands)
 
 TEST_F(DjUi, ClosingWhileAFaderIsHeldFinishesItsUndoGesture)
 {
-    DjPanel panel{equalizer, nullptr};
+    DjPanel panel{equalizer, filters, nullptr};
     panel.show();
     auto* bass = panel.findChild<QSlider*>("djBass");
     bass->setSliderDown(true);
@@ -71,7 +84,7 @@ TEST_F(DjUi, ClosingWhileAFaderIsHeldFinishesItsUndoGesture)
 
 TEST_F(DjUi, OpeningAndClosingDoNotChangeAudioAndReopeningShowsExternalEdits)
 {
-    DjPanel panel{equalizer, nullptr};
+    DjPanel panel{equalizer, filters, nullptr};
     watch(panel);
     const auto original = equalizer.workspace();
     panel.show();
@@ -94,7 +107,7 @@ TEST_F(DjUi, OpeningAndClosingDoNotChangeAudioAndReopeningShowsExternalEdits)
 TEST_F(DjUi, BypassedToneFadersExplainTheirDependencyAndCanRequestTheEqualizer)
 {
     equalizer.set_enabled(false);
-    DjPanel panel{equalizer, nullptr};
+    DjPanel panel{equalizer, filters, nullptr};
     watch(panel);
     panel.show();
     EXPECT_FALSE(panel.findChild<QSlider*>("djBass")->isEnabled());
@@ -108,7 +121,7 @@ TEST_F(DjUi, BypassedToneFadersExplainTheirDependencyAndCanRequestTheEqualizer)
 TEST_F(DjUi, LiveLanguageSelectionPreservesToneAndUpdatesThePageTitle)
 {
     Localization language{settings, {"en"}};
-    DjPanel panel{equalizer, nullptr};
+    DjPanel panel{equalizer, filters, nullptr};
     watch(panel);
     panel.show();
     panel.findChild<QSlider*>("djBass")->setValue(15);
@@ -119,6 +132,163 @@ TEST_F(DjUi, LiveLanguageSelectionPreservesToneAndUpdatesThePageTitle)
     EXPECT_EQ(panel.windowTitle(), QString::fromUtf8("DJ-инструменты"));
     EXPECT_EQ(panel.findChild<QTabWidget*>("djPages")->tabText(0), QString::fromUtf8("Тембр"));
     EXPECT_EQ(equalizer.workspace(), before);
+}
+
+TEST_F(DjUi, FiltersPersistIndependentlyAndResetKeepsToneAndManualBands)
+{
+    auto tone = equalizer.program();
+    tone.tones.bass = 2;
+    ASSERT_TRUE(equalizer.apply_program(tone));
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    panel.findChild<QTabWidget*>("djPages")->setCurrentIndex(1);
+    EXPECT_FALSE(panel.findChild<QGroupBox*>("djDeesser")->isChecked());
+
+    panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
+    panel.findChild<QGroupBox*>("djCompression")->setChecked(true);
+    panel.findChild<QGroupBox*>("djRumbleCut")->setChecked(true);
+    panel.findChild<QSlider*>("djDeesserAmount")->setValue(70);
+    panel.findChild<QSlider*>("djCompressionAmount")->setValue(20);
+    panel.findChild<QDoubleSpinBox*>("djDeesserFrequency")->setValue(5000);
+    panel.findChild<QDoubleSpinBox*>("djRumbleFrequency")->setValue(80);
+    EXPECT_EQ(filters.settings().deesser.amount, .7F);
+    EXPECT_EQ(filters.settings().compression.amount, .2F);
+    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{5000});
+    EXPECT_EQ(filters.settings().rumble.frequency, units::Frequency{80});
+    EXPECT_EQ(filter_store.read_sound_tools(), filters.settings());
+    EXPECT_EQ(equalizer.program(), tone);
+
+    panel.findChild<QCheckBox*>("djFiltersEnabled")->setChecked(false);
+    EXPECT_FALSE(panel.findChild<QGroupBox*>("djDeesser")->isEnabled());
+    EXPECT_TRUE(filters.settings().deesser.enabled);
+    panel.findChild<QCheckBox*>("djFiltersEnabled")->setChecked(true);
+    EXPECT_TRUE(panel.findChild<QGroupBox*>("djDeesser")->isEnabled());
+    panel.findChild<QPushButton*>("djResetFilters")->click();
+    EXPECT_EQ(filters.settings(), audio::SoundToolsSettings{});
+    EXPECT_EQ(equalizer.program(), tone);
+}
+
+TEST_F(DjUi, DisplayPollingKeepsAnUncommittedFrequencyDraft)
+{
+    auto value = filters.settings();
+    value.deesser.enabled = true;
+    ASSERT_TRUE(filters.apply(value));
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    panel.findChild<QTabWidget*>("djPages")->setCurrentIndex(1);
+    auto* frequency = panel.findChild<QDoubleSpinBox*>("djDeesserFrequency");
+    auto* input = frequency->findChild<QLineEdit*>();
+    frequency->setFocus();
+    input->selectAll();
+    QTest::keyClicks(input, "5300");
+    const auto draft = input->text();
+
+    QSignalSpy ticks{panel.findChild<QTimer*>("djRefresh"), &QTimer::timeout};
+    ASSERT_TRUE(ticks.wait());
+    EXPECT_EQ(input->text(), draft);
+    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{6000});
+    QTest::keyClick(input, Qt::Key_Return);
+    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{5300});
+}
+
+TEST_F(DjUi, RejectedLateFilterSignalsRestoreTheAcceptedControls)
+{
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
+    const auto accepted = filters.settings();
+    auto* amount = panel.findChild<QSlider*>("djDeesserAmount");
+    ASSERT_TRUE(QMetaObject::invokeMethod(amount, "valueChanged", Q_ARG(int, 200)));
+
+    EXPECT_EQ(filters.settings(), accepted);
+    EXPECT_EQ(amount->value(), 50);
+    EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->text().contains("Could not apply"));
+}
+
+TEST_F(DjUi, SavingFailureReportsTheAudibleStateAndKeepsResetAvailable)
+{
+    class FailedStore final : public app::SoundToolsStore {
+    public:
+        bool fail{true};
+        audio::SoundToolsSettings value;
+
+        audio::SoundToolsSettings read_sound_tools() const override { return value; }
+
+        void write_sound_tools(const audio::SoundToolsSettings& next) override
+        {
+            if (fail)
+                throw std::runtime_error{"store unavailable"};
+            value = next;
+        }
+    } store;
+
+    app::SoundToolsControl failed{playback.sound_tools(), store};
+    DjPanel panel{equalizer, failed, nullptr};
+    panel.show();
+    panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
+    EXPECT_TRUE(failed.settings().deesser.enabled);
+    EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->text().contains("could not be saved"));
+
+    panel.findChild<QPushButton*>("djResetFilters")->click();
+    EXPECT_EQ(failed.settings(), audio::SoundToolsSettings{});
+    store.fail = false;
+    panel.findChild<QGroupBox*>("djCompression")->setChecked(true);
+    EXPECT_EQ(store.value, failed.settings());
+    EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->text().isEmpty());
+}
+
+TEST_F(DjUi, ReadingsDescribeReductionAndWaitForSuitableLowRateAudio)
+{
+    auto value = filters.settings();
+    value.deesser.enabled = value.compression.enabled = true;
+    ASSERT_TRUE(filters.apply(value));
+    auto stage = playback.sound_tools();
+    audio::Stage::configure(stage, {});
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    std::vector<float> samples(48000 * 2);
+    for (std::size_t frame = 0; frame < samples.size() / 2; ++frame)
+        samples[frame * 2] = samples[frame * 2 + 1] = frame % 2 ? .8F : -.8F;
+    stage->process(samples);
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        return panel.findChild<QLabel*>("djDeesserReading")->text().contains("Last reduction");
+    }));
+    EXPECT_GT(filters.readings().deessing_db, 0);
+    EXPECT_GT(filters.readings().compression_db, 0);
+
+    audio::Stage::configure(stage, {.sample_rate = units::Frequency{8000}});
+    stage->process(samples);
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        return panel.findChild<QLabel*>("djDeesserReading")->text() == "Waiting for suitable audio";
+    }));
+    EXPECT_TRUE(filters.settings().deesser.enabled);
+}
+
+TEST_F(DjUi, FilterPageCanScrollToResetAtLargeFontsAndKeepsRussianLabelsLive)
+{
+    Localization language{settings, {"en"}};
+    DjPanel panel{equalizer, filters, nullptr};
+    auto font = panel.font();
+    font.setPointSize(24);
+    panel.setFont(font);
+    panel.resize(480, 400);
+    panel.show();
+    auto* pages = panel.findChild<QTabWidget*>("djPages");
+    pages->setCurrentIndex(1);
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(pages->tabText(1), QString::fromUtf8("Фильтры"));
+    auto* open = panel.findChild<QPushButton*>("djOpenEqualizer");
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        return open->width() >= open->sizeHint().width();
+    }));
+    auto* viewport = static_cast<QScrollArea*>(pages->currentWidget());
+    auto* reset = panel.findChild<QPushButton*>("djResetFilters");
+    viewport->ensureWidgetVisible(reset);
+    QCoreApplication::processEvents();
+    EXPECT_GE(reset->height(), reset->sizeHint().height());
+    reset->click();
+    EXPECT_EQ(filters.settings(), audio::SoundToolsSettings{});
 }
 
 } // namespace

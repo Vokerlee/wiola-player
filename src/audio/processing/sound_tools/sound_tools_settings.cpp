@@ -28,9 +28,12 @@ bool SoundToolsSettings::valid() const noexcept
 {
     return std::isfinite(deesser.amount) && deesser.amount >= 0 && deesser.amount <= 1 &&
         std::isfinite(compression.amount) && compression.amount >= 0 && compression.amount <= 1 &&
-        std::isfinite(deesser.frequency.hz()) && deesser.frequency.hz() >= 2000 &&
-        deesser.frequency.hz() <= 12000 && std::isfinite(rumble.frequency.hz()) &&
-        rumble.frequency.hz() >= 20 && rumble.frequency.hz() <= 160;
+        std::isfinite(deesser.frequency.hz()) &&
+        deesser.frequency >= DeEsserSettings::minimum_frequency &&
+        deesser.frequency <= DeEsserSettings::maximum_frequency &&
+        std::isfinite(rumble.frequency.hz()) &&
+        rumble.frequency >= RumbleCutSettings::minimum_frequency &&
+        rumble.frequency <= RumbleCutSettings::maximum_frequency;
 }
 
 } // namespace wiola::audio
