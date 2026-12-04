@@ -33,6 +33,8 @@
 #include <QSlider>
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 namespace {
 
 using namespace wiola::gui;
@@ -178,6 +180,26 @@ TEST(PlayerSections, PresetsShareTypedSectionReferencesAndValidateAfterRoundTrip
         ASSERT_EQ(read_layout_json(write_layout_json(document), restored), LayoutJsonError::none);
         EXPECT_EQ(write_layout_json(restored), write_layout_json(document));
     }
+}
+
+TEST(PlayerSections, DuplicateRegistrationCannotReplacePreviouslyRegisteredViews)
+{
+    QWidget owner;
+    PlayerActions actions{owner};
+    TransportView transport{actions};
+    VolumeView volume;
+    StatusView status;
+    ViewRegistry registry;
+    const auto rejects_replacement = [&](auto& section, const char* key) {
+        section.register_views(registry);
+        auto* accepted = view(registry, key);
+        ASSERT_NE(accepted, nullptr);
+        EXPECT_THROW(section.register_views(registry), std::logic_error);
+        EXPECT_EQ(view(registry, key), accepted);
+    };
+    rejects_replacement(transport, "transportSection");
+    rejects_replacement(volume, "volumeSection");
+    rejects_replacement(status, "statusSection");
 }
 
 } // namespace

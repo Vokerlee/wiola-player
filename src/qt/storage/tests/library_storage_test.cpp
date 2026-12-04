@@ -385,6 +385,20 @@ TEST(LibraryStore, UnavailableCurrentDirectoryCannotPartiallyRestoreRelativeWork
 }
 #endif
 
+TEST_F(LibraryStorage, MalformedBackupWithoutAPrimaryCannotReplaceTheAcceptedSnapshot)
+{
+    QFile backup{directory.filePath("library.json.bak")};
+    ASSERT_TRUE(backup.open(QIODevice::WriteOnly));
+    ASSERT_GT(backup.write("not JSON"), 0);
+    backup.close();
+    Storage storage{file()};
+    auto accepted = snapshot("Retained");
+    const auto result = storage.load(accepted);
+    EXPECT_EQ(result.schema, LibraryJsonError::malformed);
+    ASSERT_EQ(accepted.tracks.size(), 1);
+    EXPECT_EQ(accepted.tracks.front().embedded.title, "Retained");
+}
+
 } // namespace
 
 int main(int argc, char** argv)

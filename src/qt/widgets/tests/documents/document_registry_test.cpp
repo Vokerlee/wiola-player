@@ -125,6 +125,19 @@ TEST(DocumentRegistry, DestroyedViewsAndRegistriesReleaseTheirObservers)
     saved.reset();
 }
 
+TEST(DocumentRegistry, MissingDocumentQueriesAndRemovalKeepTheActiveQueue)
+{
+    DocumentRegistry registry;
+    NowPlayingDocument queue;
+    ASSERT_TRUE(registry.add(queue, [] { return std::vector<SelectedTrack>{}; }));
+    ASSERT_TRUE(registry.activate(DocumentId::queue()));
+    const auto missing = DocumentId::playlist(PlaylistId{"missing"});
+    EXPECT_TRUE(registry.selection(missing).empty());
+    EXPECT_FALSE(registry.remove(missing));
+    EXPECT_EQ(registry.active(), DocumentId::queue());
+    EXPECT_EQ(registry.view(DocumentId::queue()), &queue);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
