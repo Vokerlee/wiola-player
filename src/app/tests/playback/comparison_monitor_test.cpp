@@ -1,0 +1,90 @@
+/**
+ * @file
+ * @brief The equalizer as the window drives it.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <wiola/app/playback/comparison_monitor.hpp>
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <numbers>
+#include <thread>
+
+namespace {
+
+using namespace wiola;
+using namespace units;
+
+TEST(ComparisonMonitor, MeasuresBothCurvesOnTheSameSourceAndInvalidatesEditsAndSeeks)
+{
+    const pcm::StreamSpec spec{.sample_rate = 48_kHz, .num_channels = 2};
+    const auto capture = core::Lease<audio::SpectrumCapture>::make();
+    audio::Stage::configure(capture, spec);
+    app::ComparisonMonitor monitor{capture};
+    auto workspace = app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    auto louder = std::make_shared<audio::EqualizerProgram>();
+    louder->tones.warmth = 6;
+    for (auto& mode : workspace.modes)
+        mode.versions[1] = louder;
+    monitor.configure(workspace);
+    EXPECT_FALSE(monitor.levels().ready);
+
+    std::array<float, audio::SpectrumFeed::hop_frames * 2> samples{};
+    for (std::size_t block = 0; block < 90; ++block) {
+        for (std::size_t frame = 0; frame < samples.size() / 2; ++frame) {
+            const auto time = double(block * audio::SpectrumFeed::hop_frames + frame) / 48000;
+            const auto value = static_cast<float>(.1 * std::sin(2 * std::numbers::pi * 350 * time));
+            samples[frame * 2] = samples[frame * 2 + 1] = value;
+        }
+        capture->process(samples);
+        std::this_thread::sleep_for(std::chrono::milliseconds{25});
+    }
+    auto levels = monitor.levels();
+    ASSERT_TRUE(levels.ready);
+    EXPECT_NEAR(levels.gains[0], 1, .001);
+    EXPECT_NEAR(20 * std::log10(levels.gains[1]), -6, .05);
+
+    // Selecting B alone keeps both measured curves valid.
+    workspace.modes[1].active = 1;
+    monitor.configure(workspace);
+    EXPECT_TRUE(monitor.levels().ready);
+    capture->reset();
+    EXPECT_FALSE(monitor.levels().ready);
+    workspace.match_loudness = false;
+    monitor.configure(workspace);
+    EXPECT_FALSE(monitor.levels().ready);
+    EXPECT_EQ(monitor.levels().gains, (std::array<float, 2>{1, 1}));
+}
+
+TEST(ComparisonMonitor, IdenticalProgramsAndShutdownNeedNoAnalysis)
+{
+    const auto capture = core::Lease<audio::SpectrumCapture>::make();
+    app::ComparisonMonitor monitor{capture};
+    const auto workspace =
+        app::EqualizerWorkspace::from_settings(audio::EqualizerSettings::defaults({}));
+    monitor.configure(workspace);
+    EXPECT_FALSE(monitor.levels().ready);
+    monitor.stop();
+    monitor.stop();
+    EXPECT_FALSE(monitor.levels().unavailable);
+}
+
+} // namespace
