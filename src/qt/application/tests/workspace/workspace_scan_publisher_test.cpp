@@ -338,6 +338,48 @@ TEST(WorkspaceScanPublisher, StopCancelsBlockedAndPendingScansAndClosesPublicati
     EXPECT_EQ(publisher.start({.id = {"closed"}, .root = directory.path()}, {".wav"}), 0U);
 }
 
+TEST(WorkspaceScanPublisher, RejectsInvalidSchedulingPoliciesBeforeStartingAnyWorkers)
+{
+    auto& owner = *QCoreApplication::instance();
+    EXPECT_THROW((wiola::app::WorkspaceScanPublisher{owner, {}}), std::invalid_argument);
+
+    for (const auto [active, pending] : {
+             std::pair{0u, 1u },
+             {9u, 1u },
+             {1u, 0u },
+             {1u, 65u}
+    }) {
+        wiola::app::WorkspaceScanScheduling policy;
+        policy.max_active = active;
+        policy.max_pending = pending;
+        EXPECT_THROW((wiola::app::WorkspaceScanPublisher{owner, [](auto) { }, policy}),
+            std::invalid_argument);
+    }
+}
+
+TEST(WorkspaceScanPublisher, CancellingAllDropsActiveAndWaitingGenerations)
+{
+    const wiola::testing::TemporaryDirectory directory;
+    file(directory.path() / "track.wav");
+    ScanGate gate;
+    wiola::app::WorkspaceScanScheduling policy;
+    policy.max_active = 1;
+    policy.scan.after_entry = [&](const auto&, std::size_t, std::stop_token stop) {
+        gate.wait(stop);
+    };
+    int calls{};
+    wiola::app::WorkspaceScanPublisher publisher{*QCoreApplication::instance(),
+        [&](auto) { ++calls; }, policy};
+    publisher.start({.id = {"active"}, .root = directory.path()}, {".wav"});
+    ASSERT_TRUE(pump_until([&] { return gate.started(); }));
+    publisher.start({.id = {"waiting"}, .root = directory.path()}, {".wav"});
+
+    publisher.cancel();
+    publisher.stop();
+    QCoreApplication::processEvents();
+    EXPECT_EQ(calls, 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
