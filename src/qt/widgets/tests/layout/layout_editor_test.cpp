@@ -165,4 +165,46 @@ TEST(LayoutEditor, ConfiguresContainersAndRejectsMovesIntoLeaves)
     EXPECT_EQ(editor.document().root.children[0].kind, wiola::gui::LayoutComponentKind::group);
 }
 
+TEST(LayoutEditor, InvalidTargetsAndEmptyHistoryLeaveTheAcceptedDocumentUntouched)
+{
+    using namespace wiola::gui;
+    LayoutEditor editor{document()};
+    const auto accepted = write_layout_json(editor.document());
+
+    EXPECT_FALSE(editor.undo());
+    EXPECT_FALSE(editor.redo());
+    EXPECT_FALSE(editor.insert("missing", 0, node("new", LayoutComponentKind::status)));
+    EXPECT_FALSE(editor.insert("root", 3, node("new", LayoutComponentKind::status)));
+    EXPECT_FALSE(editor.remove("missing"));
+    EXPECT_FALSE(editor.move("missing", "root", 0));
+    EXPECT_FALSE(editor.configure("missing", node("missing", LayoutComponentKind::status)));
+    EXPECT_EQ(write_layout_json(editor.document()), accepted);
+    EXPECT_FALSE(editor.can_undo());
+}
+
+TEST(LayoutEditor, BoundedUndoHistoryRetainsTheMostRecentAcceptedEdits)
+{
+    using namespace wiola::gui;
+    LayoutEditor editor{document()};
+    auto play = node("play", LayoutComponentKind::button);
+
+    for (int i = 1; i <= 65; ++i) {
+        play.title = QString::number(i);
+        ASSERT_TRUE(editor.configure("play", play));
+    }
+
+    int undos{};
+    while (editor.undo())
+        ++undos;
+
+    EXPECT_EQ(undos, 64);
+    EXPECT_EQ(editor.document().root.children.back().title, "1");
+    int redos{};
+    while (editor.redo())
+        ++redos;
+
+    EXPECT_EQ(redos, 64);
+    EXPECT_EQ(editor.document().root.children.back().title, "65");
+}
+
 } // namespace

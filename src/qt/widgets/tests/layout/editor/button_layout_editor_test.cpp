@@ -793,6 +793,33 @@ TEST(ButtonLayoutEditor, RealPaletteAndHierarchyMimeDataSupportActionInsertionAn
     EXPECT_NE(find(editor.document().root, "open-2"), nullptr);
 }
 
+TEST(LayoutEditorComponents, SplitterWeightCountMustMatchItsPanesBeforePublishingAnEdit)
+{
+    using namespace wiola::gui;
+    LayoutPropertyInspector inspector;
+    LayoutNode split{
+        .id = "split",
+        .kind = LayoutComponentKind::splitter,
+        .children = {{.id = "left", .kind = LayoutComponentKind::status},
+                     {.id = "right", .kind = LayoutComponentKind::status}}
+    };
+    inspector.show_node(&split);
+    auto* weights = inspector.findChild<QLineEdit*>("layoutSplitterSizes");
+    ASSERT_NE(weights, nullptr);
+
+    weights->setText("1");
+    EXPECT_FALSE(inspector.configuration(split));
+    EXPECT_TRUE(inspector.error().contains("one splitter weight per pane"));
+    EXPECT_EQ(weights->accessibleDescription(), inspector.error());
+
+    weights->setText("1, 2");
+    const auto accepted = inspector.configuration(split);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->sizes, (std::vector<int>{1, 2}));
+    EXPECT_TRUE(inspector.error().isEmpty());
+    EXPECT_TRUE(weights->accessibleDescription().isEmpty());
+}
+
 } // namespace
 
 int main(int argc, char** argv)
