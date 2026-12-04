@@ -149,6 +149,7 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     , playlist_{preferences.queue()}
     , volume_{preferences.volume()}
     , equalizer_{preferences.equalizer()}
+    , sound_tools_{preferences.sound_tools()}
     , library_session_{library_session}
     , library_{library_session.repository()}
 {
@@ -866,7 +867,7 @@ void MainWindow::show_equalizer()
 void MainWindow::show_dj()
 {
     if (!dj_panel_) {
-        dj_panel_ = new DjPanel{equalizer_, this};
+        dj_panel_ = new DjPanel{equalizer_, sound_tools_, this};
         connect(dj_panel_, &DjPanel::equalizer_requested, this, &MainWindow::show_equalizer);
     }
     dj_panel_->show();

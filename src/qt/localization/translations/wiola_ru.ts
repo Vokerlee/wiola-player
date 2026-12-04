@@ -2363,5 +2363,85 @@
         <source>Open equalizer</source>
         <translation>Открыть эквалайзер</translation>
     </message>
+    <message>
+        <source>Filters</source>
+        <translation>Фильтры</translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation>Сила эффекта</translation>
+    </message>
+    <message>
+        <source>Additional filters</source>
+        <translation>Дополнительные фильтры</translation>
+    </message>
+    <message>
+        <source>De-esser · soften S / SH</source>
+        <translation>Деэссер · смягчение С / Ш</translation>
+    </message>
+    <message>
+        <source>Gentle compression</source>
+        <translation>Мягкая компрессия</translation>
+    </message>
+    <message>
+        <source>Rumble cut</source>
+        <translation>Удаление низкого гула</translation>
+    </message>
+    <message>
+        <source>Bypass these filters without forgetting their settings. Tone faders and manual EQ are kept.</source>
+        <translation>Отключить фильтры, сохранив их настройки. Регуляторы тембра и полосы эквалайзера не меняются.</translation>
+    </message>
+    <message>
+        <source>Reduce excessive S and SH sounds. Bright instruments such as cymbals may also become softer.</source>
+        <translation>Смягчить чрезмерно резкие С и Ш. Яркие инструменты, например тарелки, тоже могут стать мягче.</translation>
+    </message>
+    <message>
+        <source>Sibilance frequency</source>
+        <translation>Частота свистящих звуков</translation>
+    </message>
+    <message>
+        <source>Tame loud peaks gently. Quiet passages are not made louder.</source>
+        <translation>Мягко приглушать громкие пики, не усиливая тихие фрагменты.</translation>
+    </message>
+    <message>
+        <source>Reduce deep rumble. Higher cutoffs can also thin bass instruments.</source>
+        <translation>Убрать низкочастотный гул. Высокая частота среза может ослабить басовые инструменты.</translation>
+    </message>
+    <message>
+        <source>Cutoff frequency</source>
+        <translation>Частота среза</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>Сбросить фильтры</translation>
+    </message>
+    <message>
+        <source>Turn off all additional filters and restore their safe starting values. Tone faders and manual EQ are kept.</source>
+        <translation>Отключить все дополнительные фильтры и вернуть исходные значения. Регуляторы тембра и полосы эквалайзера не меняются.</translation>
+    </message>
+    <message>
+        <source>The sound changed but could not be saved. Reset filters remains available.</source>
+        <translation>Звук изменён, но настройки сохранить не удалось. Фильтры по-прежнему можно сбросить.</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выключено</translation>
+    </message>
+    <message>
+        <source>Last reduction: %1 dB</source>
+        <translation>Последнее ослабление: %1 дБ</translation>
+    </message>
+    <message>
+        <source>Waiting for suitable audio</source>
+        <translation>Ожидание подходящего аудиопотока</translation>
+    </message>
+    <message>
+        <source> Hz</source>
+        <translation> Гц</translation>
+    </message>
 </context>
 </TS>

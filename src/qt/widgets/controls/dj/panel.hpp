@@ -29,18 +29,20 @@ class QTimer;
 namespace wiola::app {
 
 class EqualizerControl;
+class SoundToolsControl;
 
-}
+} // namespace wiola::app
 
 namespace wiola::gui {
 
 class DjToneControls;
+class DjFilterControls;
 
 /// A separate listening-tools window; opening/closing it never changes the sound.
 class DjPanel final : public QWidget {
     Q_OBJECT
 public:
-    DjPanel(app::EqualizerControl& equalizer, QWidget* parent);
+    DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filters, QWidget* parent);
 
 signals:
     void equalizer_requested();
@@ -53,6 +55,7 @@ private:
     void refresh();
     app::EqualizerControl& equalizer_;
     DjToneControls* tones_;
+    DjFilterControls* filters_;
     QTabWidget* pages_;
     QLabel* unavailable_;
     QTimer* timer_;

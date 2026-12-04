@@ -55,6 +55,7 @@ class SessionPreferences;
 class QueueSettings;
 class VolumeControl;
 class EqualizerControl;
+class SoundToolsControl;
 class PlaylistDestination;
 
 } // namespace wiola::app
@@ -194,6 +195,7 @@ private:
     app::QueueSettings& playlist_;
     app::VolumeControl& volume_;
     app::EqualizerControl& equalizer_;
+    app::SoundToolsControl& sound_tools_;
     app::LibrarySession& library_session_;
     const library::LibraryRepository& library_;
     library::LibraryChanges::Subscription library_changes_;
