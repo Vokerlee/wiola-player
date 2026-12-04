@@ -57,6 +57,7 @@ wiola_target_headers(
         processing/equalizer.hpp
         processing/equalizer_config.hpp
         processing/equalizer_program.hpp
+        processing/tone_settings.hpp
         processing/equalizer_audition.hpp
         processing/equalizer_settings.hpp
         processing/output_sanitizer.hpp

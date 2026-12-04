@@ -474,3 +474,14 @@ finite values in [0,1]; rendering moves by at most `1/(0.02*sample_rate)` per fr
 full-scale gain change takes 20 ms and never raises peaks. A new prepared stream starts at
 unity, while a warm reset retains the current track's requested trim. Both primitives allocate
 nothing while processing and use no rendering locks.
+
+### Independent simple tone controls
+
+`ToneSettings` owns Bass, Warmth and Brightness (each −6…+6 dB). They compile as
+common sections after the manual cascade: a 150 Hz low shelf, a 350 Hz bell and a
+4 kHz high shelf, with Q = 1/√2. Their transfer functions multiply the manual
+response, so responses in dB add. They never rewrite, renumber or consume manual
+bands. A separate identity domain prevents their filter histories colliding with
+user band IDs. Zero controls omit the identity sections; frequencies above the
+stream's usable range remain saved and resume on a suitable stream. Common tones
+apply equally to every channel, including independently edited channel programs.

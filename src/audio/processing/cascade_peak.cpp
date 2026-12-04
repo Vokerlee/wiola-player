@@ -86,7 +86,7 @@ double cancel_factors(std::span<BiquadCoefficients> sections) noexcept
 // largest bound converges to the cascade peak instead of adding unrelated band peaks.
 float cascade_peak_db(std::span<const BiquadCoefficients> coefficients) noexcept
 {
-    std::array<BiquadCoefficients, EqualizerProgram::capacity> reduced;
+    std::array<BiquadCoefficients, EqualizerProgram::capacity + ToneSettings::count> reduced;
     auto sections = std::span{reduced}.first(coefficients.size());
     std::ranges::copy(coefficients, sections.begin());
     const double correction = cancel_factors(sections);

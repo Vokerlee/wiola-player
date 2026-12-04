@@ -41,6 +41,7 @@ public:
         std::array<EqualizerBandId, EqualizerProgram::compiled_capacity> identities{};
         std::array<FilterKind, EqualizerProgram::compiled_capacity> kinds{};
         std::array<std::optional<std::size_t>, EqualizerProgram::compiled_capacity> channels{};
+        std::array<bool, EqualizerProgram::compiled_capacity> tones{};
         std::uint64_t generation{0};
         double preamp{1.0};
         std::size_t num_bands{0};

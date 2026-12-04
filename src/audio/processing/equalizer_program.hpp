@@ -21,6 +21,7 @@
 #pragma once
 
 #include "equalizer_config.hpp"
+#include "tone_settings.hpp"
 
 #include <array>
 #include <cmath>
@@ -66,7 +67,7 @@ struct EqualizerProgram {
     static constexpr std::size_t capacity{BandLayout::max_count};
     static constexpr std::size_t max_channels{8};
     static constexpr std::size_t storage_capacity{capacity * (max_channels + 1)};
-    static constexpr std::size_t compiled_capacity{capacity * max_channels};
+    static constexpr std::size_t compiled_capacity{capacity * max_channels + ToneSettings::count};
     static constexpr double minimum_quality{0.1};
     static constexpr double maximum_quality{20.0};
 
@@ -74,8 +75,10 @@ struct EqualizerProgram {
     std::size_t count{0};
     bool enabled{true};
     bool independent{false};
+    ToneSettings tones{};
 
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
+    [[nodiscard]] std::array<EqualizerBand, ToneSettings::count> tone_bands() const noexcept;
     [[nodiscard]] std::span<const EqualizerBand> view() const noexcept;
     [[nodiscard]] static EqualizerProgram graphic(const BandLayout& layout) noexcept;
     bool operator==(const EqualizerProgram& other) const noexcept;
