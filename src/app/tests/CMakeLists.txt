@@ -68,6 +68,11 @@ if(TARGET wiola_saved_playlists)
         PRIVATE "${PROJECT_SOURCE_DIR}/tests"
     )
 
+    target_include_directories(
+        app_playlist_transfer_test
+        PRIVATE "${PROJECT_SOURCE_DIR}/tests"
+    )
+
     target_link_libraries(
         app_playlist_commands_test
         PRIVATE wiola_test_allocation_failure

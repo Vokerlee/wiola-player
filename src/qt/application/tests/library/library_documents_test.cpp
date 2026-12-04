@@ -170,6 +170,25 @@ TEST(LibraryDocuments, UnavailableCurrentDirectoryCannotPublishARelativeWorkspac
 }
 #endif
 
+TEST(LibraryDocuments, RefusedWorkspaceCreationAndUpdatesNeverReachPersistence)
+{
+    wiola::testing::ForwardingRepository repository;
+    const auto saved = repository.create_workspace("music", true);
+    ASSERT_TRUE(saved.valid());
+    int saves{};
+    app::LibraryDocuments documents{repository, [&](const auto&) {
+                                        ++saves;
+                                        return true;
+                                    }};
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::create_workspace;
+    EXPECT_EQ(documents.open_folder("other").error, app::LibraryDocumentError::invalid);
+    repository.rejected_write = wiola::testing::ForwardingRepository::Write::workspace;
+    EXPECT_EQ(documents.set_recursive(saved, false), app::LibraryDocumentError::invalid);
+    EXPECT_TRUE(repository.workspace(saved)->recursive);
+    EXPECT_EQ(repository.workspaces().size(), 1);
+    EXPECT_EQ(saves, 0);
+}
+
 } // namespace
 
 TEST(LibraryDocuments, LateMalformedImportDoesNotPersistOrRetainPartialRecords)
