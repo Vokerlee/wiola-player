@@ -29,12 +29,14 @@
 #include <qt/widgets/appearance/presentation_tokens.hpp>
 #include <wiola/audio/spectrum_capture.hpp>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QHideEvent>
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
+#include <QMenu>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -71,6 +73,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     , listen_(Text::make<QPushButton>(this, [] { return Text::tr("Hold to listen"); }))
     , add_(Text::make<QPushButton>(this, [] { return Text::tr("Add band"); }))
     , remove_(Text::make<QPushButton>(this, [] { return Text::tr("Remove band"); }))
+    , reset_band_(Text::make<QPushButton>(this, [] { return Text::tr("Reset selected band"); }))
     , preamp_(new QLabel{this})
     , status_(new QLabel{this})
     , timer_(new QTimer{this})
@@ -87,6 +90,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     listen_->installEventFilter(this);
     add_->setObjectName("equalizerAddBand");
     remove_->setObjectName("equalizerRemoveBand");
+    reset_band_->setObjectName("equalizerResetBand");
     preamp_->setObjectName("equalizerPreamp");
     status_->setObjectName("equalizerStatus");
     preamp_->setWordWrap(true);
@@ -115,6 +119,26 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     toolbar->addWidget(preamp_, 0, 2);
     toolbar->addWidget(spectrum_enabled_, 1, 0);
     toolbar->addWidget(freeze_, 1, 1);
+    auto* options = Text::make<QToolButton>(this, [] { return Text::tr("Spectrum options"); });
+    options->setObjectName("equalizerSpectrumOptions");
+    options->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu{options};
+    options->setMenu(menu);
+    auto* smooth = new QAction{menu};
+    auto* hold = new QAction{menu};
+    Text::bind(*smooth, &QAction::setText, [] { return Text::tr("Smooth spectrum"); });
+    Text::bind(*hold, &QAction::setText, [] { return Text::tr("Hold spectrum peaks"); });
+    smooth->setObjectName("equalizerSpectrumSmooth");
+    hold->setObjectName("equalizerSpectrumHold");
+    smooth->setCheckable(true);
+    smooth->setChecked(true);
+    hold->setCheckable(true);
+    menu->addAction(smooth);
+    menu->addAction(hold);
+    connect(smooth, &QAction::toggled, this,
+        [this](bool on) { equalizer_.set_spectrum_smoothing(on); });
+    connect(hold, &QAction::toggled, graph_, &EqualizerGraph::set_peak_hold);
+    toolbar->addWidget(options, 1, 2);
     toolbar->setColumnStretch(2, 1);
     layout->addLayout(toolbar);
     layout->addWidget(presets_);
@@ -158,6 +182,16 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     connect(listen_, &QPushButton::released, this, &EqualizerPanel::end_audition);
     buttons->addWidget(add_);
     buttons->addWidget(remove_);
+    buttons->addWidget(reset_band_);
+    Text::bind(*reset_band_, &QWidget::setToolTip, [] {
+        return Text::tr("Return this band to a flat Bell at the same frequency. Other bands are "
+                        "kept. Undo restores changes.");
+    });
+    connect(reset_band_, &QPushButton::clicked, this, [this] {
+        const auto found = std::ranges::find(program_.view(), selected_, &audio::EqualizerBand::id);
+        if (found != program_.view().end())
+            edit_band({.id = found->id, .frequency = found->frequency, .channel = found->channel});
+    });
     list_layout->addLayout(buttons);
     auto* inspector = new QScrollArea{lower};
     inspector->setObjectName("equalizerBandScroll");
@@ -187,7 +221,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     panes->setStretchFactor(1, 2);
     layout->addWidget(panes, 1);
     auto* help = Text::make<QLabel>(this, [] {
-        return Text::tr("Drag points to shape the sound · Wheel: width · Arrow keys: "
+        return Text::tr("Drag points for frequency/gain, side handles for width · Arrow keys: "
                         "frequency/gain · Delete: remove");
     });
     help->setWordWrap(true);
@@ -334,6 +368,8 @@ void EqualizerPanel::select_band(audio::EqualizerBandId id)
         equalizer_.max_band_gain(), equalizer_.band_active(index),
         std::max(EqualizerGraph::maximum_frequency, spec_.sample_rate.hz() / 2.0));
     remove_->setEnabled(selected_.value != 0);
+    reset_band_->setEnabled(selected_.value != 0);
+    refresh_response();
     listen_->setEnabled(selected_.value != 0 && equalizer_.band_active(index));
     const QSignalBlocker block{bands_};
     bands_->setCurrentRow(selected_.value ? static_cast<int>(index) : -1);
@@ -448,6 +484,18 @@ void EqualizerPanel::refresh_response()
         response.emplace_back(frequency, value.value_or(std::numeric_limits<double>::quiet_NaN()));
     }
     graph_->set_response(std::move(response));
+    std::vector<QPointF> selected_response;
+    const auto selected = std::ranges::find(program_.view(), selected_, &audio::EqualizerBand::id);
+    if (selected != program_.view().end() && program_.enabled &&
+        equalizer_.band_active(static_cast<std::size_t>(selected - program_.view().begin()))) {
+        selected_response.reserve(frequencies.size());
+        for (auto frequency : frequencies) {
+            const auto response = selected->response_db(spec_, units::Frequency{frequency});
+            selected_response.emplace_back(frequency,
+                response.value_or(std::numeric_limits<double>::quiet_NaN()));
+        }
+    }
+    graph_->set_selected_response(std::move(selected_response));
 }
 
 void EqualizerPanel::refresh_status()
@@ -468,10 +516,11 @@ void EqualizerPanel::refresh_status()
         (spectrum_stale_ || !spectrum_ || (!spectrum_->before && !spectrum_->after)))
         status_->setText(Text::tr("Waiting for audio…"));
     else if (spectrum_enabled_->isChecked())
-        status_->setText(Text::tr("Before EQ: gray · After EQ: accent color · Band points show "
-                                  "gain before automatic preamp."));
+        status_->setText(Text::tr("Before EQ: gray · After EQ: accent · Dashed: selected band"));
     else
-        status_->setText(Text::tr("Band points show gain before automatic preamp."));
+        status_->setText(
+            Text::tr("Solid: combined EQ · Dashed: selected band · Points: band gain")
+        );
 }
 
 void EqualizerPanel::spectrum_subscription()
@@ -496,6 +545,11 @@ void EqualizerPanel::spectrum_subscription()
 void EqualizerPanel::poll()
 {
     listening_->poll();
+    const auto gain = equalizer_.readings().comparison_gain;
+    if (gain != comparison_gain_) {
+        comparison_gain_ = gain;
+        refresh_response();
+    }
     if (listen_->isDown() && !equalizer_.auditioning())
         end_audition();
     if (equalizer_.program() != program_ || equalizer_.stream_spec() != spec_)
@@ -504,6 +558,8 @@ void EqualizerPanel::poll()
         return;
     const auto latest = equalizer_.spectrum();
     if (latest != spectrum_) {
+        if (latest && spectrum_ && latest->discontinuity != spectrum_->discontinuity)
+            graph_->set_spectrum({}, {});
         spectrum_ = latest;
         spectrum_stale_ = false;
         spectrum_clock_.restart();

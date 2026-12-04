@@ -668,3 +668,21 @@ TEST(EqualizerProtection, BoostingTrebleKeepsQuietBassVolumeAndProtectsActualOve
         EXPECT_EQ(eq->reduction_db(), 0);
     }
 }
+
+TEST(EqualizerBandShape, WidthEdgesRoundTripAndResponseMatchesTheNativeFilter)
+{
+    EqualizerBand band{.id = {1}, .frequency = 1_kHz, .gain_db = 6};
+    for (double quality : {.1, .7, 1., 5., 20.}) {
+        band.quality = quality;
+        const auto edges = band.width_edges();
+        EXPECT_NEAR(edges[1].hz() - edges[0].hz(), 1000 / quality, 1e-8);
+        EXPECT_NEAR(edges[0].hz() * edges[1].hz(), 1000000, 1e-6);
+        EXPECT_NEAR(band.quality_at(edges[0]), quality, 1e-10);
+        EXPECT_NEAR(band.quality_at(edges[1]), quality, 1e-10);
+        EXPECT_NEAR(*band.response_db(stereo, 1_kHz), 6, 1e-8);
+    }
+    EXPECT_EQ(band.quality_at(0_Hz), band.quality);
+    EXPECT_EQ(band.quality_at(1_kHz), EqualizerProgram::maximum_quality);
+    band.enabled = false;
+    EXPECT_EQ(band.response_db(stereo, 1_kHz), 0);
+}

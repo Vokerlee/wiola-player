@@ -48,6 +48,9 @@ public:
     void set_program(audio::EqualizerProgram program,
         std::array<bool, audio::EqualizerProgram::capacity> active, float gain_limit);
     void set_response(std::vector<QPointF> points);
+    void set_selected_response(std::vector<QPointF> points);
+    void set_peak_hold(bool enabled);
+    [[nodiscard]] std::array<QPointF, 2> width_positions() const;
     void set_spectrum(std::shared_ptr<const audio::Spectrum> before,
         std::shared_ptr<const audio::Spectrum> after);
     void select_band(audio::EqualizerBandId id);
@@ -92,6 +95,10 @@ private:
     audio::EqualizerProgram program_;
     std::array<bool, audio::EqualizerProgram::capacity> active_{};
     std::vector<QPointF> response_;
+    std::vector<QPointF> selected_response_;
+    std::shared_ptr<audio::Spectrum> peaks_;
+    bool peak_hold_{false};
+    int width_handle_{-1};
     std::shared_ptr<const audio::Spectrum> before_;
     std::shared_ptr<const audio::Spectrum> after_;
     audio::EqualizerBandId selected_{};

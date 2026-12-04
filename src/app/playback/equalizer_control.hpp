@@ -54,6 +54,7 @@ public:
     [[nodiscard]] pcm::StreamSpec stream_spec() const noexcept;
     [[nodiscard]] std::optional<double> response_db(units::Frequency frequency) const noexcept;
     [[nodiscard]] bool set_spectrum_enabled(bool enabled) noexcept;
+    void set_spectrum_smoothing(bool enabled) noexcept;
     [[nodiscard]] std::shared_ptr<const SpectrumSnapshot> spectrum() const noexcept;
 
     [[nodiscard]] EqualizerPresets* presets() const noexcept { return presets_; }

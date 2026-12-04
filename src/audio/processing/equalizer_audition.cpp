@@ -33,11 +33,9 @@ std::optional<EqualizerProgram> make_band_audition(const EqualizerBand& band, pc
         band.frequency > spec.sample_rate * config.highest_band_share)
         return std::nullopt;
 
-    const double center = band.frequency.hz();
-    const double width = center / band.quality;
-    // Rationalized root avoids subtractive cancellation for wide listening regions.
-    const double low = 2 * center * center / (std::hypot(width, 2 * center) + width);
-    const double high = low + width;
+    const auto edges = band.width_edges();
+    const double low = edges[0].hz();
+    const double high = edges[1].hz();
     const double ceiling = spec.sample_rate.hz() * config.highest_band_share;
     const double lower = std::max(1.0, low);
     const double upper = std::min(ceiling, high);

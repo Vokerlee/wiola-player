@@ -23,6 +23,8 @@
 #include "equalizer_config.hpp"
 #include "tone_settings.hpp"
 
+#include <wiola/media/stream_spec.hpp>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -58,6 +60,10 @@ struct EqualizerBand {
     std::optional<std::size_t> channel{};
 
     [[nodiscard]] bool uses_gain() const noexcept;
+    [[nodiscard]] std::array<units::Frequency, 2> width_edges() const noexcept;
+    [[nodiscard]] double quality_at(units::Frequency edge) const noexcept;
+    [[nodiscard]] std::optional<double> response_db(pcm::StreamSpec spec,
+        units::Frequency frequency) const noexcept;
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
     bool operator==(const EqualizerBand&) const = default;
 };

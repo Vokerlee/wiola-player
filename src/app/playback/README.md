@@ -126,3 +126,8 @@ ramps attenuation over 20 ms and returns to unity before a new stream's first sa
 Meters use single control-consumer snapshots, and remain available with the spectrum
 window closed. Temporary band audition returns matching trim to unity. Transient
 measurements and gain reduction are never persisted or added to undo history.
+
+Spectrum averaging is a worker-side exponential power average with 120 ms time
+constant. Its optional switch never changes PCM or matching. A discontinuity
+counter accompanies spectrum snapshots so views can clear display-only peak hold
+when a stream restarts, including a same-format track replacement or seek.
