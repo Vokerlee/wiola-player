@@ -2077,6 +2077,13 @@ TEST_F(MainWindowShell, PlaylistActivationAndFolderRescanReachTheirApplicationCo
 
 TEST_F(MainWindowShell, ALayoutRemovedAfterItsFileDialogClosesLeavesTheCurrentLayoutUsable)
 {
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+#elif defined(__SANITIZE_THREAD__)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
     wiola::app::PlaybackService playback{wiola::testing::passive_output,
         wiola::codec::ffmpeg::make_provider()};
     wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
@@ -2108,6 +2115,13 @@ TEST_F(MainWindowShell, ALayoutRemovedAfterItsFileDialogClosesLeavesTheCurrentLa
 
 TEST_F(MainWindowShell, AddMenuTargetsTheOpenQueueAndLateTransportEventsRespectAnUnloadedTrack)
 {
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
+#elif defined(__SANITIZE_THREAD__)
+    GTEST_SKIP() << "File dialogs use Qt Gui filesystem workers; covered in Debug and ASan";
+#endif
     wiola::app::PlaybackService playback{wiola::testing::passive_output,
         wiola::codec::ffmpeg::make_provider()};
     wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
