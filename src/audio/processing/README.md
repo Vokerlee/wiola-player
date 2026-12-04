@@ -447,3 +447,14 @@ The frontend owns the momentary gesture and cancels it on release, focus loss an
 Program equality compares flags, count and authored bands only. Unused fixed-capacity slots
 are storage, not settings: removing bands and then serializing a preset cannot manufacture an
 EQ change or invalidate undo/redo merely because stale tail values were not serialized.
+
+### Transparent level metering
+
+`LevelMeter` observes whole decoded frames without changing samples. It publishes block sample
+peak `max(|x|)` and RMS `sqrt(sum(x²)/N)` through the existing single-producer/single-consumer
+latest-value handoff. Display levels use `20 log10(amplitude)` dBFS; silence is negative infinity.
+Overloads count values outside [-1,1] and non-finite samples. Invalid values contribute silence
+to the statistics and are left unchanged for the downstream output policy. These are sample
+peaks, not reconstructed true peaks. A one-second peak hold followed by 12 dB/s decay prevents
+short peaks disappearing between UI polls. Stream activation/reset clears meters with a new
+epoch. The renderer allocates, locks and destroys nothing.

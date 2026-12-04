@@ -3,6 +3,7 @@ foreach(
     IN
     ITEMS
         biquad
+        level_meter
         cascade_peak
         output_sanitizer
         volume
@@ -56,5 +57,10 @@ endforeach()
 
 target_link_libraries(
     audio_spectrum_capture_test
+    PRIVATE wiola_test_allocation_failure Threads::Threads
+)
+
+target_link_libraries(
+    audio_level_meter_test
     PRIVATE wiola_test_allocation_failure Threads::Threads
 )
