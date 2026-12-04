@@ -686,3 +686,26 @@ TEST(EqualizerBandShape, WidthEdgesRoundTripAndResponseMatchesTheNativeFilter)
     band.enabled = false;
     EXPECT_EQ(band.response_db(stereo, 1_kHz), 0);
 }
+
+TEST(ToneSettings, EachControlHonorsItsOwnLimitAndRejectsNonFiniteValues)
+{
+    using wiola::audio::ToneSettings;
+    EXPECT_TRUE(ToneSettings{}.valid());
+
+    for (auto member : {&ToneSettings::bass, &ToneSettings::warmth, &ToneSettings::brightness}) {
+        for (const float value : {-6.F, 6.F}) {
+            ToneSettings tone;
+            tone.*member = value;
+            EXPECT_TRUE(tone.valid());
+            EXPECT_FALSE(tone.valid(3));
+        }
+
+        for (const float value : {-7.F, 7.F, std::numeric_limits<float>::infinity(),
+                 std::numeric_limits<float>::quiet_NaN()}) {
+            ToneSettings tone;
+            tone.*member = value;
+            EXPECT_FALSE(tone.valid());
+            EXPECT_FALSE(tone.valid(12));
+        }
+    }
+}

@@ -71,3 +71,13 @@ TEST(LoudnessMeter, ReportsUnsupportedFormatsBeforeStartingAnalysis)
     EXPECT_FALSE(LoudnessMeter::supports({.sample_rate = 48_kHz, .num_channels = 6}));
     EXPECT_FALSE(LoudnessMeter::supports({.sample_rate = 48_kHz, .num_channels = 9}));
 }
+
+TEST(LoudnessMeter, InvalidAnalysisFormatsFailBeforeAnySamplesAreAccepted)
+{
+    using wiola::pcm::StreamSpec;
+    for (const auto spec : {StreamSpec{.sample_rate = 0_Hz}, StreamSpec{.sample_rate = 4_kHz},
+             StreamSpec{.num_channels = 9}}) {
+        EXPECT_FALSE(LoudnessMeter::supports(spec));
+        EXPECT_THROW(static_cast<void>(LoudnessMeter{spec}), std::invalid_argument);
+    }
+}
