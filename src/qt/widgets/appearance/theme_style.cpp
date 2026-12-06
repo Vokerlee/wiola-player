@@ -123,6 +123,13 @@ QPushButton[appearanceRole="primary"]:enabled:hover { background-color: @accent@
 QPushButton:disabled, QToolButton:disabled {
     background-color: @window@; color: @disabled-text@; border-color: @border@;
 }
+QPushButton[appearanceRole="quiet"] { background: transparent; border-color: transparent; }
+QPushButton[appearanceRole="quiet"]:enabled:hover { background: @hover@; border-color: @border@; }
+QPushButton[appearanceRole="quiet"]:pressed {
+    background: @accent@; color: @accent-text@; border-color: @accent@;
+}
+QPushButton[appearanceRole="quiet"]:focus { border-color: @focus@; }
+QPushButton[appearanceRole="quiet"]:disabled { background: transparent; color: @disabled-text@; }
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     background-color: @surface@; color: @text@;
     border: 1px solid @border@; border-radius: @radius@px;

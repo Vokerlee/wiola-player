@@ -1187,8 +1187,9 @@ TEST_F(EqualizerUi, RussianRecoveryLabelsUpdateWithoutChangingTheSoundOrDrafts)
     ASSERT_EQ(language.select("ru"), LanguageError::none);
     QCoreApplication::processEvents();
     EXPECT_EQ(find<QPushButton>(panel, "equalizerReset")->text(), "Сбросить эквалайзер");
-    EXPECT_EQ(find<QPushButton>(panel, "equalizerAudition")->text(),
-        "Удерживайте для прослушивания");
+    auto* listen = find<QPushButton>(panel, "equalizerAudition");
+    EXPECT_EQ(listen->text(), "Слушать (удерживать)");
+    EXPECT_EQ(listen->accessibleName(), "Удерживайте для прослушивания");
     EXPECT_TRUE(find<QLabel>(panel, "equalizerMode")->text().contains("Стерео"));
     EXPECT_EQ(name->text(), "Мой черновик");
     EXPECT_EQ(control.workspace(), before);
