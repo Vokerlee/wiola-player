@@ -21,6 +21,7 @@
 #include <QSignalSpy>
 #include <QSlider>
 #include <QStyle>
+#include <QStyleOptionGroupBox>
 #include <QStyleOptionSlider>
 #include <QTimer>
 
@@ -62,6 +63,53 @@ TEST_F(DjUi, ToneAndFiltersAreVisibleTogetherWithoutChangingPagesOrAudio)
     auto* deesser = panel.findChild<QGroupBox*>("djDeesser");
     EXPECT_LT(bass->mapTo(&panel, QPoint{}).x(), deesser->mapTo(&panel, QPoint{}).x());
     EXPECT_EQ(filters.settings(), original);
+}
+
+TEST_F(DjUi, FilterCardsKeepNativeToggleHitTestingAndControlsInsideTheirBoundsInEveryTheme)
+{
+    for (const auto& preset : theme_presets()) {
+        ASSERT_TRUE(filters.reset());
+        DjPanel panel{equalizer, filters, nullptr};
+        const auto colors = theme_colors(preset.palette);
+        panel.setPalette(theme_palette(colors));
+        panel.setStyleSheet(theme_stylesheet(colors, preset.style));
+        panel.show();
+        QCoreApplication::processEvents();
+
+        for (auto* label : panel.findChildren<QLabel*>()) {
+            if (label->isVisible() && label->wordWrap())
+                EXPECT_GE(label->height(), label->heightForWidth(label->width())) << preset.key;
+        }
+        const auto* frequency = panel.findChild<QDoubleSpinBox*>("djRumbleFrequency");
+        const auto* input = frequency->findChild<QLineEdit*>();
+        EXPECT_GE(
+            input->contentsRect().width(), input->fontMetrics().horizontalAdvance(input->text())
+        ) << preset.key;
+
+        auto* deesser = panel.findChild<QGroupBox*>("djDeesser");
+        auto* amount = panel.findChild<QSlider*>("djDeesserAmount");
+        EXPECT_FALSE(amount->isEnabled()) << preset.key;
+        EXPECT_TRUE(
+            deesser->rect().contains(QRect{amount->mapTo(deesser, QPoint{}), amount->size()})
+        ) << preset.key;
+
+        QStyleOptionGroupBox option;
+        option.initFrom(deesser);
+        option.text = deesser->title();
+        option.subControls = QStyle::SC_GroupBoxCheckBox | QStyle::SC_GroupBoxLabel |
+            QStyle::SC_GroupBoxFrame | QStyle::SC_GroupBoxContents;
+        const auto toggle = deesser->style()->subControlRect(QStyle::CC_GroupBox, &option,
+            QStyle::SC_GroupBoxCheckBox, deesser);
+        ASSERT_TRUE(deesser->rect().contains(toggle)) << preset.key;
+
+        QTest::mouseClick(deesser, Qt::LeftButton, Qt::NoModifier, toggle.center());
+        EXPECT_TRUE(filters.settings().deesser.enabled) << preset.key;
+        EXPECT_TRUE(amount->isEnabled()) << preset.key;
+
+        panel.findChild<QCheckBox*>("djFiltersEnabled")->setChecked(false);
+        EXPECT_FALSE(amount->isEnabled()) << preset.key;
+        EXPECT_TRUE(filters.settings().deesser.enabled) << preset.key;
+    }
 }
 
 QRect fader_handle(const QSlider& slider, int value)
@@ -375,6 +423,7 @@ TEST_F(DjUi, SavingFailureReportsTheAudibleStateAndKeepsResetAvailable)
     panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
     EXPECT_TRUE(failed.settings().deesser.enabled);
     EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->text().contains("could not be saved"));
+    EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->isVisible());
 
     panel.findChild<QPushButton*>("djResetFilters")->click();
     EXPECT_EQ(failed.settings(), audio::SoundToolsSettings{});
@@ -382,6 +431,7 @@ TEST_F(DjUi, SavingFailureReportsTheAudibleStateAndKeepsResetAvailable)
     panel.findChild<QGroupBox*>("djCompression")->setChecked(true);
     EXPECT_EQ(store.value, failed.settings());
     EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->text().isEmpty());
+    EXPECT_TRUE(panel.findChild<QLabel*>("djStatus")->isHidden());
 }
 
 TEST_F(DjUi, ReadingsDescribeReductionAndWaitForSuitableLowRateAudio)
