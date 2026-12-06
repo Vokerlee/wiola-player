@@ -2519,5 +2519,13 @@
         <source>Drag to reorder. Select a preset to rename or delete.</source>
         <translation>Перетаскивайте для изменения порядка. Выберите пресет для переименования или удаления.</translation>
     </message>
+    <message>
+        <source>Reset band</source>
+        <translation>Сброс полосы</translation>
+    </message>
+    <message>
+        <source>Listen (hold)</source>
+        <translation>Слушать (удерживать)</translation>
+    </message>
 </context>
 </TS>

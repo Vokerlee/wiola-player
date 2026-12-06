@@ -55,6 +55,11 @@
 #include <vector>
 
 namespace wiola::gui {
+namespace {
+
+constexpr int preferred_visible_bands{10};
+
+} // namespace
 
 EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent)
     : QWidget(parent, Qt::Window)
@@ -68,10 +73,10 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     , enabled_(Text::make<QCheckBox>(this, [] { return Text::tr("Equalizer"); }))
     , spectrum_enabled_(Text::make<QCheckBox>(this, [] { return Text::tr("Live spectrum"); }))
     , freeze_(Text::make<QCheckBox>(this, [] { return Text::tr("Freeze spectrum"); }))
-    , listen_(Text::make<QPushButton>(this, [] { return Text::tr("Hold to listen"); }))
-    , add_(Text::make<QPushButton>(this, [] { return Text::tr("Add band"); }))
-    , remove_(Text::make<QPushButton>(this, [] { return Text::tr("Remove band"); }))
-    , reset_band_(Text::make<QPushButton>(this, [] { return Text::tr("Reset selected band"); }))
+    , listen_(Text::make<QPushButton>(this, [] { return Text::tr("Listen (hold)"); }))
+    , add_(new QPushButton{QStringLiteral("+"), this})
+    , remove_(new QPushButton{QStringLiteral("−"), this})
+    , reset_band_(Text::make<QPushButton>(this, [] { return Text::tr("Reset band"); }))
     , preamp_(new QLabel{this})
     , status_(new QLabel{this})
     , timer_(new QTimer{this})
@@ -86,6 +91,17 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     bands_->setObjectName("equalizerBands");
     listen_->setObjectName("equalizerAudition");
     listen_->installEventFilter(this);
+    Text::bind(*listen_, &QWidget::setAccessibleName, [] { return Text::tr("Hold to listen"); });
+    Text::bind(*reset_band_, &QWidget::setAccessibleName,
+        [] { return Text::tr("Reset selected band"); });
+    Text::bind(*add_, &QWidget::setAccessibleName, [] { return Text::tr("Add band"); });
+    Text::bind(*add_, &QWidget::setToolTip, [] { return Text::tr("Add band"); });
+    Text::bind(*remove_, &QWidget::setAccessibleName, [] { return Text::tr("Remove band"); });
+    Text::bind(*remove_, &QWidget::setToolTip, [] { return Text::tr("Remove band"); });
+    for (auto* button : {add_, remove_, reset_band_, listen_}) {
+        button->setProperty("appearanceRole", "quiet");
+        button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    }
     add_->setObjectName("equalizerAddBand");
     remove_->setObjectName("equalizerRemoveBand");
     reset_band_->setObjectName("equalizerResetBand");
@@ -110,7 +126,8 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     layout->setSizeConstraint(QLayout::SetMinimumSize);
     viewport->setWidget(content);
     window_layout->addWidget(viewport);
-    bands_->setMinimumHeight(fontMetrics().height() * 4);
+    bands_->setMinimumHeight(fontMetrics().height() * preferred_visible_bands +
+        2 * bands_->frameWidth());
     layout->setSpacing(tokens.player.section_spacing);
     auto* toolbar = new QHBoxLayout;
     toolbar->addWidget(enabled_);
@@ -164,9 +181,15 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
     auto* list_pane = new QWidget{lower};
     auto* list_layout = new QVBoxLayout{list_pane};
     list_layout->setContentsMargins(0, 0, 0, 0);
-    list_layout->addWidget(Text::make<QLabel>(list_pane, [] { return Text::tr("Bands"); }));
+    auto* heading = new QHBoxLayout;
+    heading->addWidget(Text::make<QLabel>(list_pane, [] { return Text::tr("Bands"); }));
+    heading->addStretch();
+    heading->addWidget(add_);
+    heading->addWidget(remove_);
+    list_layout->addLayout(heading);
     list_layout->addWidget(bands_, 1);
-    auto* buttons = new QGridLayout;
+    auto* buttons = new QHBoxLayout;
+    buttons->addStretch();
     Text::bind(*listen_, &QWidget::setToolTip, [] {
         return Text::tr("Hold to hear only this frequency range on all channels. Release to return "
                         "to your EQ. Nothing is saved.");
@@ -183,9 +206,7 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
         refresh_status();
     });
     connect(listen_, &QPushButton::released, this, &EqualizerPanel::end_audition);
-    buttons->addWidget(add_, 0, 0);
-    buttons->addWidget(remove_, 0, 1);
-    buttons->addWidget(reset_band_, 1, 0, 1, 2);
+    buttons->addWidget(reset_band_);
     Text::bind(*reset_band_, &QWidget::setToolTip, [] {
         return Text::tr("Return this band to a flat Bell at the same frequency. Other bands are "
                         "kept. Undo restores changes.");
@@ -196,12 +217,12 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent
             edit_band({.id = found->id, .frequency = found->frequency, .channel = found->channel});
     });
     list_layout->addLayout(buttons);
-    buttons->addWidget(listen_, 2, 0, 1, 2);
+    buttons->addWidget(listen_);
     lower->addWidget(list_pane);
     lower->addWidget(editor_);
-    lower->setStretchFactor(0, 1);
+    lower->setStretchFactor(0, 3);
     lower->setStretchFactor(1, 2);
-    lower->setSizes({fontMetrics().height() * 14, fontMetrics().height() * 20});
+    lower->setSizes({fontMetrics().height() * 20, fontMetrics().height() * 18});
     sidebar_layout->addWidget(lower, 1);
     workspace->addWidget(graph_area);
     workspace->addWidget(sidebar);
@@ -306,7 +327,8 @@ void EqualizerPanel::changeEvent(QEvent* event)
 {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
-        bands_->setMinimumHeight(fontMetrics().height() * 4);
+        bands_->setMinimumHeight(fontMetrics().height() * preferred_visible_bands +
+            2 * bands_->frameWidth());
 }
 
 void EqualizerPanel::showEvent(QShowEvent* event)

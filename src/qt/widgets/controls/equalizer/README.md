@@ -148,3 +148,10 @@ store. Reordering commits a proposed copy; failure keeps the accepted order and 
 list/picker from it. A drag persists the accepted order in the same GUI command; a queued, receiver-bound
 callback reconciles the list only after the native view finishes its drop. The manager preserves names and selection across live
 translation and refresh without manufacturing audio commands.
+
+The band list has visual priority over occasional commands. Its font-scaled minimum shows
+roughly ten lines; the resizable list pane receives most extra sidebar height. Add/remove
+live as compact labelled-accessible plus/minus controls in the list heading. Reset and hold
+audition share a quiet, natural-width row below it. The shared appearance layer owns their
+hover, focus, disabled and pressed contrast. No command, shortcut or audition-release contract
+changes when this layout is resized or translated.
