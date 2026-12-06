@@ -18,11 +18,13 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "decibel_fader.hpp"
 #include "tone_controls.hpp"
 
 #include <qt/localization/text.hpp>
 
-#include <QGridLayout>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QHideEvent>
 #include <QLabel>
 #include <QLocale>
@@ -42,12 +44,15 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
 {
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* tone_group = new QWidget{this};
-    auto* tone_layout = new QVBoxLayout{tone_group};
-    auto* tones = new QGridLayout;
+    auto* tones = new QHBoxLayout;
     constexpr std::array keys{"djBass", "djWarmth", "djBrightness"};
     for (std::size_t index = 0; index < tones_.size(); ++index) {
-        auto* label = Text::make<QLabel>(this, [index] {
+        auto* strip = new QFrame{this};
+        strip->setProperty("appearanceRole", "toneStrip");
+        auto* strip_layout = new QVBoxLayout{strip};
+        strip_layout->setSpacing(fontMetrics().height());
+
+        auto* label = Text::make<QLabel>(strip, [index] {
             switch (index) {
             case 0:
                 return Text::tr("Bass");
@@ -57,24 +62,25 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
                 return Text::tr("Brightness");
             }
         });
-        auto* slider = new QSlider{Qt::Vertical, this};
-        constexpr auto range = static_cast<int>(audio::ToneSettings::maximum_gain * 10);
+        label->setProperty("appearanceRole", "toneTitle");
+        auto* slider = new DecibelFader{strip};
+        constexpr auto range =
+            static_cast<int>(audio::ToneSettings::maximum_gain * DecibelFader::steps_per_db);
         slider->setRange(-range, range);
-        slider->setSingleStep(1);
-        slider->setPageStep(10);
-        slider->setTickPosition(QSlider::TicksBothSides);
-        slider->setTickInterval(30);
-        slider->setMinimumHeight(fontMetrics().height() * 8);
         slider->setObjectName(keys[index]);
         label->setBuddy(slider);
         Text::bind(*slider, &QWidget::setAccessibleName, [label] { return label->text(); });
         tones_[index] = slider;
-        tone_values_[index] = new QLabel{this};
-        const auto column = static_cast<int>(index);
-        tones->addWidget(label, 0, column, Qt::AlignHCenter);
-        tones->addWidget(slider, 1, column, Qt::AlignHCenter);
-        tones->addWidget(tone_values_[index], 2, column, Qt::AlignHCenter);
-        tones->setColumnStretch(column, 1);
+        auto* value = new QLabel{strip};
+        value->setObjectName(QString::fromLatin1(keys[index]) + "Value");
+        value->setProperty("appearanceRole", "toneValue");
+        value->setAlignment(Qt::AlignCenter);
+        tone_values_[index] = value;
+
+        strip_layout->addWidget(label, 0, Qt::AlignHCenter);
+        strip_layout->addWidget(slider, 0, Qt::AlignHCenter);
+        strip_layout->addWidget(value, 0, Qt::AlignHCenter);
+        tones->addWidget(strip, 1);
 
         connect(slider, &QSlider::sliderPressed, this,
             [this] { run([this] { control_.begin_edit(); }); });
@@ -85,7 +91,7 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
                 auto program = control_.program();
                 std::array<float*, 3> values{&program.tones.bass, &program.tones.warmth,
                     &program.tones.brightness};
-                *values[index] = value / 10.F;
+                *values[index] = static_cast<float>(value) / DecibelFader::steps_per_db;
                 if (!control_.apply_program(program))
                     emit failed(Text::tr("Could not apply these filter settings."));
             });
@@ -105,9 +111,9 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
             static_cast<void>(control_.apply_program(program));
         });
     });
-    tone_layout->addLayout(tones);
-    tone_layout->addWidget(reset, 0, Qt::AlignTrailing);
-    layout->addWidget(tone_group);
+    layout->addLayout(tones);
+    layout->addWidget(reset, 0, Qt::AlignTrailing);
+    layout->addStretch();
 
     Text::on_change(*this, [this] { refresh(); });
     refresh();
@@ -139,7 +145,9 @@ void DjToneControls::refresh()
     const std::array values{tone.bass, tone.warmth, tone.brightness};
     for (std::size_t index = 0; index < tones_.size(); ++index) {
         const QSignalBlocker block{tones_[index]};
-        tones_[index]->setValue(static_cast<int>(std::lround(10 * values[index])));
+        tones_[index]->setValue(
+            static_cast<int>(std::lround(DecibelFader::steps_per_db * values[index]))
+        );
         tone_values_[index]->setText(Text::tr("%1 dB").arg(locale().toString(values[index], 'f',
             1)));
     }

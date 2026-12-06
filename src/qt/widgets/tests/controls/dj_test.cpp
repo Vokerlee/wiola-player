@@ -2,6 +2,8 @@
 #include <fakes/output.hpp>
 #include <fakes/provider.hpp>
 #include <qt/localization/localization.hpp>
+#include <qt/widgets/appearance/theme.hpp>
+#include <qt/widgets/controls/dj/decibel_fader.hpp>
 #include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
@@ -18,6 +20,8 @@
 #include <QScrollArea>
 #include <QSignalSpy>
 #include <QSlider>
+#include <QStyle>
+#include <QStyleOptionSlider>
 #include <QTimer>
 
 #include <stdexcept>
@@ -58,6 +62,97 @@ TEST_F(DjUi, ToneAndFiltersAreVisibleTogetherWithoutChangingPagesOrAudio)
     auto* deesser = panel.findChild<QGroupBox*>("djDeesser");
     EXPECT_LT(bass->mapTo(&panel, QPoint{}).x(), deesser->mapTo(&panel, QPoint{}).x());
     EXPECT_EQ(filters.settings(), original);
+}
+
+QRect fader_handle(const QSlider& slider, int value)
+{
+    QStyleOptionSlider option;
+    option.initFrom(&slider);
+    option.orientation = slider.orientation();
+    option.minimum = slider.minimum();
+    option.maximum = slider.maximum();
+    option.sliderPosition = option.sliderValue = value;
+    option.upsideDown = !slider.invertedAppearance();
+    return slider.style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderHandle,
+        &slider);
+}
+
+TEST_F(DjUi, ToneFadersStayCompactWhenTheWindowGrowsAndScaleWithTheFont)
+{
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    auto* bass = panel.findChild<QSlider*>("djBass");
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        return bass->height() == bass->sizeHint().height();
+    }));
+    const auto compact = bass->size();
+
+    panel.resize(panel.width(), panel.height() * 2);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(bass->size(), compact);
+    EXPECT_EQ(bass->minimumSizeHint(), bass->sizeHint());
+
+    auto font = panel.font();
+    font.setPointSize(font.pointSize() * 2);
+    panel.setFont(font);
+    ASSERT_TRUE(wiola::testing::await_gui([&] { return bass->height() > compact.height(); }));
+    EXPECT_EQ(bass->height(), bass->sizeHint().height());
+}
+
+TEST_F(DjUi, ToneHandleHitTestingAndKeyboardKeepNativeSliderGestures)
+{
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    auto* bass = panel.findChild<QSlider*>("djBass");
+    QCoreApplication::processEvents();
+    const auto handle = fader_handle(*bass, 0).center();
+    const auto target = fader_handle(*bass, 30).center();
+
+    QTest::mousePress(bass, Qt::LeftButton, Qt::NoModifier, handle);
+    ASSERT_TRUE(bass->isSliderDown());
+    QTest::mouseMove(bass, target);
+    QTest::mouseRelease(bass, Qt::LeftButton, Qt::NoModifier, target);
+    EXPECT_FALSE(bass->isSliderDown());
+    EXPECT_NEAR(equalizer.program().tones.bass, 3.F, .1F);
+
+    ASSERT_TRUE(equalizer.undo());
+    EXPECT_EQ(equalizer.program().tones, audio::ToneSettings{});
+    ASSERT_TRUE(wiola::testing::await_gui([&] { return bass->value() == 0; }));
+    QTest::keyClick(bass, Qt::Key_Up);
+    EXPECT_EQ(equalizer.program().tones.bass, .1F);
+}
+
+TEST_F(DjUi, ToneScaleShowsOnlyTheBoostOrCutFromZeroInEveryTheme)
+{
+    for (const auto& preset : theme_presets()) {
+        const auto colors = theme_colors(preset.palette);
+        DecibelFader fader;
+        fader.setPalette(theme_palette(colors));
+        fader.setStyleSheet(theme_stylesheet(colors, preset.style));
+        fader.setRange(-60, 60);
+        fader.resize(fader.sizeHint());
+        fader.show();
+        QCoreApplication::processEvents();
+        const auto upper = fader_handle(fader, 15).center();
+        const auto lower = fader_handle(fader, -15).center();
+        const auto neutral = fader.grab().toImage();
+
+        fader.setValue(30);
+        const auto boost = fader.grab().toImage();
+        EXPECT_EQ(boost.pixelColor(upper), colors.accent) << preset.key;
+        EXPECT_EQ(boost.pixelColor(lower), neutral.pixelColor(lower)) << preset.key;
+        EXPECT_NE(boost.pixelColor(upper), neutral.pixelColor(upper)) << preset.key;
+
+        fader.setValue(-30);
+        const auto cut = fader.grab().toImage();
+        EXPECT_EQ(cut.pixelColor(lower), colors.accent) << preset.key;
+        EXPECT_EQ(cut.pixelColor(upper), neutral.pixelColor(upper)) << preset.key;
+
+        fader.setDisabled(true);
+        EXPECT_NE(fader.grab().toImage(), cut) << preset.key;
+        QTest::keyClick(&fader, Qt::Key_Up);
+        EXPECT_EQ(fader.value(), -30);
+    }
 }
 
 TEST_F(DjUi, FadersShareSavedEqualizerHistoryWithoutChangingManualBands)
