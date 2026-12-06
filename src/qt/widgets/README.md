@@ -9,3 +9,11 @@ SavedPlaylistManager presents an already accepted command outcome. Its binding g
 Theme acceptance owns its canonical palette and generation before publishing application palette events. Both palette delivery and theme-change observers may close the manager. The transaction guard checks QObject lifetime before releasing the busy state; reentrant theme requests remain busy while publication is active. Persistence and generation acceptance are complete before those public callbacks run.
 
 `DocumentHost::register_views` owns discovery of its live document/browser views. `WindowPanels::install` owns central/dock/footer attachment, retention of omitted registered widgets and focus restoration. MainWindow coordinates layout preparation and persistence through these existing owners.
+
+Artwork presentation checks original dimensions against its pixel budget before decoding.
+JPEG receives the bounded thumbnail size when its codec advertises scaled decoding. Other
+formats retain the existing owner-thread rendering path: Qt's scaled PNG reads measured
+slower than that fallback, so a scaled-size capability is not treated as a speed guarantee. Original
+size remains part of the cache entry so a later high-DPI inspector request can decode again
+rather than enlarging an old thumbnail. Pixmaps and all widget notifications stay on the GUI
+thread. The rendering benchmark measures cold/warm covers separately from fixture creation.

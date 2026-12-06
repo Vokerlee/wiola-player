@@ -104,4 +104,9 @@ if(WIOLA_BUILD_BENCHMARKS)
         SOURCES tests/benchmarks/projection_benchmark.cpp
         LIBS wiola::qt_widgets
     )
+    wiola_add_benchmark(
+        gui_rendering_benchmark
+        SOURCES tests/benchmarks/rendering_benchmark.cpp
+        LIBS wiola::qt_widgets wiola_qt_settings
+    )
 endif()
