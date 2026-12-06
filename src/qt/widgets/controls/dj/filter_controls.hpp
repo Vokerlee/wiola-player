@@ -58,7 +58,8 @@ private:
     QGroupBox* rumble_;
     QSlider* deess_amount_;
     QSlider* compression_amount_;
-    QDoubleSpinBox* deess_frequency_;
+    QSlider* deess_frequency_;
+    QLabel* deess_frequency_value_;
     QDoubleSpinBox* rumble_frequency_;
     QLabel* deess_value_;
     QLabel* compression_value_;

@@ -36,6 +36,12 @@ an explanation. Native settings own frequency bounds. Bypassing additional filte
 their settings; Reset filters turns them off and restores defaults without changing tone
 faders, manual EQ bands or saved presets.
 
+De-esser targeting uses a listening slider labelled Lower hiss (SH) / Higher hiss (S).
+The Hz value is a readout, not a required numeric entry. Its bounds come from native
+`DeEsserSettings`; moving it changes frequency only and leaves strength/enabled state intact.
+Existing saved frequencies are retained and live language changes never issue audio commands.
+Rumble cutoff keeps a numeric editor; display polling preserves an uncommitted draft.
+
 Readings explicitly describe the last processed audio block. Unsupported de-esser frequencies
 show Waiting for suitable audio and retain the authored value for a later stream. The UI
 never claims to isolate a singer from a complete mix. The native processing module documents

@@ -261,7 +261,7 @@ TEST_F(DjUi, FiltersPersistIndependentlyAndResetKeepsToneAndManualBands)
     panel.findChild<QGroupBox*>("djRumbleCut")->setChecked(true);
     panel.findChild<QSlider*>("djDeesserAmount")->setValue(70);
     panel.findChild<QSlider*>("djCompressionAmount")->setValue(20);
-    panel.findChild<QDoubleSpinBox*>("djDeesserFrequency")->setValue(5000);
+    panel.findChild<QSlider*>("djDeesserFrequency")->setValue(5000);
     panel.findChild<QDoubleSpinBox*>("djRumbleFrequency")->setValue(80);
     EXPECT_EQ(filters.settings().deesser.amount, .7F);
     EXPECT_EQ(filters.settings().compression.amount, .2F);
@@ -280,26 +280,62 @@ TEST_F(DjUi, FiltersPersistIndependentlyAndResetKeepsToneAndManualBands)
     EXPECT_EQ(equalizer.program(), tone);
 }
 
+TEST_F(DjUi, HissSliderUsesNativeBoundsAndKeepsSettingsAcrossResetPollingAndTranslation)
+{
+    Localization language{settings, {"en"}};
+    DjPanel panel{equalizer, filters, nullptr};
+    panel.show();
+    auto* sound = panel.findChild<QSlider*>("djDeesserFrequency");
+    auto* readout = panel.findChild<QLabel*>("djDeesserFrequencyValue");
+    ASSERT_NE(sound, nullptr);
+    ASSERT_NE(readout, nullptr);
+    EXPECT_EQ(sound->minimum(), audio::DeEsserSettings::minimum_frequency.hz());
+    EXPECT_EQ(sound->maximum(), audio::DeEsserSettings::maximum_frequency.hz());
+    EXPECT_EQ(sound->accessibleName(), "Sound to soften");
+    const auto original = filters.settings();
+
+    panel.findChild<QGroupBox*>("djDeesser")->setChecked(true);
+    sound->setValue(5300);
+    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{5300});
+    EXPECT_EQ(filters.settings().deesser.amount, original.deesser.amount);
+    EXPECT_EQ(filter_store.read_sound_tools(), filters.settings());
+    EXPECT_TRUE(readout->text().contains(sound->locale().toString(5300.0, 'f', 0)));
+
+    QSignalSpy ticks{panel.findChild<QTimer*>("djRefresh"), &QTimer::timeout};
+    ASSERT_TRUE(ticks.wait());
+    EXPECT_EQ(sound->value(), 5300);
+    const auto before_translation = filters.settings();
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(sound->accessibleName(), QString::fromUtf8("Какой звук смягчить"));
+    EXPECT_TRUE(readout->text().contains(QString::fromUtf8("Гц")));
+    EXPECT_EQ(filters.settings(), before_translation);
+
+    panel.findChild<QPushButton*>("djResetFilters")->click();
+    EXPECT_EQ(sound->value(), original.deesser.frequency.hz());
+    EXPECT_EQ(filters.settings(), original);
+}
+
 TEST_F(DjUi, DisplayPollingKeepsAnUncommittedFrequencyDraft)
 {
     auto value = filters.settings();
-    value.deesser.enabled = true;
+    value.rumble.enabled = true;
     ASSERT_TRUE(filters.apply(value));
     DjPanel panel{equalizer, filters, nullptr};
     panel.show();
-    auto* frequency = panel.findChild<QDoubleSpinBox*>("djDeesserFrequency");
+    auto* frequency = panel.findChild<QDoubleSpinBox*>("djRumbleFrequency");
     auto* input = frequency->findChild<QLineEdit*>();
     frequency->setFocus();
     input->selectAll();
-    QTest::keyClicks(input, "5300");
+    QTest::keyClicks(input, "55");
     const auto draft = input->text();
 
     QSignalSpy ticks{panel.findChild<QTimer*>("djRefresh"), &QTimer::timeout};
     ASSERT_TRUE(ticks.wait());
     EXPECT_EQ(input->text(), draft);
-    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{6000});
+    EXPECT_EQ(filters.settings().rumble.frequency, units::Frequency{40});
     QTest::keyClick(input, Qt::Key_Return);
-    EXPECT_EQ(filters.settings().deesser.frequency, units::Frequency{5300});
+    EXPECT_EQ(filters.settings().rumble.frequency, units::Frequency{55});
 }
 
 TEST_F(DjUi, RejectedLateFilterSignalsRestoreTheAcceptedControls)

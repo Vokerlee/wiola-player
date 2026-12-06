@@ -90,7 +90,8 @@ DjFilterControls::DjFilterControls(app::SoundToolsControl& control, QWidget* par
     , rumble_{Text::make<QGroupBox>(this, [] { return Text::tr("Rumble cut"); })}
     , deess_amount_{new QSlider{Qt::Horizontal, this}}
     , compression_amount_{new QSlider{Qt::Horizontal, this}}
-    , deess_frequency_{new QDoubleSpinBox{this}}
+    , deess_frequency_{new QSlider{Qt::Horizontal, this}}
+    , deess_frequency_value_{new QLabel{this}}
     , rumble_frequency_{new QDoubleSpinBox{this}}
     , deess_value_{new QLabel{this}}
     , compression_value_{new QLabel{this}}
@@ -121,10 +122,29 @@ DjFilterControls::DjFilterControls(app::SoundToolsControl& control, QWidget* par
                         "also become softer.");
     });
     strength_row(*deess_layout, *deess_amount_, *deess_value_);
-    frequency_row(
-        *deess_layout, *deess_frequency_, [] { return Text::tr("Sibilance frequency"); },
-        audio::DeEsserSettings::minimum_frequency, audio::DeEsserSettings::maximum_frequency, 500
-    );
+    auto* sound = Text::make<QLabel>(this, [] { return Text::tr("Sound to soften"); });
+    sound->setBuddy(deess_frequency_);
+    deess_frequency_->setRange(static_cast<int>(audio::DeEsserSettings::minimum_frequency.hz()),
+        static_cast<int>(audio::DeEsserSettings::maximum_frequency.hz()));
+    deess_frequency_->setSingleStep(100);
+    deess_frequency_->setPageStep(1000);
+    Text::bind(*deess_frequency_, &QWidget::setAccessibleName, [sound] { return sound->text(); });
+    Text::bind(*deess_frequency_, &QWidget::setToolTip, [] {
+        return Text::tr("Play a passage with sharp S or SH sounds, then slide until they soften. "
+                        "Strength controls how much is reduced. Cymbals may also become softer.");
+    });
+    auto* sound_heading = new QHBoxLayout;
+    sound_heading->addWidget(sound);
+    sound_heading->addStretch();
+    sound_heading->addWidget(deess_frequency_value_);
+    deess_frequency_value_->setObjectName("djDeesserFrequencyValue");
+    deess_layout->addLayout(sound_heading);
+    deess_layout->addWidget(deess_frequency_);
+    auto* sound_range = new QHBoxLayout;
+    sound_range->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Lower hiss (SH)"); }));
+    sound_range->addStretch();
+    sound_range->addWidget(Text::make<QLabel>(this, [] { return Text::tr("Higher hiss (S)"); }));
+    deess_layout->addLayout(sound_range);
     deess_layout->addWidget(deess_reading_);
 
     auto* compression_layout = new QVBoxLayout{compression_};
@@ -169,8 +189,10 @@ DjFilterControls::DjFilterControls(app::SoundToolsControl& control, QWidget* par
     connect(compression_amount_, &QSlider::valueChanged, this, [this](int amount) {
         change([amount](auto& value) { value.compression.amount = amount / 100.F; });
     });
-    connect(deess_frequency_, &QDoubleSpinBox::valueChanged, this, [this](double hz) {
-        change([hz](auto& value) { value.deesser.frequency = units::Frequency{hz}; });
+    connect(deess_frequency_, &QSlider::valueChanged, this, [this](int hz) {
+        change([hz](auto& value) {
+            value.deesser.frequency = units::Frequency{static_cast<double>(hz)};
+        });
     });
     connect(rumble_frequency_, &QDoubleSpinBox::valueChanged, this, [this](double hz) {
         change([hz](auto& value) { value.rumble.frequency = units::Frequency{hz}; });
@@ -222,7 +244,10 @@ void DjFilterControls::refresh()
         compression_amount_->setValue(
             static_cast<int>(std::lround(100 * value.compression.amount))
         );
-        deess_frequency_->setValue(value.deesser.frequency.hz());
+        deess_frequency_->setValue(static_cast<int>(std::lround(value.deesser.frequency.hz())));
+        deess_frequency_value_->setText(
+            Text::tr("%1 Hz").arg(locale().toString(value.deesser.frequency.hz(), 'f', 0))
+        );
         rumble_frequency_->setValue(value.rumble.frequency.hz());
         deess_value_->setText(Text::tr("%1%").arg(locale().toString(deess_amount_->value())));
         compression_value_->setText(

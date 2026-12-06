@@ -2443,5 +2443,25 @@
         <source> Hz</source>
         <translation> Гц</translation>
     </message>
+    <message>
+        <source>Sound to soften</source>
+        <translation>Какой звук смягчить</translation>
+    </message>
+    <message>
+        <source>Lower hiss (SH)</source>
+        <translation>Ниже (Ш)</translation>
+    </message>
+    <message>
+        <source>Higher hiss (S)</source>
+        <translation>Выше (С)</translation>
+    </message>
+    <message>
+        <source>Play a passage with sharp S or SH sounds, then slide until they soften. Strength controls how much is reduced. Cymbals may also become softer.</source>
+        <translation>Включите фрагмент с резкими С или Ш и двигайте ползунок, пока они не станут мягче. Сила определяет степень обработки. Тарелки тоже могут звучать мягче.</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Гц</translation>
+    </message>
 </context>
 </TS>
