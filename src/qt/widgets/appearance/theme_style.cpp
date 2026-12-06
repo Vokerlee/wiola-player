@@ -191,6 +191,19 @@ QSlider::sub-page:vertical { background: @accent@; border-radius: 2px; }
 QSlider::handle:vertical { height: 12px; margin: 0 -4px; background: @text@; border-radius: 6px; }
 QSlider::handle:vertical:hover { background: @accent@; }
 QSlider::handle:vertical:disabled { background: @disabled-text@; }
+QFrame[appearanceRole="toneStrip"] {
+    background: @surface@; border: 1px solid @border@; border-radius: @radius@px;
+}
+QLabel[appearanceRole="toneTitle"] { color: @text@; font-weight: 600; }
+QLabel[appearanceRole="toneValue"] {
+    background: @window@; color: @text@; border: 1px solid @border@;
+    border-radius: @radius@px; padding: @padding@px @wide-padding@px;
+}
+QLabel[appearanceRole="toneTitle"]:disabled, QLabel[appearanceRole="toneValue"]:disabled {
+    color: @disabled-text@;
+}
+QSlider[appearanceRole="toneFader"]::groove:vertical { width: 6px; }
+QSlider[appearanceRole="toneFader"]::handle:vertical { height: 18px; margin: 0 -10px; }
 QScrollBar:vertical { width: 10px; margin: 0; background: transparent; }
 QScrollBar:horizontal { height: 10px; margin: 0; background: transparent; }
 QScrollBar::handle { background: @border@; border-radius: 5px; }

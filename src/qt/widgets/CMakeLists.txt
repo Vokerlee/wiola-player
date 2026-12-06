@@ -1,6 +1,7 @@
 wiola_add_library(
     wiola_qt_widgets
     SOURCES
+        controls/dj/decibel_fader.cpp
         controls/dj/filter_controls.cpp
         controls/dj/panel.cpp
         controls/dj/tone_controls.cpp

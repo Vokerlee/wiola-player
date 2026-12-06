@@ -20,8 +20,14 @@ are in the [processing README](../../../../audio/processing/README.md).
 A held fader is one edit gesture. Hiding the controls ends that gesture even when the mouse
 release arrives elsewhere. Reopening refreshes accepted values; visible windows observe
 external edits without writing them back. A single scrollable workspace preserves native control sizes
-at large fonts, translation bindings update in place, and the shared theme styles vertical
-sliders using its existing palette tokens.
+at large fonts, and translation bindings update in place.
+
+Each tone strip keeps a compact, font-scaled `DecibelFader` and a separate dB readout.
+`DecibelFader` only paints: native `QSlider` still owns mouse/keyboard input, accessibility and
+edit gesture signals. Its painted handle uses the same style geometry as native hit testing.
+The scale marks zero explicitly; accent runs from zero to the current gain, rather than filling
+half a rail at the neutral setting. Handles, cards and readouts use the shared theme palette.
+Growing the window leaves faders at their natural height; increasing the font enlarges them.
 
 The adjacent filter region contains `DjFilterControls`, backed by the independent application
 `SoundToolsControl`. It offers a dynamic de-esser, gentle compression and rumble cut. Each
