@@ -150,26 +150,47 @@ translated names and picker behavior belong to the frontend. Catalog access neve
 settings, installs saved presets or changes defaults. A user can save a modified copy under
 any name without modifying the catalog.
 
-Each curve uses a low shelf at 80 Hz, bells at 250 Hz, 1 kHz, 3 kHz and 6 kHz, and a high shelf
-at 10 kHz, all with Q = 0.8. The gains below are dB in that order. The existing biquad cascade
-implements them; [processing formulas](../../audio/processing/README.md) remain unchanged.
-These restrained preferences are starting points, not universal mastering corrections or
-automatic genre detection. Recordings, speakers and taste determine whether a curve helps.
+Each curve has fifteen editable bell bands, with centers separated by two thirds of an
+octave from 25 Hz to approximately 16.13 kHz. The existing `BandLayout` owns their spacing.
+For ratio $r=2^{2/3}$, centers and nominal width are:
 
-| Genre | 80 Hz | 250 Hz | 1 kHz | 3 kHz | 6 kHz | 10 kHz |
-|---|---:|---:|---:|---:|---:|---:|
-| Pop | 1.5 | -0.5 | 0 | 1 | 0.5 | 1 |
-| Rock | 2 | -0.5 | 0.5 | 1.5 | -0.5 | 0.5 |
-| Metal | 1.5 | -1 | 0.5 | 1 | -1.5 | 0 |
-| Hip-hop | 3 | 0.5 | -0.5 | 1 | 0 | 0.5 |
-| Electronic | 2.5 | -0.5 | -0.5 | 0.5 | 0.5 | 1.5 |
-| Dance | 3 | -1 | -0.5 | 1 | 1 | 1 |
-| Jazz | 0.5 | 0.5 | 0 | 0.5 | -0.5 | 0.5 |
-| Classical | 0.5 | 0 | 0 | 0 | 0.5 | 1 |
-| Acoustic | 0 | -0.5 | 0.5 | 1 | 0 | 1 |
-| R&B / Soul | 1.5 | 0.5 | 0.5 | 0.5 | -0.5 | 0 |
-| Reggae | 3 | 1 | -0.5 | 0 | -0.5 | 0.5 |
-| Ambient | 1 | 0.5 | -0.5 | -0.5 | -0.5 | 1 |
+$$f_i = 25r^i,\qquad i=0,\ldots,14,\qquad Q=\frac{\sqrt r}{r-1}\approx2.145.$$
+
+This Q follows $f_\mathrm{high}/f_\mathrm{low}=r$ and
+$Q=f_0/(f_\mathrm{high}-f_\mathrm{low})$. It is a nominal bandwidth specification, not a
+brick-wall boundary. The native biquad design accounts for digital frequency warping.
+For cascaded bands the response in dB adds: $G(f)=\sum_i20\log_{10}|H_i(f)|$.
+Narrower bands and restrained authored gains avoid multiplying a broad boost across many
+adjacent controls. Tests sample the combined curves at 44.1, 48 and 96 kHz and bound their
+magnitude below 5 dB. Existing automatic headroom and peak protection remain unchanged.
+The [processing formulas](../../audio/processing/README.md) define the individual filters.
+
+Approximate centers in Hz, in gain-vector order:
+
+- Low: 25, 39.7, 63.0, 100, 158.7.
+- Mid: 252, 400, 635, 1008, 1600.
+- High: 2540, 4032, 6400, 10159, 16127.
+
+These preferences are starting points, not universal mastering corrections or automatic
+genre detection. Recordings, speakers and taste determine whether a curve helps.
+
+| Genre | Low gains (dB) | Mid gains (dB) | High gains (dB) |
+|---|---|---|---|
+| Pop | 1, 1.25, 1.5, 1.25, 0.5 | -0.5, -0.5, -0.25, 0, 0.25 | 0.75, 0.75, 0.5, 0.75, 0.5 |
+| Rock | 0.5, 1, 1.5, 1.5, 0.75 | -0.5, -0.5, 0, 0.5, 1 | 1.25, 0.75, -0.5, 0.25, 0.25 |
+| Metal | 0.25, 0.75, 1.25, 1.25, 0.25 | -0.75, -0.75, -0.25, 0.25, 0.75 | 0.75, 0, -1, -0.25, 0 |
+| Hip-hop | 1.5, 2, 2, 1.75, 1 | 0.25, -0.25, -0.25, -0.25, 0 | 0.5, 0.75, 0.25, 0.25, 0 |
+| Electronic | 1.25, 1.75, 1.75, 1.25, 0.5 | -0.5, -0.5, -0.5, -0.25, 0 | 0.5, 0.5, 0.5, 1, 0.75 |
+| Dance | 1.25, 1.75, 2, 1.75, 0.5 | -0.75, -0.75, -0.5, -0.25, 0.25 | 0.75, 1, 0.75, 0.75, 0.5 |
+| Jazz | 0, 0.25, 0.5, 0.5, 0.5 | 0.25, 0, 0, 0, 0.25 | 0.5, 0.25, -0.25, 0.25, 0.25 |
+| Classical | 0.25, 0.25, 0.5, 0.25, 0 | 0, 0, 0, 0, 0 | 0, 0.25, 0.25, 0.5, 0.75 |
+| Acoustic | 0, 0, 0.25, 0, -0.25 | -0.5, -0.25, 0, 0.25, 0.5 | 0.75, 0.75, 0.25, 0.5, 0.5 |
+| R&B / Soul | 0.5, 1, 1.25, 1.25, 1 | 0.5, 0.25, 0.25, 0.5, 0.5 | 0.25, 0, -0.5, -0.25, 0 |
+| Reggae | 1, 1.5, 2, 2, 1.5 | 0.75, 0.25, -0.25, -0.5, -0.25 | 0, 0, -0.25, 0.25, 0 |
+| Ambient | 0.5, 0.75, 1, 1, 0.75 | 0.5, 0.25, 0, -0.25, -0.25 | -0.5, -0.5, -0.25, 0.5, 0.75 |
+
+Existing working programs and saved user presets are never rewritten to this layout. A user
+selects a built-in genre again to load its current fifteen-band version.
 
 Applying a genre replaces only the displayed route's manual bands through `apply_program`;
 tone, EQ bypass, other speakers, other audio modes, the other A/B version, loudness options

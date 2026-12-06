@@ -835,7 +835,7 @@ TEST_F(EqualizerUi, GenrePickerIsOptInUndoableAndKeepsToneChannelsAndListeningOp
         const auto previous_route = control.program();
         picker->setCurrentIndex(index);
         ASSERT_TRUE(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, index)));
-        EXPECT_EQ(control.program().count, 6U) << title;
+        EXPECT_EQ(control.program().count, app::GenreEqualizerPreset::band_count) << title;
         EXPECT_EQ(control.program().tones, route.tones) << title;
         EXPECT_FALSE(control.enabled()) << title;
         EXPECT_TRUE(control.independent()) << title;
@@ -849,7 +849,7 @@ TEST_F(EqualizerUi, GenrePickerIsOptInUndoableAndKeepsToneChannelsAndListeningOp
         ASSERT_TRUE(control.undo());
         EXPECT_EQ(control.program(), previous_route);
         ASSERT_TRUE(control.redo());
-        EXPECT_EQ(control.program().count, 6U);
+        EXPECT_EQ(control.program().count, app::GenreEqualizerPreset::band_count);
     }
     for (const auto& band : other_channel.view()) {
         if (band.channel == 0) {
