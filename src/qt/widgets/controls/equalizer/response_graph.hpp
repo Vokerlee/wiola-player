@@ -86,6 +86,7 @@ private:
     [[nodiscard]] const audio::EqualizerBand* band(audio::EqualizerBandId id) const;
     [[nodiscard]] audio::EqualizerBandId hit(QPointF position) const;
     [[nodiscard]] QPointF point(double frequency, double db) const;
+    [[nodiscard]] QPointF point(const QRectF& area, double frequency, double db) const;
     void drag(QPointF position);
     void paint_axes(QPainter& painter) const;
     void paint_response(QPainter& painter) const;

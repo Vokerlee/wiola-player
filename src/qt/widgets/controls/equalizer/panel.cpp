@@ -476,10 +476,10 @@ void EqualizerPanel::refresh_response()
     std::vector<double> frequencies;
     constexpr int count{PresentationTokens{}.equalizer.response_points};
     frequencies.reserve(count + program_.count * 33);
-    const auto area = graph_->plot_area();
+    const auto ratio = EqualizerGraph::maximum_frequency / EqualizerGraph::minimum_frequency;
     for (int index = 0; index < count; ++index)
-        frequencies.push_back(graph_->frequency_at(area.left() +
-            area.width() * index / (count - 1)));
+        frequencies.push_back(EqualizerGraph::minimum_frequency *
+            std::pow(ratio, static_cast<double>(index) / (count - 1)));
     for (const auto& band : program_.view()) {
         for (int offset = -16; offset <= 16; ++offset) {
             const auto frequency =
