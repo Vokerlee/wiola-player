@@ -17,3 +17,10 @@ slower than that fallback, so a scaled-size capability is not treated as a speed
 size remains part of the cache entry so a later high-DPI inspector request can decode again
 rather than enlarging an old thumbnail. Pixmaps and all widget notifications stay on the GUI
 thread. The rendering benchmark measures cold/warm covers separately from fixture creation.
+
+Track projection separates structural reconciliation from value replacement. Initial rows
+move into an empty model in one insertion, clearing removes one range, and identity/order
+preserving updates emit only value changes. These paths avoid temporary identity maps and
+whole-row copies. Arbitrary sorting/filtering keeps the existing persistent-index remapping
+contract; none of these paths resets the model. The projection benchmark records both
+sort-affecting and value-only metadata batches without imposing machine-specific timing gates.

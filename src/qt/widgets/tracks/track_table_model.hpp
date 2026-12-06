@@ -134,6 +134,7 @@ private:
     [[nodiscard]] std::vector<TrackRow> visible_rows() const;
 
     void reconcile_rows(std::vector<TrackRow> next);
+    void update_visible_values(std::vector<TrackRow>& values);
     void reproject(bool coalesce = false);
     void request_projection();
     bool refresh_search_revision();

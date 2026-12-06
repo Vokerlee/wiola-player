@@ -132,6 +132,18 @@ int main(int argc, char** argv)
             settle(view);
 
             const auto batch_complete = milliseconds(before);
+            for (auto& row : patch) {
+                row.metadata.album = "Updated album";
+                ++row.metadata_revision;
+            }
+            before = Clock::now();
+            view.update_rows(patch);
+
+            const auto values_submit = milliseconds(before);
+
+            settle(view);
+
+            const auto values_complete = milliseconds(before);
             const auto statistics = model->projection_statistics();
             std::cout << "{\"rows\":" << size << ",\"trial\":" << trial
                       << ",\"initial_ms\":" << initial << ",\"first_submit_ms\":" << first_submit
@@ -140,6 +152,8 @@ int main(int argc, char** argv)
                       << ",\"cached_complete_ms\":" << cached_complete
                       << ",\"batch_submit_ms\":" << batch_submit
                       << ",\"batch_complete_ms\":" << batch_complete
+                      << ",\"values_submit_ms\":" << values_submit
+                      << ",\"values_complete_ms\":" << values_complete
                       << ",\"source_rebuilds\":" << statistics.source_rebuilds
                       << ",\"snapshots\":" << statistics.snapshots << "}" << std::endl;
         }
