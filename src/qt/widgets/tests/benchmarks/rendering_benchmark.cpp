@@ -41,6 +41,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <string>
 
 namespace {
 
@@ -96,6 +97,22 @@ void measure_artwork()
 
             std::cout << "{\"task\":\"artwork-warm-1000\",\"format\":\"" << format
                       << "\",\"ms\":" << warm_ms << "}" << std::endl;
+        }
+
+        for (int trial = 0; trial < 3; ++trial) {
+            gui::ArtworkPresentationService album;
+            clock.start();
+            for (int track = 0; track < 20; ++track)
+                static_cast<void>(album.cover(styled,
+                    library::MediaId{"track-" + std::to_string(track)}, image,
+                    {.cover_size = 96, .dpr = 1}));
+            const auto album_ms = clock.nsecsElapsed() / 1e6;
+
+            std::cout << "{\"task\":\"artwork-album-20\",\"format\":\"" << format
+                      << "\",\"ms\":" << album_ms << ",\"decodes\":" << album.statistics().decodes
+                      << ",\"decoded_bytes\":" << album.statistics().decoded_bytes
+                      << ",\"pixmap_bytes\":" << album.statistics().pixmap_bytes << "}"
+                      << std::endl;
         }
     }
 }

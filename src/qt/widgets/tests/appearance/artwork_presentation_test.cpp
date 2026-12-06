@@ -177,6 +177,54 @@ TEST(ArtworkPresentation, JpegThumbnailsRetainAspectDpiAndOriginalPixelLimits)
     EXPECT_EQ(limited.statistics().decoded_bytes, 0);
 }
 
+TEST(ArtworkPresentation, IdenticalContentAcrossTracksSharesPixelsAndKeepsSourceRevisionsSeparate)
+{
+    QWidget widget;
+    wiola::gui::ArtworkPresentationService service{{.decode_size = 32}};
+    const auto red = image(Qt::red, 256);
+    const auto another_red = std::make_shared<wiola::media::Artwork>(*red);
+    const auto green = image(Qt::green, 256);
+    const wiola::library::MediaId first{"first"}, second{"second"};
+
+    const auto a = service.cover(widget, first, red, {.cover_size = 20, .dpr = 1});
+    const auto b = service.cover(widget, second, another_red, {.cover_size = 20, .dpr = 1});
+    EXPECT_EQ(service.statistics().decodes, 1);
+    EXPECT_EQ(a.cacheKey(), b.cacheKey());
+
+    const auto larger = service.cover(widget, second, another_red, {.cover_size = 96, .dpr = 2});
+    const auto shared = service.cover(widget, first, red, {.cover_size = 96, .dpr = 2});
+    EXPECT_EQ(service.statistics().decodes, 2);
+    EXPECT_EQ(larger.cacheKey(), shared.cacheKey());
+    EXPECT_EQ(shared.size(), QSize(192, 192));
+
+    const auto changed = service.cover(widget, first, green, {.cover_size = 20, .dpr = 1});
+    EXPECT_EQ(changed.toImage().pixelColor(0, 0), QColor{Qt::green});
+    EXPECT_EQ(service.cover(widget, second, another_red, {.cover_size = 20, .dpr = 1})
+                  .toImage()
+                  .pixelColor(0, 0),
+        QColor{Qt::red});
+    EXPECT_EQ(service.cover(widget, first, {}, {.cover_size = 20, .dpr = 1}).cacheKey(),
+        changed.cacheKey());
+}
+
+TEST(ArtworkPresentation, SharedPlaceholdersStillRequestEachTracksOwnSource)
+{
+    QWidget widget;
+    wiola::gui::ArtworkPresentationService service;
+    int first{}, second{}, missing{};
+    static_cast<void>(service.cover(widget, wiola::library::MediaId{"first"}, {}, {},
+        [&] { ++first; }));
+    static_cast<void>(service.cover(widget, wiola::library::MediaId{"second"}, {}, {},
+        [&] { ++second; }));
+    const wiola::media::ArtworkReference absent{std::shared_ptr<const wiola::media::Artwork>{}};
+    static_cast<void>(service.cover(widget, wiola::library::MediaId{"missing"}, absent, {},
+        [&] { ++missing; }));
+    EXPECT_EQ(first, 1);
+    EXPECT_EQ(second, 1);
+    EXPECT_EQ(missing, 0);
+    EXPECT_EQ(service.statistics().decodes, 0);
+}
+
 TEST(ArtworkPresentation, DecodedImageBudgetEvictsOldContentBeforeAcceptingNewArtwork)
 {
     QWidget widget;

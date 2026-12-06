@@ -137,8 +137,7 @@ QPixmap ArtworkPresentationService::cover(const QWidget& styled, const library::
     if (latest_.size() > policy_.max_items * 4)
         latest_.erase(latest_.begin());
 
-    ContentKey key{media, content};
-    PixmapKey positive{key, request.cover_size, static_cast<int>(std::lround(dpr * 1000)), 0};
+    PixmapKey positive{content, request.cover_size, static_cast<int>(std::lround(dpr * 1000)), 0};
 
     if (content)
         if (const auto cached = pixmaps_.find(positive); cached != pixmaps_.end()) {
@@ -148,7 +147,7 @@ QPixmap ArtworkPresentationService::cover(const QWidget& styled, const library::
             return cached->second.image;
         }
 
-    auto image = images_.find(key);
+    auto image = images_.find(content);
 
     if (image != images_.end() && !image->second.image.isNull() &&
         physical > std::max(image->second.image.width(), image->second.image.height()) &&
@@ -203,7 +202,7 @@ QPixmap ArtworkPresentationService::cover(const QWidget& styled, const library::
             const auto cost = static_cast<std::size_t>(decoded.sizeInBytes());
             trim_images(cost);
             image = images_
-                        .emplace(key,
+                        .emplace(content,
                             ImageEntry{std::move(decoded), cost, ++tick_,
                                 std::max(dimensions.width(), dimensions.height())})
                         .first;
