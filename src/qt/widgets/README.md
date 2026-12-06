@@ -24,3 +24,12 @@ preserving updates emit only value changes. These paths avoid temporary identity
 whole-row copies. Arbitrary sorting/filtering keeps the existing persistent-index remapping
 contract; none of these paths resets the model. The projection benchmark records both
 sort-affecting and value-only metadata batches without imposing machine-specific timing gates.
+
+Artwork source state is addressed by canonical media identity; decoded images and pixmaps
+are addressed by the existing stable content identity. Identical encoded album covers can
+therefore share one decode and one size/DPI-specific pixmap across tracks. Placeholder
+requests are still evaluated for each media source even when their rendered pixels are
+shared. A content change updates only that source's latest identity, while other tracks can
+keep using the old cover. Larger-DPI requests upgrade the shared decoded content; normal
+byte/item budgets and LRU eviction still apply. The rendering benchmark includes twenty
+tracks with identical cover content to expose accidental per-track decoding.

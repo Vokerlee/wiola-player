@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Shared bounded artwork presentation by canonical media, content, size, theme and DPI.
+ * @brief Bounded artwork rendering by content, size, theme and DPI; source fallback by media.
  * @author Roman Glaz
  * @copyright (c) 2026, <vokerlee@gmail.com>
  *
@@ -60,14 +60,8 @@ public:
     [[nodiscard]] ArtworkPresentationStatistics statistics() const { return statistics_; }
 
 private:
-    struct ContentKey {
-        library::MediaId media;
-        std::uint64_t content;
-        auto operator<=>(const ContentKey&) const = default;
-    };
-
     struct PixmapKey {
-        ContentKey content;
+        std::uint64_t content;
         int size, dpr;
         std::uint64_t palette;
         auto operator<=>(const PixmapKey&) const = default;
@@ -90,7 +84,7 @@ private:
     void trim_pixmaps(std::size_t incoming);
     ArtworkPresentationPolicy policy_;
     ArtworkPresentationStatistics statistics_;
-    std::map<ContentKey, ImageEntry> images_;
+    std::map<std::uint64_t, ImageEntry> images_;
     std::map<PixmapKey, PixmapEntry> pixmaps_;
     std::map<library::MediaId, std::uint64_t> latest_;
     std::uint64_t tick_{};
