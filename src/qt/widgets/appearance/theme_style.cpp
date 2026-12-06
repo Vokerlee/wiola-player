@@ -175,6 +175,14 @@ QTreeView::item:hover, QTableView::item:hover { background-color: @hover@; }
 QTreeView::item:selected, QTableView::item:selected { background-color: @accent@; color: @accent-text@; }
 QGroupBox { border: 1px solid @border@; border-radius: @radius@px; margin-top: 1em; padding: @padding@px; }
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 6px; }
+QGroupBox[appearanceRole="effectCard"] {
+    background: @surface@; border: none; margin-top: 0;
+    padding: 2em @wide-padding@px @padding@px @wide-padding@px;
+}
+QGroupBox[appearanceRole="effectCard"]::title {
+    subcontrol-origin: padding; subcontrol-position: top left;
+    top: @padding@px; left: @wide-padding@px; padding: 0; font-weight: 600;
+}
 QGroupBox[appearanceRole="transport"] {
     background: @surface@; border: none; border-top: 1px solid @border@;
     border-radius: 0; margin-top: 0; padding: @padding@px;
@@ -201,6 +209,7 @@ QSlider::sub-page:horizontal { background: @accent@; border-radius: 2px; }
 QSlider::handle:horizontal { width: 12px; margin: -4px 0; background: @text@; border-radius: 6px; }
 QSlider::handle:horizontal:hover { background: @accent@; }
 QSlider::handle:horizontal:disabled { background: @disabled-text@; }
+QGroupBox[appearanceRole="effectCard"] QSlider::sub-page:horizontal:disabled { background: @border@; }
 QSlider::groove:vertical { width: 4px; background: @border@; border-radius: 2px; }
 QSlider::sub-page:vertical { background: @accent@; border-radius: 2px; }
 QSlider::handle:vertical { height: 12px; margin: 0 -4px; background: @text@; border-radius: 6px; }
@@ -210,6 +219,9 @@ QFrame[appearanceRole="toneStrip"] {
     background: @surface@; border: 1px solid @border@; border-radius: @radius@px;
 }
 QLabel[appearanceRole="toneTitle"] { color: @text@; font-weight: 600; }
+QLabel[appearanceRole="sectionTitle"], QCheckBox[appearanceRole="sectionTitle"] { font-weight: 600; }
+QLabel[appearanceRole="supporting"] { color: @muted-text@; }
+QLabel[appearanceRole="supporting"]:disabled { color: @disabled-text@; }
 QLabel[appearanceRole="toneValue"] {
     background: @window@; color: @text@; border: 1px solid @border@;
     border-radius: @radius@px; padding: @padding@px @wide-padding@px;

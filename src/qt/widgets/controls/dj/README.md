@@ -50,6 +50,16 @@ the gain limits and full-mix behavior.
 Display polling updates numeric controls only when accepted settings change, so a frequency
 draft survives timer ticks. Commands refresh accepted values after rejection and report
 saving failures without pretending the audible state was rolled back. Translation rerenders
-labels and percentages without issuing audio commands. Tone and filters stay visible side by side in a resizable splitter. The whole window scrolls
-at large fonts or small sizes; there are no tabs or expanding sections. Opening, closing or
-resizing the window performs no audio reset.
+labels and percentages without issuing audio commands.
+
+Tone and filters stay visible side by side in ordinary height-for-width layouts. Section headings contain
+their reset actions. The de-esser occupies a wide card above the smaller compression and rumble
+cards, balancing the filter area against the compact faders. Strength labels/readouts sit above
+full-width sliders; the rumble editor retains its natural width. Native checkable `QGroupBox`
+cards own toggle hit testing, keyboard input and child enablement. Shared appearance roles keep
+surfaces, supporting text and disabled slider colors consistent across all themes.
+
+The initial height follows the workspace's contents rather than a fixed number of text rows.
+The footer stays separate from the scrolling controls; an error row occupies space only while
+reporting a failure. The whole window scrolls at large fonts or small sizes; there are no tabs or
+expanding sections. Opening, closing or resizing the window performs no audio reset.

@@ -25,6 +25,7 @@
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -45,6 +46,7 @@ void description(QVBoxLayout& layout, Text::Renderer text)
 {
     auto* label = Text::make<QLabel>(layout.parentWidget(), std::move(text));
     label->setWordWrap(true);
+    label->setProperty("appearanceRole", "supporting");
     layout.addWidget(label);
 }
 
@@ -57,9 +59,10 @@ void strength_row(QVBoxLayout& layout, QSlider& slider, QLabel& value)
     slider.setPageStep(10);
     Text::bind(slider, &QWidget::setAccessibleName, [] { return Text::tr("Strength"); });
     row->addWidget(label);
-    row->addWidget(&slider, 1);
+    row->addStretch();
     row->addWidget(&value);
     layout.addLayout(row);
+    layout.addWidget(&slider);
 }
 
 void frequency_row(QVBoxLayout& layout, QDoubleSpinBox& spin, Text::Renderer name,
@@ -75,6 +78,7 @@ void frequency_row(QVBoxLayout& layout, QDoubleSpinBox& spin, Text::Renderer nam
     Text::bind(spin, &QDoubleSpinBox::setSuffix, [] { return Text::tr(" Hz"); });
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
     form->addRow(label, &spin);
     layout.addLayout(form);
 }
@@ -114,8 +118,14 @@ DjFilterControls::DjFilterControls(app::SoundToolsControl& control, QWidget* par
     });
 
     auto* layout = new QVBoxLayout{this};
+    layout->setContentsMargins(0, 0, 0, 0);
     layout->setSizeConstraint(QLayout::SetMinimumSize);
-    layout->addWidget(enabled_);
+    auto* heading = new QHBoxLayout;
+    enabled_->setProperty("appearanceRole", "sectionTitle");
+    heading->addWidget(enabled_);
+    heading->addStretch();
+    layout->addLayout(heading);
+
     auto* deess_layout = new QVBoxLayout{deesser_};
     description(*deess_layout, [] {
         return Text::tr("Reduce excessive S and SH sounds. Bright instruments such as cymbals may "
@@ -163,16 +173,29 @@ DjFilterControls::DjFilterControls(app::SoundToolsControl& control, QWidget* par
     );
 
     for (auto* filter : {deesser_, compression_, rumble_}) {
+        filter->setProperty("appearanceRole", "effectCard");
         filter->setCheckable(true);
-        layout->addWidget(filter);
+    }
+    auto* cards = new QGridLayout;
+    cards->addWidget(deesser_, 0, 0, 1, 2);
+    cards->addWidget(compression_, 1, 0);
+    cards->addWidget(rumble_, 1, 1);
+    cards->setColumnStretch(0, 1);
+    cards->setColumnStretch(1, 1);
+    layout->addLayout(cards);
+
+    for (auto* reading : {deess_reading_, compression_reading_}) {
+        reading->setProperty("appearanceRole", "supporting");
+        reading->setAlignment(Qt::AlignTrailing);
     }
     auto* reset = Text::make<QPushButton>(this, [] { return Text::tr("Reset filters"); });
     reset->setObjectName("djResetFilters");
+    reset->setProperty("appearanceRole", "quiet");
     Text::bind(*reset, &QWidget::setToolTip, [] {
         return Text::tr("Turn off all additional filters and restore their safe starting values. "
                         "Tone faders and manual EQ are kept.");
     });
-    layout->addWidget(reset, 0, Qt::AlignTrailing);
+    heading->addWidget(reset);
     layout->addStretch();
 
     connect(enabled_, &QCheckBox::toggled, this,

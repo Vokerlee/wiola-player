@@ -24,13 +24,13 @@
 
 #include <qt/localization/text.hpp>
 
+#include <QHBoxLayout>
 #include <QHideEvent>
 #include <QLabel>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
-#include <QSplitter>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -49,9 +49,13 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     setObjectName("djPanel");
     Text::bind(*this, &QWidget::setWindowTitle, [] { return Text::tr("DJ tools"); });
     auto* layout = new QVBoxLayout{this};
+    const auto spacing = fontMetrics().height();
+    layout->setContentsMargins(spacing, spacing, spacing, spacing);
+    layout->setSpacing(spacing);
     auto* description = Text::make<QLabel>(this,
         [] { return Text::tr("Shape the sound without changing your manual EQ bands."); });
     description->setWordWrap(true);
+    description->setProperty("appearanceRole", "supporting");
     layout->addWidget(description);
 
     auto* scroll = new QScrollArea{this};
@@ -62,22 +66,14 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     auto* content_layout = new QVBoxLayout{content};
     content_layout->setSizeConstraint(QLayout::SetMinimumSize);
     content_layout->setContentsMargins(0, 0, 0, 0);
-    auto* workspace = new QSplitter{Qt::Horizontal, content};
+    content_layout->setAlignment(Qt::AlignTop);
+    auto* workspace = new QWidget{content};
     workspace->setObjectName("djWorkspace");
-    workspace->setChildrenCollapsible(false);
-    auto* tone_area = new QWidget{workspace};
-    auto* tone_layout = new QVBoxLayout{tone_area};
-    tone_layout->setContentsMargins(0, 0, 0, 0);
-    auto* title = Text::make<QLabel>(tone_area, [] { return Text::tr("Tone"); });
-    title->setObjectName("djToneTitle");
-    tone_layout->addWidget(title);
-    tone_layout->addWidget(tones_, 1);
-    workspace->addWidget(tone_area);
-    workspace->addWidget(filters_);
-    workspace->setStretchFactor(0, 2);
-    workspace->setStretchFactor(1, 3);
-    workspace->setSizes({fontMetrics().averageCharWidth() * 52,
-        fontMetrics().averageCharWidth() * 84});
+    auto* columns = new QHBoxLayout{workspace};
+    columns->setContentsMargins(0, 0, 0, 0);
+    columns->setSpacing(spacing);
+    columns->addWidget(tones_, 2);
+    columns->addWidget(filters_, 3);
     content_layout->addWidget(workspace);
     scroll->setWidget(content);
     layout->addWidget(scroll, 1);
@@ -85,25 +81,44 @@ DjPanel::DjPanel(app::EqualizerControl& equalizer, app::SoundToolsControl& filte
     unavailable_->setWordWrap(true);
     Text::bind(*unavailable_, &QLabel::setText,
         [] { return Text::tr("Enable the equalizer to use the tone faders."); });
-    layout->addWidget(unavailable_);
+    auto* footer = new QHBoxLayout;
+    footer->addWidget(unavailable_, 1);
+    footer->addStretch();
     auto* open = Text::make<QPushButton>(this, [] { return Text::tr("Open equalizer"); });
     open->setObjectName("djOpenEqualizer");
-    layout->addWidget(open, 0, Qt::AlignTrailing);
+    footer->addWidget(open);
+    layout->addLayout(footer);
     connect(open, &QPushButton::clicked, this, &DjPanel::equalizer_requested);
     auto* status = new QLabel{this};
     status->setObjectName("djStatus");
     status->setWordWrap(true);
+    status->setProperty("status", "error");
+    status->hide();
     layout->addWidget(status);
-    connect(tones_, &DjToneControls::changed, status, &QLabel::clear);
-    connect(tones_, &DjToneControls::failed, status, &QLabel::setText);
-    connect(filters_, &DjFilterControls::changed, status, &QLabel::clear);
-    connect(filters_, &DjFilterControls::failed, status, &QLabel::setText);
+    const auto clear = [status] {
+        status->clear();
+        status->hide();
+    };
+    const auto failure = [status](const QString& message) {
+        status->setText(message);
+        status->show();
+    };
+    connect(tones_, &DjToneControls::changed, status, clear);
+    connect(tones_, &DjToneControls::failed, status, failure);
+    connect(filters_, &DjFilterControls::changed, status, clear);
+    connect(filters_, &DjFilterControls::failed, status, failure);
     connect(timer_, &QTimer::timeout, this, &DjPanel::refresh);
     timer_->setObjectName("djRefresh");
     timer_->setInterval(100);
     refresh();
-    resize(std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 150),
-        std::min(screen()->availableGeometry().height(), fontMetrics().height() * 42));
+    const auto width =
+        std::min(screen()->availableGeometry().width(), fontMetrics().averageCharWidth() * 150);
+    const auto content_width =
+        width - layout->contentsMargins().left() - layout->contentsMargins().right();
+    const auto content_height =
+        std::max(content->sizeHint().height(), content->heightForWidth(content_width));
+    const auto chrome = sizeHint().height() - scroll->sizeHint().height();
+    resize(width, std::min(screen()->availableGeometry().height(), content_height + chrome));
 }
 
 void DjPanel::refresh()

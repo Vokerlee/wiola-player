@@ -44,6 +44,14 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
 {
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);
+    auto* heading = new QHBoxLayout;
+    auto* title = Text::make<QLabel>(this, [] { return Text::tr("Tone"); });
+    title->setObjectName("djToneTitle");
+    title->setProperty("appearanceRole", "sectionTitle");
+    heading->addWidget(title);
+    heading->addStretch();
+    layout->addLayout(heading);
+
     auto* tones = new QHBoxLayout;
     constexpr std::array keys{"djBass", "djWarmth", "djBrightness"};
     for (std::size_t index = 0; index < tones_.size(); ++index) {
@@ -99,6 +107,7 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
     }
     auto* reset = Text::make<QPushButton>(this, [] { return Text::tr("Reset tone"); });
     reset->setObjectName("djResetTone");
+    reset->setProperty("appearanceRole", "quiet");
     Text::bind(*reset, &QWidget::setToolTip, [] {
         return Text::tr(
             "Reset Bass, Warmth and Brightness. Manual bands are kept. Undo restores changes."
@@ -111,8 +120,8 @@ DjToneControls::DjToneControls(app::EqualizerControl& control, QWidget* parent)
             static_cast<void>(control_.apply_program(program));
         });
     });
+    heading->addWidget(reset);
     layout->addLayout(tones);
-    layout->addWidget(reset, 0, Qt::AlignTrailing);
     layout->addStretch();
 
     Text::on_change(*this, [this] { refresh(); });
