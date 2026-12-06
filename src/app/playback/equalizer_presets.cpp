@@ -21,25 +21,27 @@
 #include "equalizer_presets.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace wiola::app {
 
 namespace {
 
-constexpr GenreEqualizerPreset genre_curve(EqualizerGenre genre, std::array<float, 6> gains)
+GenreEqualizerPreset genre_curve(EqualizerGenre genre,
+    std::array<float, GenreEqualizerPreset::band_count> gains)
 {
-    constexpr std::array frequencies{80., 250., 1000., 3000., 6000., 10000.};
+    const auto ratio = std::cbrt(4.0); // Two thirds of an octave between adjacent centers.
+    const audio::BandLayout layout{.first = units::Frequency{25},
+        .count = gains.size(),
+        .ratio = ratio,
+        .quality = std::sqrt(ratio) / (ratio - 1)};
     GenreEqualizerPreset preset{.genre = genre, .bands = {}};
     for (std::size_t index = 0; index < gains.size(); ++index) {
-        const auto kind = index == 0    ? audio::FilterKind::low_shelf
-            : index == gains.size() - 1 ? audio::FilterKind::high_shelf
-                                        : audio::FilterKind::bell;
         preset.bands[index] = {.id = {index + 1},
-            .kind = kind,
-            .frequency = units::Frequency{frequencies[index]},
+            .frequency = layout.center(index),
             .gain_db = gains[index],
-            .quality = .8,
+            .quality = layout.quality,
             .channel = std::nullopt};
     }
     return preset;
@@ -49,20 +51,44 @@ constexpr GenreEqualizerPreset genre_curve(EqualizerGenre genre, std::array<floa
 
 std::span<const GenreEqualizerPreset> genre_equalizer_presets() noexcept
 {
-    // Broad, restrained listening preferences, not mastering corrections or genre detection.
-    static constexpr std::array curves{
-        genre_curve(EqualizerGenre::pop, {1.5F, -.5F, 0.F, 1.F, .5F, 1.F}),
-        genre_curve(EqualizerGenre::rock, {2.F, -.5F, .5F, 1.5F, -.5F, .5F}),
-        genre_curve(EqualizerGenre::metal, {1.5F, -1.F, .5F, 1.F, -1.5F, 0.F}),
-        genre_curve(EqualizerGenre::hip_hop, {3.F, .5F, -.5F, 1.F, 0.F, .5F}),
-        genre_curve(EqualizerGenre::electronic, {2.5F, -.5F, -.5F, .5F, .5F, 1.5F}),
-        genre_curve(EqualizerGenre::dance, {3.F, -1.F, -.5F, 1.F, 1.F, 1.F}),
-        genre_curve(EqualizerGenre::jazz, {.5F, .5F, 0.F, .5F, -.5F, .5F}),
-        genre_curve(EqualizerGenre::classical, {.5F, 0.F, 0.F, 0.F, .5F, 1.F}),
-        genre_curve(EqualizerGenre::acoustic, {0.F, -.5F, .5F, 1.F, 0.F, 1.F}),
-        genre_curve(EqualizerGenre::soul, {1.5F, .5F, .5F, .5F, -.5F, 0.F}),
-        genre_curve(EqualizerGenre::reggae, {3.F, 1.F, -.5F, 0.F, -.5F, .5F}),
-        genre_curve(EqualizerGenre::ambient, {1.F, .5F, -.5F, -.5F, -.5F, 1.F}),
+    // Listening preferences, not mastering corrections or automatic genre detection.
+    static const std::array curves{
+        genre_curve(EqualizerGenre::pop,
+            {1.00F, 1.25F, 1.50F, 1.25F, 0.50F, -0.50F, -0.50F, -0.25F, 0.00F, 0.25F, 0.75F, 0.75F,
+                0.50F, 0.75F, 0.50F}),
+        genre_curve(EqualizerGenre::rock,
+            {0.50F, 1.00F, 1.50F, 1.50F, 0.75F, -0.50F, -0.50F, 0.00F, 0.50F, 1.00F, 1.25F, 0.75F,
+                -0.50F, 0.25F, 0.25F}),
+        genre_curve(EqualizerGenre::metal,
+            {0.25F, 0.75F, 1.25F, 1.25F, 0.25F, -0.75F, -0.75F, -0.25F, 0.25F, 0.75F, 0.75F, 0.00F,
+                -1.00F, -0.25F, 0.00F}),
+        genre_curve(EqualizerGenre::hip_hop,
+            {1.50F, 2.00F, 2.00F, 1.75F, 1.00F, 0.25F, -0.25F, -0.25F, -0.25F, 0.00F, 0.50F, 0.75F,
+                0.25F, 0.25F, 0.00F}),
+        genre_curve(EqualizerGenre::electronic,
+            {1.25F, 1.75F, 1.75F, 1.25F, 0.50F, -0.50F, -0.50F, -0.50F, -0.25F, 0.00F, 0.50F, 0.50F,
+                0.50F, 1.00F, 0.75F}),
+        genre_curve(EqualizerGenre::dance,
+            {1.25F, 1.75F, 2.00F, 1.75F, 0.50F, -0.75F, -0.75F, -0.50F, -0.25F, 0.25F, 0.75F, 1.00F,
+                0.75F, 0.75F, 0.50F}),
+        genre_curve(EqualizerGenre::jazz,
+            {0.00F, 0.25F, 0.50F, 0.50F, 0.50F, 0.25F, 0.00F, 0.00F, 0.00F, 0.25F, 0.50F, 0.25F,
+                -0.25F, 0.25F, 0.25F}),
+        genre_curve(EqualizerGenre::classical,
+            {0.25F, 0.25F, 0.50F, 0.25F, 0.00F, 0.00F, 0.00F, 0.00F, 0.00F, 0.00F, 0.00F, 0.25F,
+                0.25F, 0.50F, 0.75F}),
+        genre_curve(EqualizerGenre::acoustic,
+            {0.00F, 0.00F, 0.25F, 0.00F, -0.25F, -0.50F, -0.25F, 0.00F, 0.25F, 0.50F, 0.75F, 0.75F,
+                0.25F, 0.50F, 0.50F}),
+        genre_curve(EqualizerGenre::soul,
+            {0.50F, 1.00F, 1.25F, 1.25F, 1.00F, 0.50F, 0.25F, 0.25F, 0.50F, 0.50F, 0.25F, 0.00F,
+                -0.50F, -0.25F, 0.00F}),
+        genre_curve(EqualizerGenre::reggae,
+            {1.00F, 1.50F, 2.00F, 2.00F, 1.50F, 0.75F, 0.25F, -0.25F, -0.50F, -0.25F, 0.00F, 0.00F,
+                -0.25F, 0.25F, 0.00F}),
+        genre_curve(EqualizerGenre::ambient,
+            {0.50F, 0.75F, 1.00F, 1.00F, 0.75F, 0.50F, 0.25F, 0.00F, -0.25F, -0.25F, -0.50F, -0.50F,
+                -0.25F, 0.50F, 0.75F}),
     };
     return curves;
 }

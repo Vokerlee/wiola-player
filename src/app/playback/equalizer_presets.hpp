@@ -49,8 +49,9 @@ enum class EqualizerGenre {
 
 /// Read-only starting curves. Applying one replaces manual bands in the displayed route only.
 struct GenreEqualizerPreset {
+    static constexpr std::size_t band_count{15};
     EqualizerGenre genre;
-    std::array<audio::EqualizerBand, 6> bands;
+    std::array<audio::EqualizerBand, band_count> bands;
 
     [[nodiscard]] audio::EqualizerProgram apply_to(audio::EqualizerProgram route) const noexcept;
     [[nodiscard]] bool matches(const audio::EqualizerProgram& route) const noexcept;

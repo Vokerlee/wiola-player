@@ -45,7 +45,7 @@ TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBa
         const auto applied = genre.apply_to(original);
         EXPECT_TRUE(applied.valid(12));
         EXPECT_TRUE(genre.matches(applied));
-        EXPECT_EQ(applied.count, 6U);
+        EXPECT_EQ(applied.count, 15U);
         EXPECT_EQ(applied.tones, original.tones);
         EXPECT_EQ(applied.enabled, original.enabled);
         EXPECT_EQ(applied.independent, original.independent);
@@ -62,6 +62,36 @@ TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBa
         auto edited = applied;
         edited.bands[0].gain_db += .1F;
         EXPECT_FALSE(genre.matches(edited));
+    }
+}
+
+TEST(EqualizerPresets, DenseGenreBandsCoverTheAudibleRangeWithoutExcessiveOverlap)
+{
+    for (const auto& genre : app::genre_equalizer_presets()) {
+        const auto curve = genre.apply_to({});
+        EXPECT_DOUBLE_EQ(curve.bands.front().frequency.hz(), 25);
+        EXPECT_NEAR(curve.view().back().frequency.hz(), 16127, 1);
+        const auto ratio = std::cbrt(4.0);
+        for (std::size_t band = 1; band < curve.count; ++band) {
+            EXPECT_NEAR(curve.bands[band].frequency.hz() / curve.bands[band - 1].frequency.hz(),
+                ratio, 1e-12);
+            EXPECT_GT(curve.bands[band].quality, 2);
+        }
+        for (const double rate : {44100., 48000., 96000.}) {
+            const pcm::StreamSpec spec{.sample_rate = units::Frequency{rate}};
+            for (int step = 0; step <= 128; ++step) {
+                const units::Frequency frequency{20 * std::pow(1000., step / 128.)};
+                double combined_db{};
+                for (const auto& band : curve.view()) {
+                    const auto response = band.response_db(spec, frequency);
+                    ASSERT_TRUE(response.has_value());
+                    combined_db += *response;
+                }
+                EXPECT_LT(std::abs(combined_db), 5)
+                    << "genre " << static_cast<int>(genre.genre) << " at " << frequency.hz()
+                    << " Hz, " << rate << " Hz sample rate";
+            }
+        }
     }
 }
 
