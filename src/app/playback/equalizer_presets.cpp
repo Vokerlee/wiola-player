@@ -25,6 +25,61 @@
 
 namespace wiola::app {
 
+namespace {
+
+constexpr GenreEqualizerPreset genre_curve(EqualizerGenre genre, std::array<float, 6> gains)
+{
+    constexpr std::array frequencies{80., 250., 1000., 3000., 6000., 10000.};
+    GenreEqualizerPreset preset{.genre = genre, .bands = {}};
+    for (std::size_t index = 0; index < gains.size(); ++index) {
+        const auto kind = index == 0    ? audio::FilterKind::low_shelf
+            : index == gains.size() - 1 ? audio::FilterKind::high_shelf
+                                        : audio::FilterKind::bell;
+        preset.bands[index] = {.id = {index + 1},
+            .kind = kind,
+            .frequency = units::Frequency{frequencies[index]},
+            .gain_db = gains[index],
+            .quality = .8,
+            .channel = std::nullopt};
+    }
+    return preset;
+}
+
+} // namespace
+
+std::span<const GenreEqualizerPreset> genre_equalizer_presets() noexcept
+{
+    // Broad, restrained listening preferences, not mastering corrections or genre detection.
+    static constexpr std::array curves{
+        genre_curve(EqualizerGenre::pop, {1.5F, -.5F, 0.F, 1.F, .5F, 1.F}),
+        genre_curve(EqualizerGenre::rock, {2.F, -.5F, .5F, 1.5F, -.5F, .5F}),
+        genre_curve(EqualizerGenre::metal, {1.5F, -1.F, .5F, 1.F, -1.5F, 0.F}),
+        genre_curve(EqualizerGenre::hip_hop, {3.F, .5F, -.5F, 1.F, 0.F, .5F}),
+        genre_curve(EqualizerGenre::electronic, {2.5F, -.5F, -.5F, .5F, .5F, 1.5F}),
+        genre_curve(EqualizerGenre::dance, {3.F, -1.F, -.5F, 1.F, 1.F, 1.F}),
+        genre_curve(EqualizerGenre::jazz, {.5F, .5F, 0.F, .5F, -.5F, .5F}),
+        genre_curve(EqualizerGenre::classical, {.5F, 0.F, 0.F, 0.F, .5F, 1.F}),
+        genre_curve(EqualizerGenre::acoustic, {0.F, -.5F, .5F, 1.F, 0.F, 1.F}),
+        genre_curve(EqualizerGenre::soul, {1.5F, .5F, .5F, .5F, -.5F, 0.F}),
+        genre_curve(EqualizerGenre::reggae, {3.F, 1.F, -.5F, 0.F, -.5F, .5F}),
+        genre_curve(EqualizerGenre::ambient, {1.F, .5F, -.5F, -.5F, -.5F, 1.F}),
+    };
+    return curves;
+}
+
+audio::EqualizerProgram GenreEqualizerPreset::apply_to(audio::EqualizerProgram route) const noexcept
+{
+    route.bands = {};
+    std::ranges::copy(bands, route.bands.begin());
+    route.count = bands.size();
+    return route;
+}
+
+bool GenreEqualizerPreset::matches(const audio::EqualizerProgram& route) const noexcept
+{
+    return std::ranges::equal(route.view(), bands);
+}
+
 bool EqualizerPreset::valid(float gain_limit) const noexcept
 {
     const bool named = !name.empty() && name.size() <= 240 &&

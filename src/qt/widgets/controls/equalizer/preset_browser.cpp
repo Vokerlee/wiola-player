@@ -34,10 +34,60 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <exception>
 #include <utility>
 
 namespace wiola::gui {
+
+namespace {
+
+constexpr int genre_role = Qt::UserRole + 1;
+
+QString genre_name(app::EqualizerGenre genre)
+{
+    switch (genre) {
+    case app::EqualizerGenre::pop:
+        return Text::tr("Pop");
+    case app::EqualizerGenre::rock:
+        return Text::tr("Rock");
+    case app::EqualizerGenre::metal:
+        return Text::tr("Metal");
+    case app::EqualizerGenre::hip_hop:
+        return Text::tr("Hip-hop");
+    case app::EqualizerGenre::electronic:
+        return Text::tr("Electronic");
+    case app::EqualizerGenre::dance:
+        return Text::tr("Dance");
+    case app::EqualizerGenre::jazz:
+        return Text::tr("Jazz");
+    case app::EqualizerGenre::classical:
+        return Text::tr("Classical");
+    case app::EqualizerGenre::acoustic:
+        return Text::tr("Acoustic");
+    case app::EqualizerGenre::soul:
+        return Text::tr("R&B / Soul");
+    case app::EqualizerGenre::reggae:
+        return Text::tr("Reggae");
+    case app::EqualizerGenre::ambient:
+        return Text::tr("Ambient");
+    }
+    return {};
+}
+
+const app::GenreEqualizerPreset* selected_genre(const QComboBox& picker)
+{
+    const auto value = picker.currentData(genre_role);
+    if (!value.isValid())
+        return nullptr;
+
+    const auto genres = app::genre_equalizer_presets();
+    const auto found = std::ranges::find(genres, static_cast<app::EqualizerGenre>(value.toInt()),
+        &app::GenreEqualizerPreset::genre);
+    return found == genres.end() ? nullptr : &*found;
+}
+
+} // namespace
 
 EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, QWidget* parent)
     : QWidget{parent}
@@ -55,6 +105,10 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     presets_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     presets_->setMinimumContentsLength(12);
     name_->setMaxLength(80);
+    Text::bind(*presets_, &QWidget::setToolTip, [] {
+        return Text::tr("Genre presets are starting points. Adjust any band or use Undo. "
+                        "Tone controls, other channels and listening options are kept.");
+    });
     Text::bind(*name_, &QLineEdit::setPlaceholderText, [] { return Text::tr("Name this sound…"); });
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 0, 0, 0);
@@ -135,6 +189,15 @@ void EqualizerPresetBrowser::refresh()
     presets_->clear();
     presets_->addItem(Text::tr("Custom sound"));
     presets_->addItem(Text::tr("Flat"));
+    const auto route = control_.program();
+    int current_index = route.count == 0 ? 1 : 0;
+    for (const auto& genre : app::genre_equalizer_presets()) {
+        presets_->addItem(genre_name(genre.genre));
+        const auto index = presets_->count() - 1;
+        presets_->setItemData(index, static_cast<int>(genre.genre), genre_role);
+        if (genre.matches(route))
+            current_index = index;
+    }
     if (const auto* library = control_.presets()) {
         for (const auto& preset : library->values()) {
             auto label = QString::fromStdString(preset.name);
@@ -149,7 +212,6 @@ void EqualizerPresetBrowser::refresh()
     const auto& current =
         control_.workspace().modes[static_cast<std::size_t>(control_.mode())].program();
     const bool matches = saved_preset && *saved_preset->program == current;
-    int current_index = current.count == 0 ? 1 : 0;
     if (matches && index >= 0)
         current_index = index;
     presets_->setCurrentIndex(current_index);
@@ -175,8 +237,15 @@ void EqualizerPresetBrowser::load(int index)
             ));
             return;
         }
-        const audio::EqualizerProgram flat;
-        if (!control_.load_preset(preset ? *preset->program : flat)) {
+        bool accepted;
+        if (const auto* genre = selected_genre(*presets_)) {
+            control_.finish_edit();
+            accepted = control_.apply_program(genre->apply_to(control_.program()));
+        } else {
+            const audio::EqualizerProgram flat;
+            accepted = control_.load_preset(preset ? *preset->program : flat);
+        }
+        if (!accepted) {
             emit message(Text::tr("Could not apply this preset. The current sound is kept."));
             return;
         }

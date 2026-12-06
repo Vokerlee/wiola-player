@@ -2463,5 +2463,57 @@
         <source>%1 Hz</source>
         <translation>%1 Гц</translation>
     </message>
+    <message>
+        <source>Pop</source>
+        <translation>Поп</translation>
+    </message>
+    <message>
+        <source>Rock</source>
+        <translation>Рок</translation>
+    </message>
+    <message>
+        <source>Metal</source>
+        <translation>Метал</translation>
+    </message>
+    <message>
+        <source>Hip-hop</source>
+        <translation>Хип-хоп</translation>
+    </message>
+    <message>
+        <source>Electronic</source>
+        <translation>Электронная музыка</translation>
+    </message>
+    <message>
+        <source>Dance</source>
+        <translation>Танцевальная музыка</translation>
+    </message>
+    <message>
+        <source>Jazz</source>
+        <translation>Джаз</translation>
+    </message>
+    <message>
+        <source>Classical</source>
+        <translation>Классика</translation>
+    </message>
+    <message>
+        <source>Acoustic</source>
+        <translation>Акустика</translation>
+    </message>
+    <message>
+        <source>R&amp;B / Soul</source>
+        <translation>R&amp;B / Соул</translation>
+    </message>
+    <message>
+        <source>Reggae</source>
+        <translation>Регги</translation>
+    </message>
+    <message>
+        <source>Ambient</source>
+        <translation>Эмбиент</translation>
+    </message>
+    <message>
+        <source>Genre presets are starting points. Adjust any band or use Undo. Tone controls, other channels and listening options are kept.</source>
+        <translation>Жанровые пресеты — отправная точка. Настройте любую полосу или отмените изменения. Тембр, другие каналы и параметры прослушивания сохраняются.</translation>
+    </message>
 </context>
 </TS>

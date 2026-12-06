@@ -806,6 +806,91 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     EXPECT_TRUE(find<QLabel>(dj, "djStatus")->text().contains("Undo"));
 }
 
+TEST_F(EqualizerUi, GenrePickerIsOptInUndoableAndKeepsToneChannelsAndListeningOptions)
+{
+    auto route = control.program();
+    route.tones.bass = 1.5F;
+    ASSERT_TRUE(control.apply_program(route));
+    ASSERT_TRUE(control.set_independent(true));
+    control.select_channel(1);
+    control.set_enabled(false);
+    ASSERT_TRUE(control.set_options(false, false));
+    const auto initial = control.workspace();
+    const auto other_channel = playback.equalizer_program();
+    const auto initial_filters = filters.settings();
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    EXPECT_EQ(control.workspace(), initial);
+    EXPECT_TRUE(presets.values().empty());
+
+    for (const auto* title : {"Pop", "Rock", "Metal", "Hip-hop", "Electronic", "Dance", "Jazz",
+             "Classical", "Acoustic", "R&B / Soul", "Reggae", "Ambient"}) {
+        const auto index = picker->findText(title);
+        ASSERT_GE(index, 2) << title;
+        const auto before = control.workspace();
+        const auto previous_route = control.program();
+        picker->setCurrentIndex(index);
+        ASSERT_TRUE(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, index)));
+        EXPECT_EQ(control.program().count, 6U) << title;
+        EXPECT_EQ(control.program().tones, route.tones) << title;
+        EXPECT_FALSE(control.enabled()) << title;
+        EXPECT_TRUE(control.independent()) << title;
+        EXPECT_EQ(control.channel(), 1U) << title;
+        EXPECT_EQ(control.workspace().preserve_volume, before.preserve_volume);
+        EXPECT_EQ(control.workspace().match_loudness, before.match_loudness);
+        EXPECT_EQ(picker->currentText(), title);
+        EXPECT_FALSE(find<QPushButton>(panel, "equalizerDeletePreset")->isEnabled());
+        EXPECT_FALSE(find<QPushButton>(panel, "equalizerRenamePreset")->isEnabled());
+
+        ASSERT_TRUE(control.undo());
+        EXPECT_EQ(control.program(), previous_route);
+        ASSERT_TRUE(control.redo());
+        EXPECT_EQ(control.program().count, 6U);
+    }
+    for (const auto& band : other_channel.view()) {
+        if (band.channel == 0) {
+            const auto full = playback.equalizer_program();
+            EXPECT_NE(std::ranges::find(full.view(), band), full.view().end());
+        }
+    }
+    const auto current_mode = static_cast<std::size_t>(control.mode());
+    for (std::size_t mode = 0; mode < initial.modes.size(); ++mode) {
+        if (mode != current_mode)
+            EXPECT_EQ(control.workspace().modes[mode], initial.modes[mode]);
+    }
+    EXPECT_EQ(filters.settings(), initial_filters);
+    EXPECT_TRUE(presets.values().empty());
+}
+
+TEST_F(EqualizerUi, GenreNamesTranslateAndUserCopiesRemainIndependentlyEditable)
+{
+    Localization language{settings, {"en"}};
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    picker->setCurrentIndex(picker->findText("Rock"));
+    ASSERT_TRUE(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, picker->currentIndex())));
+    auto* name = find<QLineEdit>(panel, "equalizerPresetName");
+    name->setText("Rock");
+    find<QPushButton>(panel, "equalizerSavePreset")->click();
+    ASSERT_NE(presets.find("Rock"), nullptr);
+    EXPECT_EQ(picker->currentData().toString(), "Rock");
+    EXPECT_TRUE(find<QPushButton>(panel, "equalizerRenamePreset")->isEnabled());
+
+    const auto before = control.workspace();
+    ASSERT_EQ(language.select("ru"), LanguageError::none);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_GE(picker->findText(QString::fromUtf8("Рок")), 2);
+    EXPECT_GE(picker->findText(QString::fromUtf8("Классика")), 2);
+    EXPECT_EQ(picker->currentData().toString(), "Rock");
+    find<QPushButton>(panel, "equalizerDeletePreset")->click();
+    EXPECT_TRUE(presets.values().empty());
+    EXPECT_GE(picker->findText(QString::fromUtf8("Рок")), 2);
+    EXPECT_EQ(control.workspace(), before);
+}
+
 TEST_F(EqualizerUi, PresetPickerSavesCopiesRenamesLoadsAndDeletesWithoutTouchingOtherSounds)
 {
     EqualizerPanel panel{control, nullptr};
