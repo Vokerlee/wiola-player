@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
 
 using namespace wiola;
@@ -24,6 +27,42 @@ struct Store final : app::EqualizerPresetStore {
 app::EqualizerPreset preset(std::string name)
 {
     return {.name = std::move(name), .program = std::make_shared<const audio::EqualizerProgram>()};
+}
+
+TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
+{
+    const auto genres = app::genre_equalizer_presets();
+    ASSERT_EQ(genres.size(), 12U);
+    audio::EqualizerProgram original;
+    original.enabled = false;
+    original.tones = {.bass = 2.F, .warmth = -1.F, .brightness = .5F};
+    original.count = 1;
+    original.bands[0].gain_db = 4.F;
+
+    for (const auto& genre : genres) {
+        EXPECT_EQ(std::ranges::count(genres, genre.genre, &app::GenreEqualizerPreset::genre), 1);
+        EXPECT_FALSE(genre.matches(original));
+        const auto applied = genre.apply_to(original);
+        EXPECT_TRUE(applied.valid(12));
+        EXPECT_TRUE(genre.matches(applied));
+        EXPECT_EQ(applied.count, 6U);
+        EXPECT_EQ(applied.tones, original.tones);
+        EXPECT_EQ(applied.enabled, original.enabled);
+        EXPECT_EQ(applied.independent, original.independent);
+
+        for (const auto& band : applied.view()) {
+            EXPECT_LE(std::abs(band.gain_db), 3.F);
+            EXPECT_FALSE(band.channel);
+            EXPECT_EQ(std::ranges::count(applied.view(), band.id, &audio::EqualizerBand::id), 1);
+            EXPECT_TRUE(band.response_db({}, band.frequency).has_value());
+        }
+        for (const auto& other : genres)
+            EXPECT_EQ(other.matches(applied), other.genre == genre.genre);
+
+        auto edited = applied;
+        edited.bands[0].gain_db += .1F;
+        EXPECT_FALSE(genre.matches(edited));
+    }
 }
 
 TEST(EqualizerPresets, OwnedLibrarySupportsSaveRenameDuplicateDeleteAndRestart)

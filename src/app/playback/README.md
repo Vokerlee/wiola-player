@@ -141,3 +141,39 @@ disabling it stops the worker and ramps comparison attenuation back to unity.
 The independently retained [sound-tools control](sound_tools/README.md) connects listening
 filters and their own persistence port. The processing composition places that stage before
 comparison capture and EQ; it does not change the playback kernel or its driver contracts.
+
+### Genre starting curves
+
+`genre_equalizer_presets()` exposes twelve immutable, portable listening curves alongside
+(the separately persisted) user preset library. Curves are data in the application layer;
+translated names and picker behavior belong to the frontend. Catalog access never writes
+settings, installs saved presets or changes defaults. A user can save a modified copy under
+any name without modifying the catalog.
+
+Each curve uses a low shelf at 80 Hz, bells at 250 Hz, 1 kHz, 3 kHz and 6 kHz, and a high shelf
+at 10 kHz, all with Q = 0.8. The gains below are dB in that order. The existing biquad cascade
+implements them; [processing formulas](../../audio/processing/README.md) remain unchanged.
+These restrained preferences are starting points, not universal mastering corrections or
+automatic genre detection. Recordings, speakers and taste determine whether a curve helps.
+
+| Genre | 80 Hz | 250 Hz | 1 kHz | 3 kHz | 6 kHz | 10 kHz |
+|---|---:|---:|---:|---:|---:|---:|
+| Pop | 1.5 | -0.5 | 0 | 1 | 0.5 | 1 |
+| Rock | 2 | -0.5 | 0.5 | 1.5 | -0.5 | 0.5 |
+| Metal | 1.5 | -1 | 0.5 | 1 | -1.5 | 0 |
+| Hip-hop | 3 | 0.5 | -0.5 | 1 | 0 | 0.5 |
+| Electronic | 2.5 | -0.5 | -0.5 | 0.5 | 0.5 | 1.5 |
+| Dance | 3 | -1 | -0.5 | 1 | 1 | 1 |
+| Jazz | 0.5 | 0.5 | 0 | 0.5 | -0.5 | 0.5 |
+| Classical | 0.5 | 0 | 0 | 0 | 0.5 | 1 |
+| Acoustic | 0 | -0.5 | 0.5 | 1 | 0 | 1 |
+| R&B / Soul | 1.5 | 0.5 | 0.5 | 0.5 | -0.5 | 0 |
+| Reggae | 3 | 1 | -0.5 | 0 | -0.5 | 0.5 |
+| Ambient | 1 | 0.5 | -0.5 | -0.5 | -0.5 | 1 |
+
+Applying a genre replaces only the displayed route's manual bands through `apply_program`;
+tone, EQ bypass, other speakers, other audio modes, the other A/B version, loudness options
+and additional filters are kept. Normal settings persistence and undo/redo apply. Genre
+recognition compares bands only, so adjusting independent tone faders keeps the genre name;
+editing a manual band changes the picker to Custom sound. Existing saved presets still load
+their complete authored program through their original contract.

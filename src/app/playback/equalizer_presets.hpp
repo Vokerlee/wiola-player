@@ -22,13 +22,41 @@
 
 #include <wiola/audio/equalizer_settings.hpp>
 
+#include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace wiola::app {
+
+enum class EqualizerGenre {
+    pop,
+    rock,
+    metal,
+    hip_hop,
+    electronic,
+    dance,
+    jazz,
+    classical,
+    acoustic,
+    soul,
+    reggae,
+    ambient,
+};
+
+/// Read-only starting curves. Applying one replaces manual bands in the displayed route only.
+struct GenreEqualizerPreset {
+    EqualizerGenre genre;
+    std::array<audio::EqualizerBand, 6> bands;
+
+    [[nodiscard]] audio::EqualizerProgram apply_to(audio::EqualizerProgram route) const noexcept;
+    [[nodiscard]] bool matches(const audio::EqualizerProgram& route) const noexcept;
+};
+
+[[nodiscard]] std::span<const GenreEqualizerPreset> genre_equalizer_presets() noexcept;
 
 struct EqualizerPreset {
     std::string name;
