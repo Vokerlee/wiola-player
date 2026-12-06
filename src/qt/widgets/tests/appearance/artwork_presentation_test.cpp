@@ -146,6 +146,37 @@ TEST(ArtworkPresentation, LargerDpiRequestsReDecodeInsteadOfEnlargingAnOldThumbn
     EXPECT_EQ(service.statistics().decodes, 2);
 }
 
+TEST(ArtworkPresentation, JpegThumbnailsRetainAspectDpiAndOriginalPixelLimits)
+{
+    QImage pixels{1024, 512, QImage::Format_RGB32};
+    pixels.fill(Qt::red);
+    QByteArray data;
+    QBuffer buffer{&data};
+    ASSERT_TRUE(buffer.open(QIODevice::WriteOnly));
+    ASSERT_TRUE(pixels.save(&buffer, "JPEG"));
+    auto artwork = std::make_shared<wiola::media::Artwork>();
+    artwork->data.assign(reinterpret_cast<const std::byte*>(data.data()),
+        reinterpret_cast<const std::byte*>(data.data() + data.size()));
+    artwork->content_id = wiola::media::artwork_content_id(*artwork);
+    QWidget widget;
+    const wiola::library::MediaId id{"jpeg"};
+    wiola::gui::ArtworkPresentationService service{{.decode_size = 64}};
+    const auto small = service.cover(widget, id, artwork, {.cover_size = 32, .dpr = 1});
+    EXPECT_EQ(small.size(), QSize(32, 16));
+    EXPECT_EQ(service.statistics().decodes, 1);
+    EXPECT_LE(service.statistics().decoded_bytes, 64U * 32 * 4);
+    EXPECT_GT(small.toImage().pixelColor(0, 0).red(), 240);
+    const auto large = service.cover(widget, id, artwork, {.cover_size = 96, .dpr = 2});
+    EXPECT_EQ(large.size(), QSize(192, 96));
+    EXPECT_EQ(large.devicePixelRatioF(), 2);
+    EXPECT_EQ(service.statistics().decodes, 2);
+    EXPECT_GT(large.toImage().pixelColor(0, 0).red(), 240);
+
+    wiola::gui::ArtworkPresentationService limited{{.max_pixels = 1024}};
+    static_cast<void>(limited.cover(widget, id, artwork));
+    EXPECT_EQ(limited.statistics().decoded_bytes, 0);
+}
+
 TEST(ArtworkPresentation, DecodedImageBudgetEvictsOldContentBeforeAcceptingNewArtwork)
 {
     QWidget widget;

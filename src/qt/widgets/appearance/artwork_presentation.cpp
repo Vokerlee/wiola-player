@@ -23,6 +23,7 @@
 
 #include <QApplication>
 #include <QBuffer>
+#include <QImageIOHandler>
 #include <QImageReader>
 #include <QPainter>
 #include <QThread>
@@ -182,6 +183,12 @@ QPixmap ArtworkPresentationService::cover(const QWidget& styled, const library::
                         static_cast<std::uint64_t>(dimensions.height()) <=
                     policy_.max_pixels) {
                 const int size = std::max(policy_.decode_size, physical);
+                // Scaled PNG reads measured slower than the bounded fallback renderer.
+                // JPEG supports reduced decoding rather than a full-resolution image first.
+                if (reader.format() == "jpeg" &&
+                    reader.supportsOption(QImageIOHandler::ScaledSize) &&
+                    std::max(dimensions.width(), dimensions.height()) > size)
+                    reader.setScaledSize(dimensions.scaled(size, size, Qt::KeepAspectRatio));
 
                 decoded = reader.read();
 
