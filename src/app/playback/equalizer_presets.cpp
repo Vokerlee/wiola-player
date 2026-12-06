@@ -168,4 +168,21 @@ bool EqualizerPresets::remove(std::string_view name)
     return commit(std::move(proposed));
 }
 
+bool EqualizerPresets::move(std::string_view name, std::size_t position)
+{
+    const auto found = std::ranges::find(values_, name, &EqualizerPreset::name);
+    if (found == values_.end() || position >= values_.size())
+        return false;
+
+    const auto previous = static_cast<std::size_t>(found - values_.begin());
+    if (previous == position)
+        return true;
+
+    auto proposed = values_;
+    auto moved = std::move(proposed[previous]);
+    proposed.erase(proposed.begin() + static_cast<std::ptrdiff_t>(previous));
+    proposed.insert(proposed.begin() + static_cast<std::ptrdiff_t>(position), std::move(moved));
+    return commit(std::move(proposed));
+}
+
 } // namespace wiola::app

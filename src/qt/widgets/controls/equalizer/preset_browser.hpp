@@ -26,11 +26,13 @@
 
 #include <QWidget>
 
+#include <cstddef>
 #include <string>
 
 class QComboBox;
 class QDialog;
 class QLineEdit;
+class QListWidget;
 class QPushButton;
 
 namespace wiola::gui {
@@ -54,6 +56,13 @@ private:
     void save();
     void rename();
     void remove();
+    void refresh_library();
+    void refresh_management_actions();
+    [[nodiscard]] std::string managed_name() const;
+    bool select_managed(const std::string& name);
+    void move_selected(int offset);
+    [[nodiscard]] bool reorder(const std::string& name, std::size_t position);
+    void show_context_menu(const QPoint& position);
     void import_file();
     void export_file();
     [[nodiscard]] std::string selected_name() const;
@@ -63,6 +72,9 @@ private:
     QDialog* details_;
     QComboBox* presets_;
     QLineEdit* name_;
+    QListWidget* saved_;
+    QPushButton* move_up_;
+    QPushButton* move_down_;
     QPushButton* rename_;
     QPushButton* remove_;
 };

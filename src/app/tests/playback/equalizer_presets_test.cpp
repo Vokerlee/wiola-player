@@ -86,6 +86,28 @@ TEST(EqualizerPresets, OwnedLibrarySupportsSaveRenameDuplicateDeleteAndRestart)
     EXPECT_EQ(restored.values()[0].program, copy.program);
 }
 
+TEST(EqualizerPresets, ReorderingPersistsAndInvalidOrFailedMovesKeepTheAcceptedOrder)
+{
+    Store store;
+    store.values = {preset("A"), preset("B"), preset("C")};
+    app::EqualizerPresets library{store, 12};
+    EXPECT_TRUE(library.move("C", 0));
+    EXPECT_EQ(library.values()[0].name, "C");
+    EXPECT_EQ(library.values()[1].name, "A");
+    EXPECT_TRUE(library.move("C", 2));
+    EXPECT_EQ(library.values()[0].name, "A");
+    EXPECT_EQ(library.values()[2].name, "C");
+    EXPECT_TRUE(library.move("B", 0));
+    EXPECT_EQ((app::EqualizerPresets{store, 12}.values()[0].name), "B");
+    EXPECT_FALSE(library.move("missing", 0));
+    EXPECT_FALSE(library.move("A", 3));
+    store.fail = true;
+    EXPECT_TRUE(library.move("B", 0));
+    EXPECT_FALSE(library.move("B", 2));
+    EXPECT_EQ(library.values()[0].name, "B");
+    EXPECT_EQ(store.values[0].name, "B");
+}
+
 TEST(EqualizerPresets, InvalidDataAndFailedSavingNeverReplaceTheLibrary)
 {
     Store store;
