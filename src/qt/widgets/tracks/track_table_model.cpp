@@ -553,6 +553,29 @@ void TrackTableModel::reconcile_rows(std::vector<TrackRow> next)
 {
     ++statistics_.commits;
 
+    const bool same_order =
+        std::ranges::equal(rows_, next, [](const auto& a, const auto& b) { return a.id == b.id; });
+    if (same_order) {
+        update_visible_values(next);
+        return;
+    }
+
+    if (rows_.empty()) {
+        beginInsertRows({}, 0, static_cast<int>(next.size()) - 1);
+        rows_ = std::move(next);
+        rebuild_row_index();
+        endInsertRows();
+        return;
+    }
+
+    if (next.empty()) {
+        beginRemoveRows({}, 0, static_cast<int>(rows_.size()) - 1);
+        rows_.clear();
+        row_index_.clear();
+        endRemoveRows();
+        return;
+    }
+
     std::map<TrackRowId, std::size_t> positions;
 
     for (std::size_t i = 0; i < next.size(); ++i)
@@ -660,11 +683,16 @@ void TrackTableModel::reconcile_rows(std::vector<TrackRow> next)
         emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
     }
 
-    for (std::size_t i = 0; i < next.size(); ++i) {
-        if (rows_[i] == next[i])
+    update_visible_values(next);
+}
+
+void TrackTableModel::update_visible_values(std::vector<TrackRow>& values)
+{
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (rows_[i] == values[i])
             continue;
 
-        rows_[i] = std::move(next[i]);
+        rows_[i] = std::move(values[i]);
 
         emit dataChanged(index(static_cast<int>(i), 0),
             index(static_cast<int>(i), columnCount() - 1));

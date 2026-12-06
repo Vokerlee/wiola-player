@@ -185,6 +185,40 @@ TEST_F(TrackTableModelTest, ChangesOnlyTheRowWhoseMetadataChanged)
     EXPECT_EQ(model.data(model.index(1, 1), Qt::DisplayRole).toString(), "new title");
 }
 
+TEST_F(TrackTableModelTest, FilteredValueUpdatesKeepIndexesAndClearingInvalidatesThem)
+{
+    using namespace wiola;
+    gui::TrackTableModel model{styled};
+    QAbstractItemModelTester contract{&model,
+        QAbstractItemModelTester::FailureReportingMode::Fatal};
+    std::vector<gui::TrackRow> rows(3);
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        rows[index].id = engine::QueueEntryId{index + 1};
+        rows[index].metadata.title = index < 2 ? "Keep" : "Hidden";
+    }
+    model.show_rows(rows);
+    gui::TrackViewState state;
+    state.query.title = "Keep";
+    ASSERT_TRUE(model.set_view_state(state));
+    ASSERT_EQ(model.rowCount(), 2);
+    QPersistentModelIndex retained = model.index(0, gui::StandardTrackColumn::album);
+    const auto identity = model.row_id(retained);
+    QSignalSpy layout{&model, &QAbstractItemModel::layoutChanged};
+    QSignalSpy changed{&model, &QAbstractItemModel::dataChanged};
+
+    rows[0].metadata.album = "Changed";
+    model.show_rows(rows);
+    EXPECT_TRUE(retained.isValid());
+    EXPECT_EQ(model.row_id(retained), identity);
+    EXPECT_EQ(retained.data().toString(), "Changed");
+    EXPECT_EQ(changed.count(), 1);
+    EXPECT_EQ(layout.count(), 0);
+
+    model.show_rows({});
+    EXPECT_EQ(model.rowCount(), 0);
+    EXPECT_FALSE(retained.isValid());
+}
+
 TEST_F(TrackTableModelTest, AddressesRowsByStableTrackIdentity)
 {
     wiola::gui::TrackTableModel model{styled};
