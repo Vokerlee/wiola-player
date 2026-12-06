@@ -34,8 +34,10 @@
 #include <wiola/qt/storage/settings.hpp>
 #include <wiola/qt/storage/sound_tools_store.hpp>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -47,6 +49,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QProgressBar>
 #include <QPushButton>
@@ -891,6 +894,98 @@ TEST_F(EqualizerUi, GenreNamesTranslateAndUserCopiesRemainIndependentlyEditable)
     EXPECT_EQ(control.workspace(), before);
 }
 
+TEST_F(EqualizerUi, SavedPresetManagerReordersRenamesAndDeletesWithoutLoadingTheSound)
+{
+    for (const auto* name : {"A", "B", "C"})
+        ASSERT_TRUE(presets.save({.name = name,
+            .program = std::make_shared<const audio::EqualizerProgram>(control.program())}));
+    const auto before = control.workspace();
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    find<QPushButton>(panel, "equalizerManagePresets")->click();
+    auto* list = find<QListWidget>(panel, "equalizerSavedPresetList");
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    ASSERT_TRUE(list->isVisible());
+    ASSERT_EQ(list->count(), 3);
+    list->setCurrentRow(1);
+    find<QPushButton>(panel, "equalizerMovePresetUp")->click();
+    EXPECT_EQ(presets.values()[0].name, "B");
+    EXPECT_LT(picker->findData("B"), picker->findData("A"));
+    find<QPushButton>(panel, "equalizerMovePresetDown")->click();
+    EXPECT_EQ(presets.values()[0].name, "A");
+    EXPECT_EQ(list->currentItem()->text(), "B");
+
+    ASSERT_TRUE(list->model()->moveRow({}, 0, {}, 3));
+    ASSERT_TRUE(await_gui([&] { return presets.values().back().name == "A"; }));
+    app::EqualizerPresets restored{writer, 12};
+    EXPECT_EQ(restored.values()[0].name, "B");
+    EXPECT_EQ(restored.values()[1].name, "C");
+    EXPECT_EQ(restored.values()[2].name, "A");
+    list->setCurrentRow(0);
+    find<QLineEdit>(panel, "equalizerPresetName")->setText("Bee");
+    find<QPushButton>(panel, "equalizerRenamePreset")->click();
+    EXPECT_EQ(presets.values()[0].name, "Bee");
+    find<QPushButton>(panel, "equalizerDeletePreset")->click();
+    EXPECT_EQ(presets.values()[0].name, "C");
+    EXPECT_EQ(control.workspace(), before);
+}
+
+TEST_F(EqualizerUi, PickerContextActionsManageSavedEntriesButNeverBuiltInCurves)
+{
+    for (const auto* name : {"A", "B"})
+        ASSERT_TRUE(presets.save({.name = name,
+            .program = std::make_shared<const audio::EqualizerProgram>(control.program())}));
+    EqualizerPanel panel{control, nullptr};
+    panel.show();
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    const auto before = control.workspace();
+    const auto open_menu = [&](int row) {
+        picker->showPopup();
+        const auto index = picker->model()->index(row, 0);
+        picker->view()->scrollTo(index);
+        QCoreApplication::processEvents();
+        auto* viewport = picker->view()->viewport();
+        const auto point = picker->view()->visualRect(index).center();
+        QContextMenuEvent request{QContextMenuEvent::Mouse, point, viewport->mapToGlobal(point)};
+        QCoreApplication::sendEvent(viewport, &request);
+    };
+    open_menu(picker->findData("B"));
+    ASSERT_TRUE(await_gui([&] {
+        return panel.findChild<QMenu*>("equalizerPresetMenu") != nullptr;
+    }));
+    auto* menu = panel.findChild<QMenu*>("equalizerPresetMenu");
+    auto* up = menu->findChild<QAction*>("presetMoveUp");
+    ASSERT_NE(up, nullptr);
+    up->trigger();
+    menu->close();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT_EQ(presets.values()[0].name, "B");
+
+    open_menu(picker->findData("B"));
+    ASSERT_TRUE(await_gui([&] {
+        return panel.findChild<QMenu*>("equalizerPresetMenu") != nullptr;
+    }));
+    menu = panel.findChild<QMenu*>("equalizerPresetMenu");
+    menu->findChild<QAction*>("presetMoveDown")->trigger();
+    menu->close();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT_EQ(presets.values()[0].name, "A");
+
+    open_menu(picker->findData("A"));
+    ASSERT_TRUE(await_gui([&] {
+        return panel.findChild<QMenu*>("equalizerPresetMenu") != nullptr;
+    }));
+    menu = panel.findChild<QMenu*>("equalizerPresetMenu");
+    menu->findChild<QAction*>("presetRemove")->trigger();
+    menu->close();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT_EQ(presets.find("A"), nullptr);
+    open_menu(picker->findText("Rock"));
+    EXPECT_EQ(panel.findChild<QMenu*>("equalizerPresetMenu"), nullptr);
+    picker->hidePopup();
+    EXPECT_EQ(control.workspace(), before);
+}
+
 TEST_F(EqualizerUi, PresetPickerSavesCopiesRenamesLoadsAndDeletesWithoutTouchingOtherSounds)
 {
     EqualizerPanel panel{control, nullptr};
@@ -1360,6 +1455,27 @@ public:
 
 } // namespace
 
+TEST_F(EqualizerUi, FailedPresetOrderingRestoresBothListAndPickerWithoutAudioEdits)
+{
+    PresetWriteFailureStore store;
+    for (const auto* name : {"A", "B"})
+        store.values.push_back({.name = name,
+            .program = std::make_shared<const audio::EqualizerProgram>(control.program())});
+    app::EqualizerPresets library{store, 12};
+    app::EqualizerControl editing{playback, writer, &library};
+    EqualizerPanel panel{editing, nullptr};
+    panel.show();
+    find<QPushButton>(panel, "equalizerManagePresets")->click();
+    auto* list = find<QListWidget>(panel, "equalizerSavedPresetList");
+    const auto before = editing.workspace();
+    store.fail = true;
+    find<QPushButton>(panel, "equalizerMovePresetDown")->click();
+    EXPECT_EQ(library.values()[0].name, "A");
+    EXPECT_EQ(list->item(0)->text(), "A");
+    EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Could not save"));
+    EXPECT_EQ(editing.workspace(), before);
+}
+
 TEST_F(EqualizerUi, PresetPersistenceExceptionsKeepThePreviousLibraryAndSound)
 {
     PresetWriteFailureStore store;
@@ -1448,9 +1564,12 @@ TEST_F(EqualizerUi, InvalidPresetImportsAndCancelledExportsKeepTheWorkingSound)
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
     auto* status = find<QLabel>(panel, "equalizerStatus");
     const auto before = editing.workspace();
+    auto* saved = find<QListWidget>(panel, "equalizerSavedPresetList");
+    saved->setCurrentRow(-1);
     find<QPushButton>(panel, "equalizerExportPreset")->click();
     EXPECT_TRUE(status->text().contains("Select a saved preset"));
     choice->setCurrentIndex(choice->findData("Original"));
+    saved->setCurrentRow(0);
     {
         wiola::testing::ModalAnswer<QFileDialog> cancel{[](auto& dialog) { dialog.reject(); }};
         find<QPushButton>(panel, "equalizerExportPreset")->click();

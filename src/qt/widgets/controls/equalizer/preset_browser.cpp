@@ -23,15 +23,21 @@
 #include <qt/localization/text.hpp>
 #include <wiola/qt/storage/equalizer_preset_file.hpp>
 
+#include <QAbstractItemView>
+#include <QAction>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QHideEvent>
+#include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -95,10 +101,20 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     , details_{new QDialog{this}}
     , presets_{new QComboBox{this}}
     , name_{new QLineEdit{this}}
+    , saved_{new QListWidget{this}}
+    , move_up_{Text::make<QPushButton>(this, [] { return Text::tr("Move up"); })}
+    , move_down_{Text::make<QPushButton>(this, [] { return Text::tr("Move down"); })}
     , rename_{Text::make<QPushButton>(this, [] { return Text::tr("Rename"); })}
     , remove_{Text::make<QPushButton>(this, [] { return Text::tr("Delete preset"); })}
 {
     presets_->setObjectName("equalizerPresets");
+    saved_->setObjectName("equalizerSavedPresetList");
+    saved_->setProperty("appearanceRole", "presetList");
+    move_up_->setObjectName("equalizerMovePresetUp");
+    move_down_->setObjectName("equalizerMovePresetDown");
+    saved_->setDragDropMode(QAbstractItemView::InternalMove);
+    saved_->setDefaultDropAction(Qt::MoveAction);
+    Text::bind(*saved_, &QWidget::setAccessibleName, [] { return Text::tr("Saved presets"); });
     name_->setObjectName("equalizerPresetName");
     rename_->setObjectName("equalizerRenamePreset");
     remove_->setObjectName("equalizerDeletePreset");
@@ -124,15 +140,25 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     details_->setObjectName("equalizerPresetDetails");
     Text::bind(*details_, &QWidget::setWindowTitle, [] { return Text::tr("Saved presets"); });
     auto* editing = new QVBoxLayout{details_};
+    auto* hint = Text::make<QLabel>(details_,
+        [] { return Text::tr("Drag to reorder. Select a preset to rename or delete."); });
+    hint->setWordWrap(true);
+    editing->addWidget(hint);
+    editing->addWidget(saved_, 1);
+    auto* ordering = new QHBoxLayout;
+    ordering->addWidget(move_up_);
+    ordering->addWidget(move_down_);
+    ordering->addStretch();
+    ordering->addWidget(remove_);
+    editing->addLayout(ordering);
     auto* naming = new QHBoxLayout;
     naming->addWidget(name_, 1);
     auto* save = Text::make<QPushButton>(this, [] { return Text::tr("Save current sound"); });
     save->setObjectName("equalizerSavePreset");
+    naming->addWidget(rename_);
     naming->addWidget(save);
     editing->addLayout(naming);
     auto* operations = new QHBoxLayout;
-    operations->addWidget(rename_);
-    operations->addWidget(remove_);
     auto* import = Text::make<QPushButton>(this, [] { return Text::tr("Import…"); });
     auto* export_preset = Text::make<QPushButton>(this, [] { return Text::tr("Export…"); });
     import->setObjectName("equalizerImportPreset");
@@ -142,9 +168,9 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     connect(import, &QPushButton::clicked, this, &EqualizerPresetBrowser::import_file);
     connect(export_preset, &QPushButton::clicked, this, &EqualizerPresetBrowser::export_file);
     operations->addStretch();
-    editing->addLayout(operations);
     auto* close = new QDialogButtonBox{QDialogButtonBox::Close, details_};
-    editing->addWidget(close);
+    operations->addWidget(close);
+    editing->addLayout(operations);
     connect(close, &QDialogButtonBox::rejected, details_, &QDialog::hide);
     connect(manage, &QPushButton::clicked, this, [this] {
         details_->show();
@@ -157,6 +183,24 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
         name_->setFocus();
     });
     connect(presets_, &QComboBox::activated, this, &EqualizerPresetBrowser::load);
+    auto* popup = presets_->view();
+    popup->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(popup, &QWidget::customContextMenuRequested, this,
+        &EqualizerPresetBrowser::show_context_menu);
+    connect(saved_, &QListWidget::currentRowChanged, this, [this] {
+        name_->setText(QString::fromStdString(managed_name()));
+        refresh_management_actions();
+    });
+    connect(move_up_, &QPushButton::clicked, this, [this] { move_selected(-1); });
+    connect(move_down_, &QPushButton::clicked, this, [this] { move_selected(1); });
+    connect(saved_->model(), &QAbstractItemModel::rowsMoved, this,
+        [this](const QModelIndex&, int first, int, const QModelIndex&, int destination) {
+            const auto row = destination > first ? destination - 1 : destination;
+            const auto name = saved_->item(row)->data(Qt::UserRole).toString().toStdString();
+            const bool accepted = reorder(name, static_cast<std::size_t>(row));
+            // Persist now; rebuild only after the native view has finished its drop.
+            QTimer::singleShot(0, this, [this, accepted] { report(accepted); });
+        });
     connect(save, &QPushButton::clicked, this, &EqualizerPresetBrowser::save);
     connect(name_, &QLineEdit::returnPressed, this, &EqualizerPresetBrowser::save);
     connect(rename_, &QPushButton::clicked, this, &EqualizerPresetBrowser::rename);
@@ -215,22 +259,20 @@ void EqualizerPresetBrowser::refresh()
     if (matches && index >= 0)
         current_index = index;
     presets_->setCurrentIndex(current_index);
-    const bool saved = !selected_name().empty();
-    rename_->setEnabled(saved);
-    remove_->setEnabled(saved);
+    refresh_library();
 }
 
 void EqualizerPresetBrowser::load(int index)
 {
-    rename_->setEnabled(!selected_name().empty());
-    remove_->setEnabled(!selected_name().empty());
     if (index == 0)
         return;
     try {
         const auto* library = control_.presets();
         const auto* preset = library ? library->find(selected_name()) : nullptr;
-        if (preset)
+        if (preset) {
+            static_cast<void>(select_managed(preset->name));
             name_->setText(QString::fromStdString(preset->name));
+        }
         if (preset && !preset->supports(control_.mode())) {
             emit message(Text::tr(
                 "This preset is for a different channel layout. The current sound is kept."
@@ -255,6 +297,105 @@ void EqualizerPresetBrowser::load(int index)
         emit changed();
         emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
     }
+}
+
+void EqualizerPresetBrowser::refresh_library()
+{
+    const auto previous_name = managed_name();
+    auto selected = previous_name;
+    if (selected.empty())
+        selected = selected_name();
+    const auto previous_row = saved_->currentRow();
+    const QSignalBlocker block{saved_};
+    saved_->clear();
+    if (const auto* library = control_.presets()) {
+        for (const auto& preset : library->values()) {
+            auto* item = new QListWidgetItem{QString::fromStdString(preset.name), saved_};
+            item->setData(Qt::UserRole, QString::fromStdString(preset.name));
+        }
+    }
+    if (!select_managed(selected) && saved_->count() > 0)
+        saved_->setCurrentRow(std::clamp(previous_row, 0, saved_->count() - 1));
+    if (managed_name() != previous_name)
+        name_->setText(QString::fromStdString(managed_name()));
+    refresh_management_actions();
+}
+
+std::string EqualizerPresetBrowser::managed_name() const
+{
+    const auto* item = saved_->currentItem();
+    return item ? item->data(Qt::UserRole).toString().toStdString() : std::string{};
+}
+
+bool EqualizerPresetBrowser::select_managed(const std::string& name)
+{
+    for (int row = 0; row < saved_->count(); ++row) {
+        if (saved_->item(row)->data(Qt::UserRole).toString().toStdString() == name) {
+            saved_->setCurrentRow(row);
+            return true;
+        }
+    }
+    return false;
+}
+
+void EqualizerPresetBrowser::refresh_management_actions()
+{
+    const bool selected = saved_->currentRow() >= 0;
+    rename_->setEnabled(selected);
+    remove_->setEnabled(selected);
+    move_up_->setEnabled(selected && saved_->currentRow() > 0);
+    move_down_->setEnabled(selected && saved_->currentRow() + 1 < saved_->count());
+}
+
+void EqualizerPresetBrowser::move_selected(int offset)
+{
+    const auto row = saved_->currentRow() + offset;
+    if (row >= 0 && row < saved_->count())
+        report(reorder(managed_name(), static_cast<std::size_t>(row)));
+}
+
+bool EqualizerPresetBrowser::reorder(const std::string& name, std::size_t position)
+{
+    if (auto* library = control_.presets()) {
+        try {
+            return library->move(name, position);
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
+    return false;
+}
+
+void EqualizerPresetBrowser::show_context_menu(const QPoint& position)
+{
+    auto* view = presets_->view();
+    const auto index = view->indexAt(position);
+    const auto name = index.data(Qt::UserRole).toString().toStdString();
+    const auto* library = control_.presets();
+    const auto* preset = library ? library->find(name) : nullptr;
+    if (!preset)
+        return;
+
+    auto* menu = new QMenu{presets_};
+    menu->setObjectName("equalizerPresetMenu");
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    const auto add = [&](const QString& text, const char* key, auto command) {
+        auto* action = menu->addAction(text);
+        action->setObjectName(key);
+        connect(action, &QAction::triggered, this, [this, name, command] {
+            if (select_managed(name))
+                command();
+        });
+        return action;
+    };
+    const auto row = preset - library->values().data();
+    add(Text::tr("Move up"), "presetMoveUp", [this] { move_selected(-1); })->setEnabled(row > 0);
+    add(Text::tr("Move down"), "presetMoveDown", [this] {
+        move_selected(1);
+    })->setEnabled(static_cast<std::size_t>(row + 1) < library->values().size());
+    menu->addSeparator();
+    add(Text::tr("Delete preset"), "presetRemove", [this] { remove(); });
+    menu->popup(view->viewport()->mapToGlobal(position));
 }
 
 void EqualizerPresetBrowser::report(bool accepted)
@@ -282,6 +423,7 @@ void EqualizerPresetBrowser::save()
         report(accepted);
         if (accepted) {
             presets_->setCurrentIndex(presets_->findData(named));
+            static_cast<void>(select_managed(named.toStdString()));
             refresh();
         }
     } catch (const std::exception&) {
@@ -294,10 +436,14 @@ void EqualizerPresetBrowser::rename()
     if (auto* library = control_.presets()) {
         const auto named = name_->text().trimmed();
         try {
-            const bool accepted = library->rename(selected_name(), named.toStdString());
+            const auto original = managed_name();
+            const bool was_selected = original == selected_name();
+            const bool accepted = library->rename(original, named.toStdString());
             report(accepted);
             if (accepted) {
-                presets_->setCurrentIndex(presets_->findData(named));
+                if (was_selected)
+                    presets_->setCurrentIndex(presets_->findData(named));
+                static_cast<void>(select_managed(named.toStdString()));
                 refresh();
             }
         } catch (const std::exception&) {
@@ -310,7 +456,7 @@ void EqualizerPresetBrowser::remove()
 {
     if (auto* library = control_.presets()) {
         try {
-            report(library->remove(selected_name()));
+            report(library->remove(managed_name()));
         } catch (const std::exception&) {
             report(false);
         }
@@ -348,7 +494,7 @@ void EqualizerPresetBrowser::import_file()
 void EqualizerPresetBrowser::export_file()
 {
     const auto* library = control_.presets();
-    const auto* preset = library ? library->find(selected_name()) : nullptr;
+    const auto* preset = library ? library->find(managed_name()) : nullptr;
     if (!preset) {
         emit message(Text::tr("Select a saved preset to export."));
         return;

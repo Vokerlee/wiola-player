@@ -85,6 +85,8 @@ public:
     [[nodiscard]] bool save(EqualizerPreset preset);
     [[nodiscard]] bool rename(std::string_view name, std::string replacement);
     [[nodiscard]] bool remove(std::string_view name);
+    /// Move to a final zero-based library position; persistence failure retains the old order.
+    [[nodiscard]] bool move(std::string_view name, std::size_t position);
 
 private:
     [[nodiscard]] bool commit(std::vector<EqualizerPreset> proposed);

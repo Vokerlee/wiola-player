@@ -2515,5 +2515,9 @@
         <source>Genre presets are starting points. Adjust any band or use Undo. Tone controls, other channels and listening options are kept.</source>
         <translation>Жанровые пресеты — отправная точка. Настройте любую полосу или отмените изменения. Тембр, другие каналы и параметры прослушивания сохраняются.</translation>
     </message>
+    <message>
+        <source>Drag to reorder. Select a preset to rename or delete.</source>
+        <translation>Перетаскивайте для изменения порядка. Выберите пресет для переименования или удаления.</translation>
+    </message>
 </context>
 </TS>

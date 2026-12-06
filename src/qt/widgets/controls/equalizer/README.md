@@ -136,3 +136,15 @@ Manual band commands start from the latest accepted program, so editing a band i
 after a DJ fader cannot overwrite a tone change that has not yet reached the display poll.
 Undo/Redo availability refreshes independently of program equality: an external edit followed
 by a reset can return to the same program while still adding recoverable history.
+
+The saved-preset manager presents its own library selection, independently of the audible
+picker selection. Selecting, renaming, deleting or reordering a saved entry never loads its
+sound. The list supports drag ordering and explicit Move up/down buttons; the picker offers
+move/delete shortcuts on saved entries only. Genre curves have no user-library identity and
+cannot be deleted accidentally. Export snapshots the manager selection.
+
+Library order is the vector order owned by `EqualizerPresets` and persisted by its existing
+store. Reordering commits a proposed copy; failure keeps the accepted order and rebuilds the
+list/picker from it. A drag persists the accepted order in the same GUI command; a queued, receiver-bound
+callback reconciles the list only after the native view finishes its drop. The manager preserves names and selection across live
+translation and refresh without manufacturing audio commands.

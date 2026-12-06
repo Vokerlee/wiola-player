@@ -155,6 +155,14 @@ QTableView, QTreeView {
     border: none; background: @surface@; color: @text@;
     selection-background-color: @accent@; selection-color: @accent-text@;
 }
+QListWidget[appearanceRole="presetList"] {
+    background: @surface@; border: 1px solid @border@; border-radius: @radius@px;
+}
+QListWidget[appearanceRole="presetList"]::item { padding: @padding@px @wide-padding@px; }
+QListWidget[appearanceRole="presetList"]::item:hover { background: @hover@; }
+QListWidget[appearanceRole="presetList"]::item:selected {
+    background: @accent@; color: @accent-text@;
+}
 QTreeView::item { padding: 4px 0; }
 QTreeView::item:hover, QTableView::item:hover { background-color: @hover@; }
 QTreeView::item:selected, QTableView::item:selected { background-color: @accent@; color: @accent-text@; }
