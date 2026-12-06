@@ -23,6 +23,7 @@
 #include <qt/widgets/appearance/artwork_presentation.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
+#include <qt/widgets/controls/equalizer/response_graph.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/qt/storage/settings.hpp>
 
@@ -35,6 +36,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -149,6 +151,43 @@ void measure_equalizer()
     }
 }
 
+void measure_spectrum_frames()
+{
+    gui::EqualizerGraph graph;
+    graph.resize(900, 480);
+    const audio::BandLayout layout{.first = units::Frequency{25},
+        .count = 15,
+        .ratio = std::cbrt(4.0)};
+    const auto program = audio::EqualizerProgram::graphic(layout);
+    std::array<bool, audio::EqualizerProgram::capacity> active;
+    active.fill(true);
+    graph.set_program(program, active, 12);
+    graph.select_band(program.bands[0].id);
+
+    auto before = std::make_shared<audio::Spectrum>();
+    before->spec.sample_rate = units::Frequency{48000};
+    for (int index = 0; index <= 2048; ++index) {
+        const auto frequency = 24000.0 * index / 2048;
+        before->bins.push_back({units::Frequency{frequency},
+            std::exp(-frequency / 6000) * (.1 + .03 * std::sin(index))});
+    }
+    auto after = std::make_shared<audio::Spectrum>(*before);
+    for (auto& bin : after->bins)
+        bin.power *= .8;
+    graph.set_spectrum(before, after);
+    graph.show();
+    QCoreApplication::processEvents();
+
+    QElapsedTimer clock;
+    for (int frame = 0; frame < 20; ++frame) {
+        clock.start();
+        const auto image = graph.grab();
+        const auto frame_ms = clock.nsecsElapsed() / 1e6;
+        std::cout << "{\"task\":\"spectrum-frame\",\"bins\":2049,\"ms\":" << frame_ms
+                  << ",\"width\":" << image.width() << "}" << std::endl;
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -161,4 +200,5 @@ int main(int argc, char** argv)
     wiola::gui::apply_theme(wiola::gui::Theme::dark);
     measure_artwork();
     measure_equalizer();
+    measure_spectrum_frames();
 }

@@ -155,3 +155,12 @@ live as compact labelled-accessible plus/minus controls in the list heading. Res
 audition share a quiet, natural-width row below it. The shared appearance layer owns their
 hover, focus, disabled and pressed contrast. No command, shortcut or audition-release contract
 changes when this layout is resized or translated.
+
+Plot drawing takes one text-derived rectangle per layer/operation and reuses it for every
+sample. It does not cache geometry across events, so resizing, font and language changes
+remain immediate. Existing coordinate conversion serves mouse/keyboard input; painting
+passes its already computed rectangle to the same transform. Band loops use the band value
+already in hand instead of searching for its identity again. Response sampling uses a
+logarithmic frequency grid directly, independently of pixel geometry. No DSP or control-state
+contract changes for these rendering optimizations. The native rendering benchmark includes
+two synthetic 2049-bin spectra to measure drawing separately from FFT/audio work.

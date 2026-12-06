@@ -108,11 +108,14 @@ std::array<QPointF, 2> EqualizerGraph::width_positions() const
         (selected->kind != audio::FilterKind::bell && selected->kind != audio::FilterKind::notch))
         return {};
     const auto edges = selected->width_edges();
-    const double y = std::clamp(band_position(selected_).y() + fontMetrics().height() * 1.5,
-        plot_area().top() + 8, plot_area().bottom() - 8);
+    const auto area = plot_area();
+    const auto position =
+        point(area, selected->frequency.hz(), selected->uses_gain() ? selected->gain_db : 0.0);
+    const double y =
+        std::clamp(position.y() + fontMetrics().height() * 1.5, area.top() + 8, area.bottom() - 8);
     return {
-        QPointF{point(edges[0].hz(), 0).x(), y},
-        QPointF{point(edges[1].hz(), 0).x(), y}
+        QPointF{point(area, edges[0].hz(), 0).x(), y},
+        QPointF{point(area, edges[1].hz(), 0).x(), y}
     };
 }
 
@@ -156,7 +159,11 @@ QRectF EqualizerGraph::plot_area() const
 
 QPointF EqualizerGraph::point(double frequency, double db) const
 {
-    const auto area = plot_area();
+    return point(plot_area(), frequency, db);
+}
+
+QPointF EqualizerGraph::point(const QRectF& area, double frequency, double db) const
+{
     const double fraction =
         std::log(std::clamp(frequency, minimum_frequency, maximum_frequency) / minimum_frequency) /
         std::log(maximum_frequency / minimum_frequency);
@@ -191,16 +198,18 @@ QPointF EqualizerGraph::band_position(audio::EqualizerBandId id) const
 audio::EqualizerBandId EqualizerGraph::hit(QPointF position) const
 {
     const double radius = std::max(10.0, fontMetrics().height() * 0.55);
-    const auto nearby = [&](audio::EqualizerBandId id) {
-        const auto distance = band_position(id) - position;
+    const auto area = plot_area();
+    const auto nearby = [&](const audio::EqualizerBand& value) {
+        const auto distance =
+            point(area, value.frequency.hz(), value.uses_gain() ? value.gain_db : 0.0) - position;
         return distance.x() * distance.x() + distance.y() * distance.y() <= radius * radius;
     };
 
-    if (band(selected_) && nearby(selected_))
+    if (const auto* selected = band(selected_); selected && nearby(*selected))
         return selected_;
 
     for (const auto& candidate : program_.view()) {
-        if (nearby(candidate.id))
+        if (nearby(candidate))
             return candidate.id;
     }
     return {};
@@ -217,7 +226,7 @@ void EqualizerGraph::paint_spectrum(QPainter& painter, const audio::Spectrum& sp
         if (bin.frequency.hz() < minimum_frequency || bin.frequency.hz() > maximum_frequency)
             continue;
 
-        const double x = point(bin.frequency.hz(), 0.0).x();
+        const double x = point(area, bin.frequency.hz(), 0.0).x();
         const double y =
             area.bottom() - std::clamp((bin.dbfs() + 120.0) / 120.0, 0.0, 1.0) * area.height();
         if (!started) {
@@ -256,7 +265,7 @@ void EqualizerGraph::paint_axes(QPainter& painter) const
     double last_label_end = -std::numeric_limits<double>::infinity();
     for (const double frequency :
         {20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0}) {
-        const auto x = point(frequency, 0.0).x();
+        const auto x = point(area, frequency, 0.0).x();
         painter.setPen(grid);
         painter.drawLine(QPointF{x, area.top()}, QPointF{x, area.bottom()});
         const auto label = frequency >= 1000.0 ? locale().toString(frequency / 1000.0, 'g', 2) + "k"
@@ -274,7 +283,7 @@ void EqualizerGraph::paint_axes(QPainter& painter) const
     const double range = std::max(12.0, static_cast<double>(gain_limit_) * 1.5);
     for (int index = -3; index <= 3; ++index) {
         const double gain = index * range / 3.0;
-        const auto y = point(minimum_frequency, gain).y();
+        const auto y = point(area, minimum_frequency, gain).y();
         painter.setPen(grid);
         painter.drawLine(QPointF{area.left(), y}, QPointF{area.right(), y});
         painter.setPen(palette().color(QPalette::Text));
@@ -300,6 +309,7 @@ void EqualizerGraph::paint_axes(QPainter& painter) const
 
 void EqualizerGraph::paint_response(QPainter& painter) const
 {
+    const auto area = plot_area();
     const auto draw = [&](const std::vector<QPointF>& points, QPen pen) {
         QPainterPath response;
         bool started{false};
@@ -308,7 +318,7 @@ void EqualizerGraph::paint_response(QPainter& painter) const
                 started = false;
                 continue;
             }
-            const auto location = point(sample.x(), sample.y());
+            const auto location = point(area, sample.x(), sample.y());
             if (started)
                 response.lineTo(location);
             else
@@ -326,9 +336,11 @@ void EqualizerGraph::paint_response(QPainter& painter) const
 
 void EqualizerGraph::paint_bands(QPainter& painter) const
 {
+    const auto area = plot_area();
     const auto draw_band = [&](std::size_t index) {
         const auto& value = program_.bands[index];
-        const auto location = band_position(value.id);
+        const auto location =
+            point(area, value.frequency.hz(), value.uses_gain() ? value.gain_db : 0.0);
         const bool selected = value.id == selected_;
         const double radius = selected ? 9.0 : 7.0;
         const auto color = active_[index] && program_.enabled ? palette().color(QPalette::Highlight)
