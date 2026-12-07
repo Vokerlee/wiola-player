@@ -68,6 +68,7 @@ public:
     [[nodiscard]] ControlResult replace_saved(const CatalogControl& catalog,
         const library::PlaylistId& playlist, std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult clear();
     [[nodiscard]] ControlResult remove(std::span<const engine::QueueEntryId> occurrences);
     [[nodiscard]] ControlResult append(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult replace(std::vector<media::ResourceReference> resources);

@@ -470,8 +470,8 @@ TEST_F(LanguageSwitchTest, StartingSavedPlaybackExplainsSkippedUnavailableTracks
     ASSERT_TRUE(seed.commit());
     wiola::testing::ScriptedPlayerDialogs dialogs;
     QString notice;
-    DocumentCommandRouter router{library, playback, preferences.queue(), preferences.control(),
-        dialogs, [&](const DocumentCommandOutcome& outcome) { notice = outcome.message; }};
+    DocumentCommandRouter router{library, playback, preferences.control(), dialogs,
+        [&](const DocumentCommandOutcome& outcome) { notice = outcome.message; }};
     router.play_saved(playlist);
     EXPECT_EQ(notice, Text::tr("%n unavailable track(s) skipped", nullptr, 1));
     ASSERT_EQ(playback.playlist().tracks().size(), 1);

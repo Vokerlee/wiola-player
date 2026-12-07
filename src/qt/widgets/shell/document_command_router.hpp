@@ -23,7 +23,6 @@
 #include "document_command_context.hpp"
 #include "player_dialogs.hpp"
 
-#include <app/playback/queue_settings.hpp>
 #include <qt/application/library/library_documents.hpp>
 #include <qt/application/library/library_session.hpp>
 #include <wiola/app/control/player_control.hpp>
@@ -51,8 +50,8 @@ class DocumentCommandRouter final : public QObject {
 public:
     using Observer = std::function<void(const DocumentCommandOutcome&)>;
     DocumentCommandRouter(app::LibrarySession& library, app::PlaybackService& playback,
-        app::QueueSettings& queue, app::PlayerControl& control, PlayerDialogs& dialogs,
-        Observer observer, QObject* parent = nullptr);
+        app::PlayerControl& control, PlayerDialogs& dialogs, Observer observer,
+        QObject* parent = nullptr);
     void execute(TrackCommand command, DocumentCommandContext context);
     void open(std::vector<std::filesystem::path> paths, bool append = false);
     void choose_tracks(bool append = false);
@@ -71,7 +70,6 @@ private:
     void publish(DocumentCommandOutcome outcome);
     QPointer<app::LibrarySession> library_;
     app::PlaybackService& playback_;
-    app::QueueSettings& queue_;
     app::PlayerControl& control_;
     PlayerDialogs& dialogs_;
     Observer observer_;
