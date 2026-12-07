@@ -1665,3 +1665,38 @@ TEST_F(EqualizerUi, PresetFeedbackFollowsNativeEditsUndoAndLibraryChanges)
     ASSERT_TRUE(presets.remove(id));
     ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Rock"; }));
 }
+
+TEST_F(EqualizerUi, TwoNativeClientsObserveTheSameGuiPresetAndBypassEffects)
+{
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
+    panel.show();
+    const auto first = commands.player.handle();
+    const auto second = commands.player.handle();
+    std::vector<app::PresetState> left, right;
+    auto left_subscription =
+        first.get()->observe([&](const auto& value) { left.push_back(*value.player.equalizer); });
+    auto right_subscription =
+        second.get()->observe([&](const auto& value) { right.push_back(*value.player.equalizer); });
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    const auto rock = picker->findText("Rock");
+    ASSERT_GE(rock, 0);
+    picker->setCurrentIndex(rock);
+    ASSERT_TRUE(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, rock)));
+    first.get()->synchronize();
+    ASSERT_FALSE(left.empty());
+    ASSERT_FALSE(right.empty());
+    EXPECT_EQ(left.back(), right.back());
+    EXPECT_EQ(left.back().matched, app::EqualizerPresetId{"builtin:rock"});
+
+    ASSERT_TRUE(std::get<app::ControlEffect>(second.get()->apply_preset({"builtin:jazz"})).changed);
+    first.get()->synchronize();
+    EXPECT_EQ(left.back(), right.back());
+    EXPECT_EQ(left.back().matched, app::EqualizerPresetId{"builtin:jazz"});
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Jazz"; }));
+    find<QCheckBox>(panel, "equalizerEnabled")->setChecked(false);
+    second.get()->synchronize();
+    EXPECT_EQ(left.back(), right.back());
+    EXPECT_FALSE(left.back().enabled);
+    EXPECT_EQ(left.back().matched, app::EqualizerPresetId{"builtin:jazz"});
+    EXPECT_EQ(left.front().matched, app::EqualizerPresetId{"builtin:rock"});
+}
