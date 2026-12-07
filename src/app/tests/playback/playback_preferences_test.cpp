@@ -23,6 +23,7 @@
 #include <fakes/output.hpp>
 #include <fakes/provider.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
+#include <wiola/app/playback/equalizer_presets.hpp>
 #include <wiola/app/playback/volume_control.hpp>
 
 #include <gtest/gtest.h>
@@ -632,6 +633,54 @@ TEST_F(PlaybackPreferencesPolicy, ChannelEditsAreIsolatedAndResetCanBeUndone)
     EXPECT_EQ(control.workspace().modes[0], other_modes.modes[0]);
     EXPECT_EQ(control.workspace().modes[2], other_modes.modes[2]);
     EXPECT_FALSE(control.select_comparison(2));
+}
+
+TEST_F(PlaybackPreferencesPolicy,
+    FailedGenrePresetSaveKeepsTheAppliedSoundUndoableAndOtherRoutesIntact)
+{
+    app::EqualizerControl control{playback, store};
+    control.set_band_gain(0, 4);
+    ASSERT_TRUE(control.select_comparison(1));
+    ASSERT_TRUE(control.set_independent(true));
+    control.set_band_gain(0, -1);
+    const auto other_channel = control.program();
+    control.select_channel(1);
+    control.set_band_gain(0, -3);
+
+    auto route = control.program();
+    route.enabled = false;
+    route.tones = {.bass = 2, .warmth = -1, .brightness = .5F};
+    ASSERT_TRUE(control.apply_program(route));
+    ASSERT_TRUE(control.set_options(false, true));
+    const auto before = control.workspace();
+    const auto mode = static_cast<std::size_t>(control.mode());
+    const auto& genre = app::genre_equalizer_presets().front();
+    const auto applied = genre.apply_to(control.program());
+
+    store.fail = true;
+    EXPECT_THROW(static_cast<void>(control.apply_program(applied)), std::logic_error);
+    EXPECT_TRUE(genre.matches(control.program()));
+    EXPECT_EQ(control.program().tones, route.tones);
+    EXPECT_EQ(control.program().enabled, route.enabled);
+    EXPECT_TRUE(control.independent());
+    EXPECT_EQ(control.comparison_slot(), 1);
+    EXPECT_FALSE(control.workspace().preserve_volume);
+    EXPECT_TRUE(control.workspace().match_loudness);
+    EXPECT_EQ(control.workspace().modes[mode].versions[0], before.modes[mode].versions[0]);
+
+    for (std::size_t index = 0; index < before.modes.size(); ++index)
+        if (index != mode)
+            EXPECT_EQ(control.workspace().modes[index], before.modes[index]);
+
+    control.select_channel(0);
+    EXPECT_EQ(control.program().bands, other_channel.bands);
+    EXPECT_EQ(control.program().count, other_channel.count);
+    control.select_channel(1);
+
+    store.fail = false;
+    ASSERT_TRUE(control.undo());
+    EXPECT_EQ(control.workspace(), before);
+    EXPECT_EQ(playback.equalizer_settings(), before.effective_settings());
 }
 
 TEST_F(PlaybackPreferencesPolicy, ComparisonEditsAndGroupedDragsHaveOneUndoStep)
