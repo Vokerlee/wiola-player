@@ -118,6 +118,14 @@ engine::OperationReceipt PlaybackService::open(std::vector<media::ResourceRefere
         .acceptance = engine::CommandResult::accepted};
 }
 
+engine::OperationReceipt PlaybackService::open_request() const noexcept
+{
+    const auto id = impl_->session.open_request_id();
+    return {.id = id,
+        .operation = engine::OperationKind::open,
+        .acceptance = id ? engine::CommandResult::accepted : engine::CommandResult::unavailable};
+}
+
 void PlaybackService::add(std::vector<media::ResourceReference> tracks)
 {
     if (!impl_->accepting)

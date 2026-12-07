@@ -22,7 +22,10 @@
 
 #include <wiola/playback/snapshot.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <variant>
+#include <vector>
 
 namespace wiola::app {
 
@@ -72,7 +75,28 @@ struct ControlEffect {
     bool changed{false};
     ControlDurability durability{ControlDurability::not_required};
 
+    std::optional<engine::OperationReceipt> operation;
+
     bool operator==(const ControlEffect&) const = default;
+};
+
+enum class ControlCompletionStatus {
+    completed,
+    failed,
+    retired,
+};
+
+struct ControlCompletion {
+    std::uint64_t sequence{};
+    engine::OperationReceipt request;
+    ControlCompletionStatus status{ControlCompletionStatus::completed};
+    std::optional<engine::OperationError> error;
+};
+
+struct ControlCompletions {
+    std::vector<ControlCompletion> values;
+    std::uint64_t next{};
+    bool resynchronize{false};
 };
 
 /// A completed synchronous command. Asynchronous loading has its own receipt/outcome contract.

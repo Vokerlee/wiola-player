@@ -60,6 +60,8 @@ struct PlaybackSnapshot {
     bool seekable{false};
     /// Loaded media can differ from the selected queue occurrence during a replacement.
     std::optional<PlaybackIdentity> identity;
+    /// Logical load admission, independent of whether cancelled driver I/O is still busy.
+    std::optional<OperationId> pending_open;
 };
 
 } // namespace wiola::engine

@@ -60,6 +60,7 @@ public:
     [[nodiscard]] bool accepting() const noexcept;
 
     engine::OperationReceipt open(std::vector<media::ResourceReference> tracks);
+    [[nodiscard]] engine::OperationReceipt open_request() const noexcept;
     void add(std::vector<media::ResourceReference> tracks);
     bool remove(std::size_t index);
     void clear();

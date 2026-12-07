@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_player_control player_control.cpp)
+add_library(wiola_player_control player_control.cpp completion_history.cpp)
 
 add_library(wiola::player_control ALIAS wiola_player_control)
 
@@ -13,7 +13,7 @@ wiola_apply_build_controls(wiola_player_control)
 wiola_target_headers(
     wiola_player_control
     wiola/app/control
-    HEADERS control_types.hpp player_control.hpp
+    HEADERS control_types.hpp player_control.hpp completion_history.hpp
 )
 
 if(BUILD_TESTING)
@@ -35,6 +35,7 @@ if(WIOLA_BUILD_TESTS)
         tests/player_control_test.cpp
         tests/volume_test.cpp
         tests/options_test.cpp
+        tests/completion_test.cpp
     )
 
     target_link_libraries(

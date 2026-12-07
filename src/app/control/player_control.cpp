@@ -55,6 +55,19 @@ PlayerControlState PlayerControl::state() const
         .accepting = playback_.accepting()};
 }
 
+void PlayerControl::synchronize()
+{
+    check_owner();
+    completions_.ingest(playback_.open_request(), playback_.snapshot().pending_open,
+        playback_.take_outcomes());
+}
+
+ControlCompletions PlayerControl::completions(std::uint64_t after) const
+{
+    check_owner();
+    return completions_.since(after);
+}
+
 ControlResult PlayerControl::set_playback(PlaybackIntent intent)
 {
     check_owner();
@@ -97,6 +110,7 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     if (!playback_.accepting())
         return ControlError::shutting_down;
 
+    synchronize();
     bool accepted;
     switch (direction) {
     case TrackDirection::next:
@@ -112,7 +126,8 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     if (!accepted)
         return ControlError::unavailable;
 
-    return ControlEffect{true};
+    synchronize();
+    return ControlEffect{true, ControlDurability::not_required, playback_.open_request()};
 }
 
 ControlResult PlayerControl::set_repeat(engine::RepeatMode repeat)

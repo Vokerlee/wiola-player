@@ -554,7 +554,8 @@ PlaybackSnapshot Session::Impl::snapshot() const
         .loaded = loaded(),
         .playing = playing(),
         .seekable = seekable(),
-        .identity = loaded() ? std::optional{installed_} : std::nullopt};
+        .identity = loaded() ? std::optional{installed_} : std::nullopt,
+        .pending_open = loads_.pending_id()};
 }
 
 OperationId Session::Impl::open_request_id() const noexcept
