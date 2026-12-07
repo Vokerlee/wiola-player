@@ -30,7 +30,11 @@ if(BUILD_TESTING)
 endif()
 
 if(WIOLA_BUILD_TESTS)
-    add_executable(app_player_control_test tests/player_control_test.cpp)
+    add_executable(
+        app_player_control_test
+        tests/player_control_test.cpp
+        tests/volume_test.cpp
+    )
 
     target_link_libraries(
         app_player_control_test
