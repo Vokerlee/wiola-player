@@ -22,6 +22,7 @@
 
 #include <wiola/media/local/resource.hpp>
 
+#include <QPointer>
 #include <QScopedValueRollback>
 #include <QThread>
 
@@ -61,8 +62,10 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
     );
     connect(&pump_timer_, &QTimer::timeout, this, [this] {
         static_cast<void>(playback_.pump());
+        const QPointer<PlayerApplication> alive{this};
         control().synchronize();
-        emit pumped(present_playback(playback_));
+        if (alive)
+            emit pumped(present_playback(playback_));
     });
 
     connect(&refresh_timer_, &QTimer::timeout, this, &PlayerApplication::refresh_requested);

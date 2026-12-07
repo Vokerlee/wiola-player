@@ -1,19 +1,31 @@
 include(headers)
 
-add_library(wiola_player_control player_control.cpp completion_history.cpp)
+add_library(
+    wiola_player_control
+    player_control.cpp
+    completion_history.cpp
+    control_observers.cpp
+)
 
 add_library(wiola::player_control ALIAS wiola_player_control)
 
 target_compile_features(wiola_player_control PUBLIC cxx_std_23)
 
-target_link_libraries(wiola_player_control PUBLIC wiola::playback_service)
+target_link_libraries(
+    wiola_player_control
+    PUBLIC wiola::playback_service wiola::shared_callback
+)
 
 wiola_apply_build_controls(wiola_player_control)
 
 wiola_target_headers(
     wiola_player_control
     wiola/app/control
-    HEADERS control_types.hpp player_control.hpp completion_history.hpp
+    HEADERS
+        control_types.hpp
+        player_control.hpp
+        completion_history.hpp
+        control_observers.hpp
 )
 
 if(BUILD_TESTING)
@@ -36,6 +48,7 @@ if(WIOLA_BUILD_TESTS)
         tests/volume_test.cpp
         tests/options_test.cpp
         tests/completion_test.cpp
+        tests/observers_test.cpp
     )
 
     target_link_libraries(

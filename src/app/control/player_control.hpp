@@ -21,6 +21,7 @@
 #pragma once
 
 #include "completion_history.hpp"
+#include "control_observers.hpp"
 #include "control_types.hpp"
 
 #include <wiola/foundation/owner_thread_lifetime.hpp>
@@ -34,17 +35,6 @@ namespace wiola::app {
 
 class PlaybackService;
 class VolumeControl;
-
-struct PlayerControlState {
-    engine::PlaybackSnapshot playback;
-    std::optional<engine::QueueEntryId> occurrence;
-    engine::RepeatMode repeat{engine::RepeatMode::none};
-    int volume_position{0};
-    int volume_maximum{0};
-    bool shuffled{false};
-    bool boosted{false};
-    bool accepting{false};
-};
 
 /// The nonmoving application aggregate owns the collaborators and destroys this facade first.
 /// Clients retain an owner-thread observation, never an asynchronously captured service borrow.
@@ -68,16 +58,19 @@ public:
 
     /// Host calls after the existing playback pump. Clients never drain engine outcomes.
     void synchronize();
+    [[nodiscard]] ControlObservers::Subscription observe(ControlObservers::Observer observer);
     [[nodiscard]] ControlCompletions completions(std::uint64_t after = 0) const;
 
     [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
 
 private:
     void check_owner() const noexcept;
+    void collect_completions();
 
     PlaybackService& playback_;
     VolumeControl& volume_;
     CompletionHistory completions_;
+    ControlObservers observers_;
     core::OwnerThreadLifetime<PlayerControl> lifetime_{*this};
 };
 
