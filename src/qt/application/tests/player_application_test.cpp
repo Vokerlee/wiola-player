@@ -142,6 +142,8 @@ TEST_F(PlayerApplication, ListeningFiltersSurviveRestartWithoutChangingManualEqu
 TEST_F(PlayerApplication, KeepsPumpingAfterTheWindowThatStartedALoadIsDestroyed)
 {
     wiola::app::PlayerApplication player{runtime()};
+    const auto control = player.control().handle();
+    EXPECT_EQ(control.get(), &player.preferences().control());
     const std::filesystem::path source = track("wiola_application_load.wav");
 
     {
@@ -162,6 +164,8 @@ TEST_F(PlayerApplication, KeepsPumpingAfterTheWindowThatStartedALoadIsDestroyed)
     EXPECT_EQ(player.playback().track(), wiola::media::local_resource(source));
     EXPECT_EQ(player.playback().open_result(), wiola::engine::OpenResult::opened);
     EXPECT_FALSE(player.playback().playing());
+    ASSERT_NE(control.get(), nullptr);
+    EXPECT_EQ(control.get()->state().playback.track, wiola::media::local_resource(source));
 
     const auto media = wiola::app::media_id_for(source);
 
@@ -171,6 +175,7 @@ TEST_F(PlayerApplication, KeepsPumpingAfterTheWindowThatStartedALoadIsDestroyed)
     wiola::gui::MainWindow replacement{player.playback(), player.library(), player.preferences()};
 
     EXPECT_NE(player.library().repository().track(media), nullptr);
+    EXPECT_EQ(control.get(), &player.control());
 }
 
 TEST_F(PlayerApplication, RecreatingAWindowKeepsTheSameLibraryAndActiveDestination)

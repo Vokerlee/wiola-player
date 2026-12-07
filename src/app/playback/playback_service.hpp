@@ -57,6 +57,7 @@ public:
     PlaybackService(PlaybackService&&) = delete;
     PlaybackService& operator=(PlaybackService&&) = delete;
     void stop_accepting() noexcept;
+    [[nodiscard]] bool accepting() const noexcept;
 
     engine::OperationReceipt open(std::vector<media::ResourceReference> tracks);
     void add(std::vector<media::ResourceReference> tracks);

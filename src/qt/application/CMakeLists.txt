@@ -104,7 +104,12 @@ wiola_add_library(
 
 target_link_libraries(
     wiola_playback_preferences
-    PUBLIC Qt6::Core wiola_app wiola::qt_settings wiola_session_preferences
+    PUBLIC
+        Qt6::Core
+        wiola_app
+        wiola::qt_settings
+        wiola_session_preferences
+        wiola::player_control
 )
 
 wiola_add_library(

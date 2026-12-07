@@ -18,7 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <wiola/app/control/control_types.hpp>
+#include <wiola/app/control/player_control.hpp>
 
 #if defined(QT_CORE_LIB) || defined(QT_GUI_LIB) || defined(QT_WIDGETS_LIB)
 #error The player control contract must not depend on Qt.

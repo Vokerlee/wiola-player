@@ -38,6 +38,7 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     , equalizer_presets_{settings_adapter_, playback.equalizer_config().max_band_gain_db}
     , equalizer_{playback, settings_adapter_, &equalizer_presets_}
     , sound_tools_{playback.sound_tools(), sound_tools_store_}
+    , control_{playback, volume_}
 {
     const auto restored = platform::qt::QtSettingsAdapter{settings_}.read(volume_.scale(),
         playback.equalizer_config());

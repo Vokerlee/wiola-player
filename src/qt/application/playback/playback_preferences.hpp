@@ -22,6 +22,7 @@
 
 #include <app/playback/queue_settings.hpp>
 #include <qt/application/session/session_preferences.hpp>
+#include <wiola/app/control/player_control.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/app/playback/sound_tools_control.hpp>
 #include <wiola/app/playback/volume_control.hpp>
@@ -37,6 +38,8 @@ public:
     [[nodiscard]] SessionPreferences& ui_session() noexcept { return ui_session_; }
 
     [[nodiscard]] QueueSettings& queue() noexcept { return queue_; }
+
+    [[nodiscard]] PlayerControl& control() noexcept { return control_; }
 
     [[nodiscard]] VolumeControl& volume() noexcept { return volume_; }
 
@@ -58,6 +61,7 @@ private:
     EqualizerPresets equalizer_presets_;
     EqualizerControl equalizer_;
     SoundToolsControl sound_tools_;
+    PlayerControl control_;
     std::size_t missing_{0};
 };
 

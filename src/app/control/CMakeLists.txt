@@ -1,15 +1,19 @@
 include(headers)
 
-add_library(wiola_player_control INTERFACE)
+add_library(wiola_player_control player_control.cpp)
 
 add_library(wiola::player_control ALIAS wiola_player_control)
 
-target_compile_features(wiola_player_control INTERFACE cxx_std_23)
+target_compile_features(wiola_player_control PUBLIC cxx_std_23)
+
+target_link_libraries(wiola_player_control PUBLIC wiola::playback_service)
+
+wiola_apply_build_controls(wiola_player_control)
 
 wiola_target_headers(
     wiola_player_control
     wiola/app/control
-    HEADERS control_types.hpp
+    HEADERS control_types.hpp player_control.hpp
 )
 
 if(BUILD_TESTING)
@@ -23,4 +27,24 @@ if(BUILD_TESTING)
     wiola_apply_build_controls(player_control_consumer_test)
 
     add_test(NAME PlayerControl.Consumer COMMAND player_control_consumer_test)
+endif()
+
+if(WIOLA_BUILD_TESTS)
+    add_executable(app_player_control_test tests/player_control_test.cpp)
+
+    target_link_libraries(
+        app_player_control_test
+        PRIVATE wiola::player_control GTest::gtest_main
+    )
+
+    target_include_directories(
+        app_player_control_test
+        PRIVATE "${PROJECT_SOURCE_DIR}/tests"
+    )
+
+    wiola_apply_build_controls(app_player_control_test)
+
+    include(GoogleTest)
+
+    gtest_discover_tests(app_player_control_test)
 endif()

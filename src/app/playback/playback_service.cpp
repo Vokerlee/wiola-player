@@ -91,6 +91,11 @@ core::Lease<audio::SoundTools> PlaybackService::sound_tools() const noexcept
     return impl_->sound_tools;
 }
 
+bool PlaybackService::accepting() const noexcept
+{
+    return impl_->accepting;
+}
+
 void PlaybackService::stop_accepting() noexcept
 {
     impl_->accepting = false;

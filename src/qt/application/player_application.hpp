@@ -52,6 +52,8 @@ public:
     explicit PlayerApplication(PlayerRuntimeConfig config, QObject* parent = nullptr);
     ~PlayerApplication() override;
 
+    [[nodiscard]] PlayerControl& control() noexcept { return preferences_.control(); }
+
     [[nodiscard]] PlaybackService& playback() noexcept { return playback_; }
 
     [[nodiscard]] LibrarySession& library() noexcept { return library_; }

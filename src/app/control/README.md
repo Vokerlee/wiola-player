@@ -20,3 +20,13 @@ advertise unimplemented capabilities. Detailed DSP editing remains with its exis
 
 The discriminated result uses `std::variant` so the supported Clang/libstdc++ and Windows
 toolchains expose the same contract without another expected-compatibility library.
+
+`PlayerControl` is a nonmoving member of the application's preferences aggregate. Its
+playback/volume collaborators are structurally owned by that runtime and outlive it. This is
+an explicit short-call borrowing contract, not independent shared ownership. Clients that
+outlive a view retain `handle()`; acquiring it on its owner thread returns null after facade
+retirement. It must not be dereferenced on a worker or across a reentrant callback.
+
+`state()` copies current facts from the same existing playback/volume controls and exposes
+queue occurrence separately from the playback snapshot. It performs no pump, settings write
+or mutation. Admission is read from the playback service, not mirrored in a second flag.
