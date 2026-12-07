@@ -100,6 +100,20 @@ ControlResult PlayerControl::after_queue(Handle alive, ControlResult result)
     return result;
 }
 
+ControlResult PlayerControl::open_playlist(const library::PlaylistId& playlist,
+    std::optional<library::PlaylistEntryId> selected)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    collect_completions();
+    auto alive = handle();
+    return after_queue(std::move(alive), queue_.replace_saved(*catalog, playlist, selected));
+}
+
 ControlResult PlayerControl::play_queue(engine::QueueEntryId occurrence)
 {
     check_owner();

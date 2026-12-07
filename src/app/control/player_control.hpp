@@ -66,6 +66,8 @@ public:
     [[nodiscard]] ControlQuery<QueuePage> queue(std::size_t limit = QueueControl::maximum_page_size,
         std::optional<QueueCursor> cursor = {}) const;
 
+    [[nodiscard]] ControlResult open_playlist(const library::PlaylistId& playlist,
+        std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play_queue(engine::QueueEntryId occurrence);
     [[nodiscard]] ControlResult open_resources(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult open_media(std::span<const library::MediaId> media);

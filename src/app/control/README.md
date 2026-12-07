@@ -107,3 +107,11 @@ counts and separate save state. `pending` means a buffered adapter accepted the 
 not a claim that disk persistence completed. Queue save callbacks are retained through their
 call; the facade is rechecked before collecting completions after reentrant persistence.
 The GUI captures file-dialog results and schedules metadata display work outside this service.
+
+`open_playlist` captures a saved playlist and optional entry ID, reusing the existing queue
+resolution/selection workflow. Repeated media entries stay distinct and unavailable entries
+do not shift a requested occurrence to another song. The result carries accepted/skipped
+counts, the final selected load receipt and persistence facts. Accepted resource references
+remain owned if the saved source is later deleted. A visible browser sort/filter never
+changes this saved-playlist request. The GUI uses the same operation. Resource resolvers
+are short, nonmutating cached conversions; they must not perform I/O or publish mutations.

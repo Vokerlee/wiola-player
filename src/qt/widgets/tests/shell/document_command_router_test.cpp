@@ -590,6 +590,30 @@ TEST_F(DocumentCommandRouterTest,
     EXPECT_EQ(dialogs.prompts, 1);
 }
 
+TEST_F(DocumentCommandRouterTest, SavedPlaybackSharesSkippedCountsAndTheExactOccurrence)
+{
+    const auto playlist = library->playlists().create("Mixed").id;
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    library::TrackRecord missing;
+    missing.id = {"no-location"};
+    ASSERT_TRUE(library->repository().put_track(missing));
+    ASSERT_TRUE(library->repository().append_track(playlist, missing.id));
+    ASSERT_TRUE(library->repository().append_track(playlist, library::MediaId{"one"}));
+    const auto selected = library->repository().append_track(playlist, library::MediaId{"one"});
+    ASSERT_TRUE(selected);
+    ASSERT_TRUE(seed.commit());
+
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    auto commands = router(dialogs);
+    commands.play_saved(playlist, selected);
+    ASSERT_EQ(playback.playlist().tracks().size(), 2);
+    EXPECT_EQ(playback.playlist().position(), 1);
+    ASSERT_FALSE(outcomes.empty());
+    EXPECT_TRUE(outcomes.back().queue_changed);
+    EXPECT_EQ(outcomes.back().open_result, engine::OpenResult::loading);
+    EXPECT_TRUE(outcomes.back().message.contains("unavailable"));
+}
+
 TEST_F(DocumentCommandRouterTest, SavedPlaylistKeyboardActivationRoutesTheExactDuplicateOccurrence)
 {
     const auto source = library->playlists().create("Duplicates").id;

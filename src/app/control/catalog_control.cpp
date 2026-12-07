@@ -148,6 +148,25 @@ ControlQuery<PlaylistEntriesPage> CatalogControl::entries(const library::Playlis
     return result;
 }
 
+ControlQuery<PlaybackQueueResult> CatalogControl::open_playlist(PlaybackService& playback,
+    const library::PlaylistId& playlist, std::optional<library::PlaylistEntryId> selected) const
+{
+    check_owner();
+    if (!playlist.valid() || (selected && !selected->valid()))
+        return ControlError::invalid_argument;
+    const auto* record = repository_.playlist(playlist);
+    if (!record)
+        return ControlError::not_found;
+    if (selected && std::ranges::none_of(record->entries, [&](const auto& entry) {
+            return entry.id == *selected;
+        }))
+        return ControlError::not_found;
+    if (!resolve_)
+        return ControlError::unavailable;
+    return PlaybackQueue{}.replace_with_saved_playlist(playback, repository_, playlist, resolve_,
+        selected);
+}
+
 ControlQuery<ResolvedMedia> CatalogControl::resolve(std::span<const library::MediaId> media) const
 {
     check_owner();

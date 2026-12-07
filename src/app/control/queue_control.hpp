@@ -23,10 +23,12 @@
 #include "control_types.hpp"
 
 #include <wiola/foundation/shared_callback.hpp>
+#include <wiola/library/identity.hpp>
 
 namespace wiola::app {
 
 class PlaybackService;
+class CatalogControl;
 
 struct QueueVersion {
     std::uint64_t queue{};
@@ -61,6 +63,8 @@ public:
     static constexpr std::size_t maximum_page_size{128};
     using Persist = core::SharedCallback<ControlDurability()>;
     explicit QueueControl(PlaybackService& playback, Persist persist = {});
+    [[nodiscard]] ControlResult replace_saved(const CatalogControl& catalog,
+        const library::PlaylistId& playlist, std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play(engine::QueueEntryId occurrence);
     [[nodiscard]] ControlResult replace(std::vector<media::ResourceReference> resources);
     QueueControl(const QueueControl&) = delete;
