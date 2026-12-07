@@ -23,7 +23,7 @@
 #include <wiola/media/local/resource.hpp>
 
 #include <QPointer>
-#include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <QThread>
 
 #include <stdexcept>
@@ -76,7 +76,7 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
 
 PlayerApplication::~PlayerApplication()
 {
-    static_cast<void>(shutdown());
+    static_cast<void>(finish_shutdown(false));
 }
 
 void PlayerApplication::observe(QObject& receiver,
@@ -90,21 +90,38 @@ void PlayerApplication::observe(QObject& receiver,
 
 bool PlayerApplication::shutdown()
 {
+    return finish_shutdown(true);
+}
+
+bool PlayerApplication::finish_shutdown(bool notify)
+{
     Q_ASSERT(QThread::currentThread() == thread());
 
     if (shutting_down_)
         return false;
 
-    const QScopedValueRollback<bool> in_progress{shutting_down_, true};
+    const QPointer<PlayerApplication> owner{this};
+    const auto in_progress = qScopeGuard([owner] {
+        if (owner)
+            owner->shutting_down_ = false;
+    });
+    shutting_down_ = true;
 
     pump_timer_.stop();
     refresh_timer_.stop();
     playback_.stop_accepting();
 
-    const auto library_result = library_.shutdown();
+    // Required writes precede optional final control delivery, which may dispose the host.
     const bool preferences_saved = preferences_.flush();
-
-    return library_result.succeeded() && preferences_saved;
+    if (!owner)
+        return false;
+    const auto library_result = library_.shutdown();
+    if (!owner)
+        return false;
+    const bool saved = library_result.succeeded() && preferences_saved;
+    if (notify)
+        control().synchronize();
+    return saved;
 }
 
 } // namespace wiola::app

@@ -101,6 +101,11 @@ public:
     [[nodiscard]] std::size_t num_bands() const noexcept;
     [[nodiscard]] units::Frequency band_center(std::size_t index) const noexcept;
 
+    [[nodiscard]] bool writes_are_durable() const noexcept
+    {
+        return settings_.writes_are_durable();
+    }
+
 private:
     [[nodiscard]] bool commit(EqualizerHistory proposed);
     [[nodiscard]] bool replace_program(audio::EqualizerProgram program);

@@ -11,6 +11,9 @@ namespace {
 
 struct HookedSettings final : PlaybackSettingsWriter {
     std::function<void()> callback;
+    bool durable{true};
+
+    bool writes_are_durable() const noexcept override { return durable; }
 
     void write()
     {
@@ -419,6 +422,30 @@ TEST_F(PlayerControlTest, EqualizerBypassIsExplicitIdempotentAndIndependentOfSou
     playback.stop_accepting();
     EXPECT_EQ(std::get<ControlError>(control.set_equalizer_enabled(false)),
         ControlError::shutting_down);
+}
+
+TEST_F(PlayerControlTest, BufferedPreferencesRemainPendingAndSemanticWritesMayDisposeTheClient)
+{
+    HookedSettings writer;
+    writer.durable = false;
+    VolumeControl listener{playback, writer};
+    EqualizerControl editor{playback, writer};
+    auto control = std::make_unique<PlayerControl>(playback, listener);
+    control->bind_equalizer(editor.handle());
+    EXPECT_EQ(std::get<ControlEffect>(control->apply_preset({"builtin:rock"})).durability,
+        ControlDurability::pending);
+    EXPECT_EQ(std::get<ControlEffect>(control->set_volume(40)).durability,
+        ControlDurability::pending);
+    const auto handle = control->handle();
+    writer.callback = [&] {
+        control.reset();
+    };
+    const auto accepted = handle.get()->set_volume(60);
+    EXPECT_EQ(control, nullptr);
+    EXPECT_EQ(handle.get(), nullptr);
+    EXPECT_TRUE(std::get<ControlEffect>(accepted).changed);
+    EXPECT_EQ(std::get<ControlEffect>(accepted).durability, ControlDurability::pending);
+    EXPECT_EQ(listener.position(), 60);
 }
 
 } // namespace wiola::app::test

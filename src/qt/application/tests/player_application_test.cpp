@@ -644,3 +644,27 @@ int main(int argc, char** argv)
 
     return RUN_ALL_TESTS();
 }
+
+TEST_F(PlayerApplication, FinalControlObservationMayDisposeTheHostAfterRequiredWrites)
+{
+    auto player = std::make_unique<wiola::app::PlayerApplication>(runtime());
+    const auto handle = player->control().handle();
+    const auto volume = player->control().set_volume(37);
+    EXPECT_EQ(std::get<wiola::app::ControlEffect>(volume).durability,
+        wiola::app::ControlDurability::pending);
+    bool closed{};
+    auto subscription = player->control().observe([&](const auto& observed) {
+        if (!observed.player.accepting) {
+            closed = true;
+            player.reset();
+        }
+    });
+
+    EXPECT_TRUE(player->shutdown());
+    EXPECT_TRUE(closed);
+    EXPECT_EQ(handle.get(), nullptr);
+    EXPECT_EQ(player, nullptr);
+    wiola::app::PlayerApplication restored{runtime()};
+    EXPECT_EQ(restored.preferences().volume().position(), 37);
+    EXPECT_TRUE(restored.shutdown());
+}

@@ -50,6 +50,11 @@ public:
     /// The furthest the slider goes, which is what `boosted` decides.
     [[nodiscard]] int max_position() const noexcept;
 
+    [[nodiscard]] bool writes_are_durable() const noexcept
+    {
+        return settings_.writes_are_durable();
+    }
+
 private:
     /// Applies `percent` without keeping it, for a position that came out of the file already.
     void apply_position(int percent);

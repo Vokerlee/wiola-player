@@ -397,13 +397,17 @@ ControlResult PlayerControl::set_volume(int position)
         return ControlError::shutting_down;
 
     const auto before = volume_.position();
+    const bool changed = std::clamp(position, 0, volume_.max_position()) != before;
+    const auto durability =
+        volume_.writes_are_durable() ? ControlDurability::saved : ControlDurability::pending;
     try {
         volume_.set_position(position);
     } catch (const std::exception&) {
-        return ControlEffect{volume_.position() != before, ControlDurability::failed};
+        return ControlEffect{changed, ControlDurability::failed};
     }
 
-    return ControlEffect{volume_.position() != before, ControlDurability::saved};
+    // A semantic write may dispose this facade. All result facts were captured before it.
+    return ControlEffect{changed, durability};
 }
 
 ControlResult PlayerControl::seek(const SeekRequest& request)

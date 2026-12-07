@@ -69,6 +69,8 @@ signals:
     void refresh_requested();
 
 private:
+    [[nodiscard]] bool finish_shutdown(bool notify);
+
     PlaybackService playback_;
     LibrarySession library_;
     PlaybackPreferences preferences_{playback_};
