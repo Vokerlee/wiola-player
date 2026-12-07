@@ -18,10 +18,10 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <app/playback/playback_queue.hpp>
 #include <fakes/decoder.hpp>
 #include <fakes/output.hpp>
 #include <fakes/provider.hpp>
+#include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/media/local/resource.hpp>
@@ -32,6 +32,19 @@
 #include <thread>
 
 namespace {
+
+std::optional<wiola::media::ResourceReference> resolve(const wiola::library::TrackRecord& track)
+{
+    if (track.locations.empty())
+        return {};
+    return wiola::media::local_resource(wiola::library::preferred_location(track));
+}
+
+std::vector<wiola::media::ResourceReference>
+resources(std::initializer_list<std::filesystem::path> paths)
+{
+    return wiola::media::local_resources(std::span{paths.begin(), paths.size()});
+}
 
 TEST(PlaybackQueue, ReplacesTheQueueOnlyThroughAnExplicitSavedPlaylistLoad)
 {
@@ -51,7 +64,7 @@ TEST(PlaybackQueue, ReplacesTheQueueOnlyThroughAnExplicitSavedPlaylistLoad)
 
     wiola::app::PlaybackQueue queue;
     const wiola::app::PlaybackQueueResult result =
-        queue.replace_with_saved_playlist(playback, repository, playlist);
+        queue.replace_with_saved_playlist(playback, repository, playlist, resolve);
 
     EXPECT_TRUE(result.requested);
     EXPECT_EQ(result.queued, 2);
@@ -81,10 +94,10 @@ TEST(PlaybackQueue, DoesNotReplaceTheQueueForMissingOrUnavailablePlaylists)
 
     wiola::app::PlaybackQueue queue;
     const wiola::app::PlaybackQueueResult unavailable_result =
-        queue.replace_with_saved_playlist(playback, repository, playlist);
+        queue.replace_with_saved_playlist(playback, repository, playlist, resolve);
     const wiola::app::PlaybackQueueResult missing_result =
         queue.replace_with_saved_playlist(playback, repository,
-            wiola::library::PlaylistId{"missing"});
+            wiola::library::PlaylistId{"missing"}, resolve);
 
     EXPECT_FALSE(unavailable_result.requested);
     EXPECT_EQ(unavailable_result.unavailable, 1);
@@ -103,7 +116,7 @@ TEST(PlaybackQueue, AppendsWorkspaceSelectionsWithoutReplacingTheCurrentQueue)
     playback.add({wiola::media::local_resource("existing.wav")});
 
     wiola::app::PlaybackQueue queue;
-    const auto result = queue.append_paths(playback, {"one.wav", "two.wav"});
+    const auto result = queue.append_resources(playback, resources({"one.wav", "two.wav"}));
 
     EXPECT_TRUE(result.requested);
     EXPECT_EQ(result.queued, 2);
@@ -135,7 +148,7 @@ TEST(PlaybackQueue, SelectsTheRequestedDuplicateOccurrenceAndNeverFallsBackForUn
     ASSERT_TRUE(second);
 
     const auto result = wiola::app::PlaybackQueue{}.replace_with_saved_playlist(playback,
-        repository, playlist, *second);
+        repository, playlist, resolve, *second);
 
     ASSERT_TRUE(result.requested);
     EXPECT_EQ(playback.playlist().position(), 1);
@@ -143,7 +156,7 @@ TEST(PlaybackQueue, SelectsTheRequestedDuplicateOccurrenceAndNeverFallsBackForUn
     const auto before = playback.playlist().tracks()[1].id();
 
     EXPECT_FALSE(wiola::app::PlaybackQueue{}
-            .replace_with_saved_playlist(playback, repository, playlist,
+            .replace_with_saved_playlist(playback, repository, playlist, resolve,
                 wiola::library::PlaylistEntryId{"unknown"})
             .requested);
     EXPECT_EQ(playback.playlist().tracks()[1].id(), before);
@@ -175,7 +188,7 @@ TEST(PlaybackQueue, SkippedUnavailableEntriesDoNotRetargetTheRequestedPlaylistOc
     ASSERT_TRUE(duplicate);
 
     const auto result = wiola::app::PlaybackQueue{}.replace_with_saved_playlist(playback,
-        repository, playlist, *duplicate);
+        repository, playlist, resolve, *duplicate);
     ASSERT_TRUE(result.requested);
     EXPECT_EQ(result.queued, 3);
     EXPECT_EQ(result.unavailable, 2);
@@ -184,7 +197,7 @@ TEST(PlaybackQueue, SkippedUnavailableEntriesDoNotRetargetTheRequestedPlaylistOc
     EXPECT_EQ(playback.playlist().current()->resource(), wiola::media::local_resource("first.wav"));
 
     const auto rejected = wiola::app::PlaybackQueue{}.replace_with_saved_playlist(playback,
-        repository, playlist, *missing);
+        repository, playlist, resolve, *missing);
     EXPECT_FALSE(rejected.requested);
     EXPECT_EQ(rejected.unavailable, 2);
     EXPECT_EQ(playback.playlist().tracks().size(), 3);
@@ -199,9 +212,9 @@ TEST(PlaybackQueue, AppendingDuplicateMediaKeepsThePlayingOccurrenceAndTransport
             return wiola::media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
         })};
     wiola::app::PlaybackQueue queue;
-    ASSERT_TRUE(
-        queue.replace_with_paths(playback, {"same.wav", "other.wav", "same.wav"}).requested
-    );
+    ASSERT_TRUE(queue
+            .replace_with_resources(playback, resources({"same.wav", "other.wav", "same.wav"}))
+            .requested);
     ASSERT_TRUE(playback.play_track(2));
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
@@ -216,7 +229,7 @@ TEST(PlaybackQueue, AppendingDuplicateMediaKeepsThePlayingOccurrenceAndTransport
     const auto occurrence = playback.playlist().current()->id();
     playback.set_repeat(wiola::engine::RepeatMode::all);
 
-    const auto result = queue.append_paths(playback, {"same.wav", "tail.wav"});
+    const auto result = queue.append_resources(playback, resources({"same.wav", "tail.wav"}));
     EXPECT_TRUE(result.requested);
     EXPECT_EQ(result.queued, 2);
     EXPECT_EQ(playback.playlist().tracks().size(), 5);

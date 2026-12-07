@@ -99,3 +99,11 @@ are bound to this queue incarnation and its structural/metadata revisions; their
 is an occurrence ID, never a public row index. Queue selection, installed load identity and
 actual playing state remain separate, including while a replacement is pending or fails.
 No artwork buffers or full catalog records are copied into these pages.
+
+`open_resources` accepts owned resolved references; `open_media` resolves explicit catalog IDs
+through the host's nonmutating cached resource adapter. Neither consults the focused tab or
+chooses files. Both use `PlaybackQueue` and return its engine receipt, accepted/unavailable
+counts and separate save state. `pending` means a buffered adapter accepted the write; it is
+not a claim that disk persistence completed. Queue save callbacks are retained through their
+call; the facade is rechecked before collecting completions after reentrant persistence.
+The GUI captures file-dialog results and schedules metadata display work outside this service.

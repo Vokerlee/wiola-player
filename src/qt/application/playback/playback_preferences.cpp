@@ -20,6 +20,7 @@
 
 #include "playback_preferences.hpp"
 
+#include <qt/application/library/library_session.hpp>
 #include <wiola/qt/storage/settings.hpp>
 
 namespace wiola::app {
@@ -38,7 +39,10 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     , equalizer_presets_{settings_adapter_, playback.equalizer_config().max_band_gain_db}
     , equalizer_{playback, settings_adapter_, &equalizer_presets_}
     , sound_tools_{playback.sound_tools(), sound_tools_store_}
-    , control_{playback, volume_}
+    , control_{playback, volume_, QueueControl::Persist{[this] {
+                   queue_.save();
+                   return ControlDurability::pending;
+               }}}
 {
     const auto restored = platform::qt::QtSettingsAdapter{settings_}.read(volume_.scale(),
         playback.equalizer_config());
@@ -46,6 +50,12 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
     equalizer_.apply_restored(restored);
     missing_ = queue_.restore();
     ui_session_.remap_queue(queue_.restore_mapping());
+}
+
+void PlaybackPreferences::bind_library(LibrarySession& library)
+{
+    ui_session_.bind_library(library);
+    control_.bind_catalog(library.catalog().handle());
 }
 
 bool PlaybackPreferences::flush()

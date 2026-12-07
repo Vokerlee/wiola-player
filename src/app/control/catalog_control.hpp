@@ -23,8 +23,11 @@
 #include "control_types.hpp"
 
 #include <wiola/app/library/search_index.hpp>
+#include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/foundation/owner_thread_lifetime.hpp>
 #include <wiola/library/transactional_repository.hpp>
+
+#include <span>
 
 namespace wiola::app {
 
@@ -87,6 +90,11 @@ struct PlaylistEntriesPage {
     std::optional<PlaylistEntryCursor> next;
 };
 
+struct ResolvedMedia {
+    std::vector<media::ResourceReference> resources;
+    std::size_t unavailable{};
+};
+
 /// One owner-thread catalog view. The nonmoving host owns repository and index before it.
 class CatalogControl final {
 public:
@@ -95,7 +103,8 @@ public:
     static constexpr std::size_t maximum_tag_filters{16};
     using Handle = core::OwnerThreadLifetime<CatalogControl>::Observation;
 
-    CatalogControl(library::TransactionalRepository& repository, const SearchIndex& search);
+    CatalogControl(library::TransactionalRepository& repository, const SearchIndex& search,
+        PlaybackQueue::Resolve resolve = {});
     CatalogControl(const CatalogControl&) = delete;
     CatalogControl& operator=(const CatalogControl&) = delete;
 
@@ -110,11 +119,15 @@ public:
         std::size_t limit = maximum_page_size,
         std::optional<PlaylistEntryCursor> cursor = {}) const;
 
+    [[nodiscard]] ControlQuery<ResolvedMedia>
+    resolve(std::span<const library::MediaId> media) const;
+
 private:
     void check_owner() const noexcept;
 
     library::TransactionalRepository& repository_;
     const SearchIndex& search_;
+    PlaybackQueue::Resolve resolve_;
     const std::uint64_t identity_;
     core::OwnerThreadLifetime<CatalogControl> lifetime_{*this};
 };

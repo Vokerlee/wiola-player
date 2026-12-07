@@ -78,3 +78,25 @@ wiola_target_headers(
 )
 
 wiola_apply_build_controls(wiola_playback_service)
+
+if(
+    NOT WIOLA_COMPONENT_BUILD
+    OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
+)
+    add_library(wiola_queue_workflow playback_queue.cpp)
+
+    add_library(wiola::queue_workflow ALIAS wiola_queue_workflow)
+
+    target_link_libraries(
+        wiola_queue_workflow
+        PUBLIC wiola::playback_service wiola::library
+    )
+
+    wiola_target_headers(
+        wiola_queue_workflow
+        wiola/app/playback
+        HEADERS playback_queue.hpp
+    )
+
+    wiola_apply_build_controls(wiola_queue_workflow)
+endif()

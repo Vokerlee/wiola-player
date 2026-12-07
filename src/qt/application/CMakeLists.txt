@@ -75,7 +75,6 @@ wiola_add_library(
     wiola_library_session
     SOURCES library/library_session.cpp
     LIBS
-        wiola_library_persistence
         wiola::file_fingerprint
         wiola_media_revisions
         wiola_workspace_watcher
@@ -94,6 +93,7 @@ target_link_libraries(
         wiola::playlist_commands
         wiola_metadata_writes
         wiola_workspace_scans
+        wiola::library_persistence
         wiola::player_control
 )
 
@@ -112,6 +112,8 @@ target_link_libraries(
         wiola_session_preferences
         wiola::player_control
 )
+
+target_link_libraries(wiola_playback_preferences PRIVATE wiola_library_session)
 
 wiola_add_library(
     wiola_session_preferences
@@ -136,4 +138,7 @@ wiola_add_library(
 
 target_link_libraries(wiola_library_documents PUBLIC Qt6::Core wiola::library)
 
-target_link_libraries(wiola_library_session PRIVATE wiola_localization)
+target_link_libraries(
+    wiola_library_session
+    PRIVATE wiola_localization wiola::local_media
+)

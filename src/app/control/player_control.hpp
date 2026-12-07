@@ -44,7 +44,8 @@ class PlayerControl final {
 public:
     using Handle = core::OwnerThreadLifetime<PlayerControl>::Observation;
 
-    PlayerControl(PlaybackService& playback, VolumeControl& volume);
+    PlayerControl(PlaybackService& playback, VolumeControl& volume,
+        QueueControl::Persist persist = {});
     PlayerControl(const PlayerControl&) = delete;
     PlayerControl& operator=(const PlayerControl&) = delete;
     PlayerControl(PlayerControl&&) = delete;
@@ -65,6 +66,10 @@ public:
     [[nodiscard]] ControlQuery<QueuePage> queue(std::size_t limit = QueueControl::maximum_page_size,
         std::optional<QueueCursor> cursor = {}) const;
 
+    [[nodiscard]] ControlResult play_queue(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult open_resources(std::vector<media::ResourceReference> resources);
+    [[nodiscard]] ControlResult open_media(std::span<const library::MediaId> media);
+
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);
@@ -83,6 +88,7 @@ public:
 private:
     void check_owner() const noexcept;
     void collect_completions();
+    static ControlResult after_queue(Handle alive, ControlResult result);
 
     CatalogControl::Handle catalog_;
     PlaybackService& playback_;

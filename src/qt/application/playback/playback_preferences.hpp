@@ -35,6 +35,8 @@ class PlaybackPreferences final {
 public:
     explicit PlaybackPreferences(PlaybackService& playback);
 
+    void bind_library(LibrarySession& library);
+
     [[nodiscard]] SessionPreferences& ui_session() noexcept { return ui_session_; }
 
     [[nodiscard]] QueueSettings& queue() noexcept { return queue_; }

@@ -22,6 +22,8 @@
 
 #include "control_types.hpp"
 
+#include <wiola/foundation/shared_callback.hpp>
+
 namespace wiola::app {
 
 class PlaybackService;
@@ -57,14 +59,20 @@ struct QueuePage {
 class QueueControl final {
 public:
     static constexpr std::size_t maximum_page_size{128};
-    explicit QueueControl(PlaybackService& playback);
+    using Persist = core::SharedCallback<ControlDurability()>;
+    explicit QueueControl(PlaybackService& playback, Persist persist = {});
+    [[nodiscard]] ControlResult play(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult replace(std::vector<media::ResourceReference> resources);
     QueueControl(const QueueControl&) = delete;
     QueueControl& operator=(const QueueControl&) = delete;
     [[nodiscard]] ControlQuery<QueuePage> page(std::size_t limit,
         std::optional<QueueCursor> cursor = {}) const;
 
 private:
+    [[nodiscard]] ControlEffect keep(ControlEffect effect);
+
     PlaybackService& playback_;
+    Persist persist_;
     const std::uint64_t identity_;
 };
 

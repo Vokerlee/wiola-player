@@ -26,6 +26,7 @@
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/library/records.hpp>
 #include <wiola/media/local/fingerprint.hpp>
+#include <wiola/media/local/resource.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <QFileInfo>
@@ -70,6 +71,12 @@ LibrarySession::LibrarySession(std::filesystem::path file,
     , edits_{repository_, persist_,
           [this](const MetadataEditOutcome& outcome) { emit metadata_outcome(outcome); },
           media::fingerprint_media}
+    , catalog_{repository_, search_,
+          [](const library::TrackRecord& track) -> std::optional<media::ResourceReference> {
+              if (track.locations.empty())
+                  return {};
+              return media::local_resource(library::preferred_location(track));
+          }}
     , scans_{*this, [this](WorkspaceScanBatch batch) { publish_scan(std::move(batch)); }}
     , replacement_{media::native_file_replacement(media::fingerprint_media)}
     , writes_{*this, provider, repository_, *replacement_, persist_,

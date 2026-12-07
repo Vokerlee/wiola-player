@@ -15,7 +15,11 @@ target_compile_features(wiola_player_control PUBLIC cxx_std_23)
 
 target_link_libraries(
     wiola_player_control
-    PUBLIC wiola::playback_service wiola::shared_callback wiola::catalog_search
+    PUBLIC
+        wiola::playback_service
+        wiola::shared_callback
+        wiola::catalog_search
+        wiola::queue_workflow
 )
 
 wiola_apply_build_controls(wiola_player_control)
@@ -56,6 +60,7 @@ if(WIOLA_BUILD_TESTS)
         tests/catalog_test.cpp
         tests/playlist_query_test.cpp
         tests/queue_query_test.cpp
+        tests/queue_open_test.cpp
     )
 
     target_link_libraries(

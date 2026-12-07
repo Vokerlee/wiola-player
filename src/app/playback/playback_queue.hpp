@@ -24,6 +24,8 @@
 
 #include <wiola/library/repository.hpp>
 
+#include <functional>
+
 namespace wiola::app {
 
 struct PlaybackQueueResult {
@@ -31,17 +33,21 @@ struct PlaybackQueueResult {
     std::size_t queued{0};
     std::size_t unavailable{0};
     bool requested{false};
+    engine::OperationReceipt receipt{};
 };
 
 class PlaybackQueue final {
 public:
-    [[nodiscard]] PlaybackQueueResult replace_with_paths(PlaybackService& session,
-        std::vector<std::filesystem::path> tracks) const;
-    [[nodiscard]] PlaybackQueueResult append_paths(PlaybackService& session,
-        std::vector<std::filesystem::path> tracks) const;
+    using Resolve =
+        std::function<std::optional<media::ResourceReference>(const library::TrackRecord&)>;
+
+    [[nodiscard]] PlaybackQueueResult replace_with_resources(PlaybackService& session,
+        std::vector<media::ResourceReference> tracks) const;
+    [[nodiscard]] PlaybackQueueResult append_resources(PlaybackService& session,
+        std::vector<media::ResourceReference> tracks) const;
     [[nodiscard]] PlaybackQueueResult replace_with_saved_playlist(PlaybackService& session,
         const library::LibraryRepository& repository, const library::PlaylistId& id,
-        std::optional<library::PlaylistEntryId> selected = {}) const;
+        Resolve resolve, std::optional<library::PlaylistEntryId> selected = {}) const;
 };
 
 } // namespace wiola::app
