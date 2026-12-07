@@ -117,6 +117,7 @@ public:
     engine::PlaybackSnapshot pump();
     [[nodiscard]] engine::OperationOutcomes take_outcomes();
     [[nodiscard]] engine::PlaybackSnapshot snapshot() const;
+    [[nodiscard]] std::optional<engine::OperationId> pending_open() const noexcept;
     [[nodiscard]] bool reading() const noexcept;
     [[nodiscard]] bool loaded() const noexcept;
     [[nodiscard]] bool playing() const noexcept;

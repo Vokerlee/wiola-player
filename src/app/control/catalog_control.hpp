@@ -55,11 +55,7 @@ struct SearchPage {
     std::optional<SearchCursor> next;
 };
 
-struct PlaylistSummary {
-    library::PlaylistId id;
-    std::string name;
-    std::size_t entries{};
-};
+using PlaylistSummary = library::PlaylistSummary;
 
 struct PlaylistCursor {
     CatalogVersion version;

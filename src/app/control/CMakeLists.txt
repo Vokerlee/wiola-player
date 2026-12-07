@@ -93,3 +93,11 @@ if(WIOLA_BUILD_TESTS)
 
     gtest_discover_tests(app_player_control_test)
 endif()
+
+if(WIOLA_BUILD_BENCHMARKS)
+    wiola_add_benchmark(
+        player_control_benchmark
+        SOURCES tests/benchmark.cpp
+        LIBS wiola::player_control
+    )
+endif()

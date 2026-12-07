@@ -431,6 +431,11 @@ engine::OperationOutcomes PlaybackService::take_outcomes()
     return impl_->session.take_outcomes();
 }
 
+std::optional<engine::OperationId> PlaybackService::pending_open() const noexcept
+{
+    return impl_->session.pending_open();
+}
+
 engine::PlaybackSnapshot PlaybackService::snapshot() const
 {
     return impl_->session.snapshot();

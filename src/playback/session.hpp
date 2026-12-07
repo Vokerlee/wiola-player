@@ -127,6 +127,7 @@ public:
     void catch_up();
     [[nodiscard]] PlaybackSnapshot snapshot() const;
     [[nodiscard]] OperationId open_request_id() const noexcept;
+    [[nodiscard]] std::optional<OperationId> pending_open() const noexcept;
     [[nodiscard]] OperationOutcomes take_outcomes();
 
     /// Whether a file is still being read.

@@ -58,6 +58,7 @@ public:
     ControlObservers& operator=(const ControlObservers&) = delete;
     [[nodiscard]] Subscription observe(Observer observer);
     void publish(ControlObservation value);
+    [[nodiscard]] bool has_observers() const noexcept;
 
 private:
     std::shared_ptr<State> state_;

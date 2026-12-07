@@ -192,6 +192,11 @@ PlaybackSnapshot Session::snapshot() const
     return impl_->snapshot();
 }
 
+std::optional<OperationId> Session::pending_open() const noexcept
+{
+    return impl_->pending_open();
+}
+
 OperationId Session::open_request_id() const noexcept
 {
     return impl_->open_request_id();

@@ -315,3 +315,35 @@ TEST(RepositoryContract, LongPlaylistEditSequencesPreserveAnIndependentOrderedMo
         EXPECT_EQ(repository.tracks().size(), media.size());
     }
 }
+
+namespace {
+
+TEST_F(InMemoryRepository, OwnedSummaryPagesAgreeWithTheCompatibleRepositoryRead)
+{
+    const auto first = repository.create_playlist("First");
+    const auto second = repository.create_playlist("Second");
+    ASSERT_TRUE(repository.append_track(first, media));
+    ASSERT_TRUE(repository.append_track(first, media));
+    const auto complete = repository.playlist_summaries({}, 10);
+    ASSERT_EQ(complete.size(), 2);
+    EXPECT_EQ(complete, repository.LibraryRepository::playlist_summaries({}, 10));
+    const auto page = repository.playlist_summaries({}, 1);
+    ASSERT_EQ(page.size(), 1);
+    EXPECT_EQ(page, repository.LibraryRepository::playlist_summaries({}, 1));
+    EXPECT_LT(complete[0].id, complete[1].id);
+    EXPECT_EQ(repository.playlist_summaries(page.back().id, 1),
+        repository.LibraryRepository::playlist_summaries(page.back().id, 1));
+    EXPECT_TRUE(repository.playlist_summaries(complete.back().id, 1).empty());
+    EXPECT_TRUE(repository.LibraryRepository::playlist_summaries(complete.back().id, 1).empty());
+    EXPECT_TRUE(repository.playlist_summaries({}, 0).empty());
+    EXPECT_TRUE(repository.LibraryRepository::playlist_summaries({}, 0).empty());
+    ASSERT_TRUE(repository.rename_playlist(first, "Changed"));
+    for (const auto& summary : complete)
+        if (summary.id == first) {
+            EXPECT_EQ(summary.name, "First");
+            EXPECT_EQ(summary.entries, 2);
+        }
+    EXPECT_EQ(repository.playlist(second)->entries.size(), 0);
+}
+
+} // namespace

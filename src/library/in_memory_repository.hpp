@@ -74,6 +74,8 @@ public:
     bool delete_playlist(const PlaylistId& id) override;
     [[nodiscard]] const PlaylistRecord* playlist(const PlaylistId& id) const override;
     [[nodiscard]] std::vector<PlaylistRecord> playlists() const override;
+    [[nodiscard]] std::vector<PlaylistSummary> playlist_summaries(std::optional<PlaylistId> after,
+        std::size_t limit) const override;
     std::optional<PlaylistEntryId> append_track(const PlaylistId& playlist,
         const MediaId& media) override;
     bool remove_entry(const PlaylistId& playlist, const PlaylistEntryId& entry) override;
