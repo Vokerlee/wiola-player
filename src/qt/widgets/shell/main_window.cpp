@@ -880,14 +880,18 @@ void MainWindow::show_dj()
 
 void MainWindow::set_volume(int percent)
 {
-    volume_.set_position(percent);
+    const auto result = control_.set_volume(percent);
+    if (const auto* effect = std::get_if<app::ControlEffect>(&result);
+        effect && effect->durability == app::ControlDurability::failed)
+        show_status(Text::tr("Could not save the volume setting."));
 
     show_volume();
 }
 
 void MainWindow::show_volume()
 {
-    volume_view_->present({volume_.position(), volume_.max_position(), volume_.boosted()});
+    const auto state = control_.state();
+    volume_view_->present({state.volume_position, state.volume_maximum, state.boosted});
 }
 
 void MainWindow::set_boosted(bool boosted)

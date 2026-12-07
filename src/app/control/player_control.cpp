@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 
 namespace wiola::app {
 
@@ -112,6 +113,22 @@ ControlResult PlayerControl::skip(TrackDirection direction)
         return ControlError::unavailable;
 
     return ControlEffect{true};
+}
+
+ControlResult PlayerControl::set_volume(int position)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+
+    const auto before = volume_.position();
+    try {
+        volume_.set_position(position);
+    } catch (const std::exception&) {
+        return ControlEffect{volume_.position() != before, ControlDurability::failed};
+    }
+
+    return ControlEffect{volume_.position() != before, ControlDurability::saved};
 }
 
 ControlResult PlayerControl::seek(const SeekRequest& request)

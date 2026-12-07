@@ -52,3 +52,7 @@ nonseekable streams are explicitly unavailable through this bounded listener int
 Acceptance queues the seek; it is not decoder acknowledgement. The GUI captures the displayed
 identity/duration at gesture start and submits the same request, preserving keyboard,
 accessibility and cancellation behavior without retargeting a delayed drag.
+
+`set_volume` uses the existing listener scale, clamp and boost policy. It reports accepted
+state separately from persistence. A failed write keeps the audible value; retrying the same
+value attempts the save again. Shutdown rejects the command before touching either owner.

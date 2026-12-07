@@ -18,44 +18,14 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <fakes/decoder.hpp>
-#include <fakes/output.hpp>
-#include <fakes/provider.hpp>
-#include <wiola/app/control/player_control.hpp>
-#include <wiola/app/playback/playback_service.hpp>
-#include <wiola/app/playback/volume_control.hpp>
+#include "support.hpp"
 
-#include <gtest/gtest.h>
-
-#include <chrono>
 #include <limits>
-#include <thread>
 
 namespace {
 
 using namespace wiola;
-
-struct Settings final : app::PlaybackSettingsWriter {
-    std::size_t writes{};
-
-    void write_volume_position(int) override { ++writes; }
-
-    void write_boosted(bool) override { ++writes; }
-
-    void write_equalizer_program(const audio::EqualizerProgram&) override { ++writes; }
-
-    void write_equalizer_settings(const audio::EqualizerSettings&) override { ++writes; }
-};
-
-class PlayerControlTest : public ::testing::Test {
-protected:
-    app::PlaybackService playback{wiola::testing::passive_output,
-        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
-            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
-        })};
-    Settings settings;
-    app::VolumeControl volume{playback, settings};
-};
+using namespace wiola::app::test;
 
 TEST_F(PlayerControlTest, ObservesTheExistingControlsWithoutWritingPreferences)
 {
@@ -111,26 +81,6 @@ TEST_F(PlayerControlTest, ClientHandlesObserveOneFacadeAndExpireBeforeCollaborat
     EXPECT_EQ(first.get(), nullptr);
     EXPECT_EQ(second.get(), nullptr);
     EXPECT_TRUE(playback.accepting());
-}
-
-bool complete_load(app::PlaybackService& playback)
-{
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
-    while (playback.reading() && std::chrono::steady_clock::now() < deadline)
-        std::this_thread::yield();
-    if (playback.reading())
-        return false;
-
-    static_cast<void>(playback.pump());
-    return playback.loaded();
-}
-
-bool load(app::PlaybackService& playback)
-{
-    static_cast<void>(playback.open({
-        media::ResourceReference{"test", "track", "Track"}
-    }));
-    return complete_load(playback);
 }
 
 TEST_F(PlayerControlTest, ExplicitPlaybackStatesAreStableAndShareTheExistingTransport)
