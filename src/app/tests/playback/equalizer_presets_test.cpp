@@ -135,6 +135,27 @@ TEST(EqualizerPresets, ImportIntoAnotherLibraryCreatesANewIdentityWithoutChangin
     EXPECT_EQ(original.values().front().id, source.id);
 }
 
+TEST(EqualizerPresets, CorruptOrDuplicateRestoredIdentitiesAreRejectedWithoutRewritingTheStore)
+{
+    Store store;
+    auto first = preset("First");
+    first.id = {"saved:0123456789abcdef0123456789abcdef"};
+    auto duplicate = first;
+    duplicate.name = "Second";
+    store.values = {first, duplicate};
+    EXPECT_TRUE((app::EqualizerPresets{store, 12}.values().empty()));
+    ASSERT_EQ(store.values.size(), 2);
+    EXPECT_EQ(store.values[0].id, first.id);
+    EXPECT_EQ(store.values[1].id, first.id);
+
+    auto invalid = first;
+    invalid.id.value.back() = 'g';
+    EXPECT_FALSE(invalid.valid(12));
+    store.values = {invalid};
+    EXPECT_TRUE((app::EqualizerPresets{store, 12}.values().empty()));
+    EXPECT_EQ(store.values[0].id, invalid.id);
+}
+
 TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
 {
     const auto genres = app::genre_equalizer_presets();

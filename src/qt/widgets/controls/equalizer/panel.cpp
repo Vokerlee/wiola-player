@@ -247,8 +247,12 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, app::PlayerCont
 
     connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
         auto* player = player_.get();
-        if (!player)
+        if (!player) {
+            const QSignalBlocker block{enabled_};
+            enabled_->setChecked(program_.enabled);
+            status_->setText(Text::tr("Could not apply these filter settings."));
             return;
+        }
         const QPointer<EqualizerPanel> alive{this};
         const auto result = player->set_equalizer_enabled(enabled);
         if (!alive)

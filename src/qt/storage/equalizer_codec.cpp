@@ -244,7 +244,7 @@ QVariantMap encode_equalizer_preset(const app::EqualizerPreset& preset)
 {
     return {
         {"format",  QStringLiteral("wiola-eq-preset")        },
-        {"version", preset.id.value.empty() ? 1 : 2          },
+        {"version", 1                                        },
         {"id",      QString::fromStdString(preset.id.value)  },
         {"name",    QString::fromStdString(preset.name)      },
         {"mode",
@@ -278,8 +278,11 @@ std::optional<app::EqualizerPreset> decode_equalizer_preset(const QVariant& stor
     app::EqualizerPreset preset{.name = object.value("name").toString().toStdString(),
         .mode = selected,
         .program = std::make_shared<const audio::EqualizerProgram>(*program)};
-    if (object.value("version").toDouble() == 2) {
-        preset.id.value = object.value("id").toString().toStdString();
+    const auto identity = object.value("id");
+    if (identity.isValid() && !identity.isNull() && identity.metaType().id() != QMetaType::QString)
+        return std::nullopt;
+    if (object.value("version").toDouble() == 2 || !identity.toString().isEmpty()) {
+        preset.id.value = identity.toString().toStdString();
         if (!preset.id.saved())
             return std::nullopt;
     }
