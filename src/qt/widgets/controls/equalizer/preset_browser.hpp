@@ -58,10 +58,12 @@ private:
     void remove();
     void refresh_library();
     void refresh_management_actions();
+    [[nodiscard]] app::EqualizerPresetId managed_id() const;
+    bool select_managed(const app::EqualizerPresetId& id);
     [[nodiscard]] std::string managed_name() const;
     bool select_managed(const std::string& name);
     void move_selected(int offset);
-    [[nodiscard]] bool reorder(const std::string& name, std::size_t position);
+    [[nodiscard]] bool reorder(const app::EqualizerPresetId& id, std::size_t position);
     void show_context_menu(const QPoint& position);
     void import_file();
     void export_file();
