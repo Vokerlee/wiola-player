@@ -132,3 +132,14 @@ retirement use the same path as other queue edits.
 behavior. An empty clear is stable but can retry an earlier failed settings write. Closing
 admission rejects it before mutation or persistence. It never consults or clears a visible
 saved playlist.
+
+Saved-playlist append/removal use explicit playlist/entry/media IDs through the existing
+transaction and transfer owners. They never use the focused tab or change playback. Duplicate
+media remain distinct occurrences; stale removal batches reject before commit. An absent
+transfer commit means no applicable edit, whereas a rejected commit reports an unchanged
+effect with failed persistence. Accepted asynchronous writes expose their owned revision and
+read-only commit receipt independently of the facade lifetime. Only the persistence owner
+retains completion publication/cancellation authority. Receipt observation remains owner-thread
+work; retain owned results and capture weak client state in callbacks. Unexpected programming
+exceptions propagate rather than inventing rollback facts. Hosts must publish catalog edits
+through repository transactions and keep the supplied search index maintained.

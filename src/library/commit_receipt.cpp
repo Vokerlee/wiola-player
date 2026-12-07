@@ -74,7 +74,7 @@ bool CommitReceipt::durable() const noexcept
     return state_->outcome == State::Outcome::durable;
 }
 
-void CommitReceipt::observe(Observer observer)
+void CommitReceipt::observe(Observer observer) const
 {
     const auto state = state_;
     state->check_owner("commit receipt accessed outside owner thread");

@@ -76,7 +76,8 @@ LibrarySession::LibrarySession(std::filesystem::path file,
               if (track.locations.empty())
                   return {};
               return media::local_resource(library::preferred_location(track));
-          }}
+          },
+          persist_}
     , scans_{*this, [this](WorkspaceScanBatch batch) { publish_scan(std::move(batch)); }}
     , replacement_{media::native_file_replacement(media::fingerprint_media)}
     , writes_{*this, provider, repository_, *replacement_, persist_,

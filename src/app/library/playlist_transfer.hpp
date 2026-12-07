@@ -28,6 +28,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -40,15 +41,16 @@ struct MediaTransfer {
 
 struct PlaylistTransferResult {
     std::size_t added{0};
-    library::CommitResult commit;
+    std::optional<library::CommitResult> commit;
 
-    [[nodiscard]] bool succeeded() const noexcept { return static_cast<bool>(commit); }
+    [[nodiscard]] bool succeeded() const noexcept { return commit && static_cast<bool>(*commit); }
 };
 
 class PlaylistTransfer final {
 public:
     using Persist = library::RepositoryTransaction::Persist;
 
+    PlaylistTransfer(library::TransactionalRepository& repository, Persist persist);
     PlaylistTransfer(library::TransactionalRepository& repository,
         const PlaylistDestination& destination, Persist persist);
 
@@ -63,7 +65,7 @@ private:
     [[nodiscard]] Persist persistence() const;
 
     library::TransactionalRepository& repository_;
-    const PlaylistDestination& destination_;
+    const PlaylistDestination* destination_{};
     std::shared_ptr<Persist> persist_;
 };
 

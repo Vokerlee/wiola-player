@@ -52,6 +52,7 @@ if(NOT "${WIOLA_COMPONENTS}" STREQUAL "")
     if(player_control IN_LIST WIOLA_SELECTED_COMPONENTS)
         list(
             APPEND WIOLA_SELECTED_COMPONENTS
+            playlist_commands
             playback_service
             shared_callback
             library

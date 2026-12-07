@@ -20,14 +20,27 @@
 
 #include "catalog_control.hpp"
 
+#include <wiola/app/library/saved_playlist_commands.hpp>
+
 #include <algorithm>
 #include <atomic>
+#include <set>
 #include <utility>
 
 namespace wiola::app {
 namespace {
 
 std::atomic<std::uint64_t> next_catalog{1};
+
+ControlEffect committed(library::CommitResult commit, std::size_t affected,
+    std::size_t unavailable = 0)
+{
+    const auto durability = !commit ? ControlDurability::failed
+        : commit.durable()          ? ControlDurability::saved
+                                    : ControlDurability::pending;
+    return {static_cast<bool>(commit) && affected != 0, durability, {}, commit ? affected : 0,
+        commit ? unavailable : 0, commit.revision, std::move(commit.receipt)};
+}
 
 bool bounded(const library::SearchQuery& query)
 {
@@ -46,10 +59,12 @@ bool bounded(const library::SearchQuery& query)
 } // namespace
 
 CatalogControl::CatalogControl(library::TransactionalRepository& repository,
-    const SearchIndex& search, PlaybackQueue::Resolve resolve)
+    const SearchIndex& search, PlaybackQueue::Resolve resolve,
+    library::RepositoryTransaction::Persist persist)
     : repository_{repository}
     , search_{search}
     , resolve_{std::move(resolve)}
+    , persist_{std::move(persist)}
     , identity_{next_catalog.fetch_add(1, std::memory_order_relaxed)}
 {
 }
@@ -192,6 +207,46 @@ ControlQuery<ResolvedMedia> CatalogControl::resolve(std::span<const library::Med
     if (result.resources.empty())
         return ControlError::not_found;
     return result;
+}
+
+ControlResult CatalogControl::append_playlist(const library::PlaylistId& playlist,
+    const std::vector<MediaTransfer>& media)
+{
+    check_owner();
+    if (!playlist.valid() || media.empty())
+        return ControlError::invalid_argument;
+    if (!repository_.playlist(playlist))
+        return ControlError::not_found;
+    if (!persist_)
+        return ControlError::unavailable;
+
+    const auto result = PlaylistTransfer{repository_, persist_}.add_to(playlist, media);
+    if (!result.commit)
+        return ControlError::unavailable;
+    return committed(*result.commit, result.added, media.size() - result.added);
+}
+
+ControlResult CatalogControl::remove_entries(const library::PlaylistId& playlist,
+    std::span<const library::PlaylistEntryId> entries)
+{
+    check_owner();
+    if (!playlist.valid() || entries.empty() ||
+        std::ranges::any_of(entries, [](const auto& id) { return !id.valid(); }))
+        return ControlError::invalid_argument;
+    const auto* record = repository_.playlist(playlist);
+    if (!record)
+        return ControlError::not_found;
+    for (const auto& id : entries)
+        if (std::ranges::none_of(record->entries,
+                [&](const auto& entry) { return entry.id == id; }))
+            return ControlError::not_found;
+    if (!persist_)
+        return ControlError::unavailable;
+
+    const std::set<library::PlaylistEntryId> unique{entries.begin(), entries.end()};
+    const auto commit =
+        SavedPlaylistCommands{repository_, persist_}.remove_entries(playlist, entries);
+    return committed(commit, unique.size());
 }
 
 } // namespace wiola::app

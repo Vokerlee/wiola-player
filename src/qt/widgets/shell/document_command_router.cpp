@@ -120,14 +120,13 @@ void DocumentCommandRouter::choose_add_tracks(DocumentId document)
     for (const auto& path : paths)
         selected.push_back({library_->media_at(path), path});
 
-    app::PlaylistTransfer transfer{library_->repository(), library_->playlist_destination(),
-        library_->persistence()};
-    const auto result = transfer.add_to(*playlist, selected);
-
+    const auto result = control_.append_playlist(*playlist, selected);
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    const bool applied = effect && effect->changed;
     if (!alive || !library_)
         return;
 
-    if (result.succeeded())
+    if (applied)
         for (const auto& path : paths) {
             library_->request_metadata(path);
 
@@ -135,9 +134,9 @@ void DocumentCommandRouter::choose_add_tracks(DocumentId document)
                 return;
         }
 
-    publish({result.succeeded()
-            ? Text::tr("%n track(s) added to playlist", nullptr, static_cast<int>(result.added))
-            : Text::tr("Could not save tracks to the playlist")});
+    publish({applied ? Text::tr("%n track(s) added to playlist", nullptr,
+                           static_cast<int>(effect ? effect->accepted_count : 0))
+                     : Text::tr("Could not save tracks to the playlist")});
 }
 
 void DocumentCommandRouter::choose_folder()
@@ -306,10 +305,15 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
             if (entries.empty())
                 return;
 
-            const auto result = library_->playlists().remove_entries(*playlist, entries);
-            publish({result ? Text::tr("%n track(s) removed from playlist", nullptr,
-                                  static_cast<int>(entries.size()))
-                            : Text::tr("Could not save the playlist removal")});
+            const QPointer<DocumentCommandRouter> alive{this};
+            const auto result = control_.remove_playlist_entries(*playlist, entries);
+            if (!alive)
+                return;
+            const auto* effect = std::get_if<app::ControlEffect>(&result);
+            publish({effect && effect->changed
+                    ? Text::tr("%n track(s) removed from playlist", nullptr,
+                          static_cast<int>(effect->accepted_count))
+                    : Text::tr("Could not save the playlist removal")});
 
             return;
         }
@@ -401,31 +405,32 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
         return;
     }
 
-    app::PlaylistTransfer transfer{library_->repository(), library_->playlist_destination(),
-        library_->persistence()};
-    app::PlaylistTransferResult result;
-
+    const QPointer<DocumentCommandRouter> alive{this};
     if (moving) {
         std::vector<library::PlaylistEntryId> entries;
-
         for (const auto& selected : context.selection)
             if (const auto* id = std::get_if<library::PlaylistEntryId>(&selected.occurrence))
                 entries.push_back(*id);
-
-        result = transfer.move_to(*source, *destination, entries);
-    } else {
-        std::vector<app::MediaTransfer> media;
-
-        for (const auto& selected : context.selection)
-            media.push_back({selected.media, selected.location});
-
-        result = transfer.add_to(*destination, media);
+        app::PlaylistTransfer transfer{library_->repository(), library_->playlist_destination(),
+            library_->persistence()};
+        const auto result = transfer.move_to(*source, *destination, entries);
+        if (alive)
+            publish({result.succeeded()
+                    ? Text::tr("%n track(s) moved", nullptr, static_cast<int>(result.added))
+                    : Text::tr("Could not save the playlist transfer")});
+        return;
     }
 
-    publish({result.succeeded()
-            ? (moving ? Text::tr("%n track(s) moved", nullptr, static_cast<int>(result.added))
-                      : Text::tr("%n track(s) added", nullptr, static_cast<int>(result.added)))
-            : QString{Text::tr("Could not save the playlist transfer")}});
+    std::vector<app::MediaTransfer> media;
+    for (const auto& selected : context.selection)
+        media.push_back({selected.media, selected.location});
+    const auto result = control_.append_playlist(*destination, media);
+    if (!alive)
+        return;
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    publish({effect && effect->changed
+            ? Text::tr("%n track(s) added", nullptr, static_cast<int>(effect->accepted_count))
+            : Text::tr("Could not save the playlist transfer")});
 }
 
 } // namespace wiola::gui

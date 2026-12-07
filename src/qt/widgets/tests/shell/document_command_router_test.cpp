@@ -630,6 +630,56 @@ TEST_F(DocumentCommandRouterTest, RemovingTheInstalledOccurrenceDoesNotMarkItsDu
     EXPECT_TRUE(active.playing());
 }
 
+TEST_F(DocumentCommandRouterTest, ACommittedPlaylistEditMayDisposeItsDocumentAdapter)
+{
+    enum class Edit {
+        append,
+        remove,
+        picker,
+    };
+    for (const auto edit : {Edit::append, Edit::remove, Edit::picker}) {
+        const auto playlist = library->playlists().create("Dispose adapter").id;
+        library::RepositoryTransaction seed{library->repository(), library->persistence()};
+        const auto entry = library->repository().append_track(playlist, library::MediaId{"one"});
+        ASSERT_TRUE(entry);
+        ASSERT_TRUE(seed.commit());
+
+        wiola::testing::ScriptedPlayerDialogs dialogs;
+        dialogs.paths = {"one.wav"};
+        int notifications{};
+        auto commands = std::make_unique<gui::DocumentCommandRouter>(*library, playback,
+            preferences->control(), dialogs, [&](const auto&) { ++notifications; });
+        auto subscription =
+            library->repository().observe([&](const library::LibraryChangeBatch& batch) {
+                for (const auto& changed : batch.playlists)
+                    if (changed == playlist)
+                        commands.reset();
+            });
+
+        if (edit == Edit::picker) {
+            commands->choose_add_tracks(gui::DocumentId::playlist(playlist));
+        } else {
+            gui::DocumentCommandContext context{.document = edit == Edit::remove
+                    ? gui::DocumentId::playlist(playlist)
+                    : gui::DocumentId::queue(),
+                .capabilities = edit == Edit::remove ? gui::TrackCapabilities::playlist()
+                                                     : gui::TrackCapabilities::queue()};
+            context.selection = {
+                {library::MediaId{"one"}, *entry, "one.wav"}
+            };
+            context.target_playlist = playlist;
+            commands->execute(edit == Edit::remove ? gui::TrackCommand::remove
+                                                   : gui::TrackCommand::transfer_destination,
+                std::move(context));
+        }
+
+        EXPECT_EQ(commands, nullptr);
+        EXPECT_EQ(notifications, 0);
+        EXPECT_EQ(library->repository().playlist(playlist)->entries.size(),
+            edit == Edit::remove ? 0 : 2);
+    }
+}
+
 TEST_F(DocumentCommandRouterTest, SavedPlaybackSharesSkippedCountsAndTheExactOccurrence)
 {
     const auto playlist = library->playlists().create("Mixed").id;

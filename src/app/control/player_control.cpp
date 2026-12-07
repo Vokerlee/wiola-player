@@ -190,6 +190,30 @@ ControlResult PlayerControl::insert_media(std::span<const library::MediaId> medi
     return result;
 }
 
+ControlResult PlayerControl::append_playlist(const library::PlaylistId& playlist,
+    const std::vector<MediaTransfer>& media)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    return catalog->append_playlist(playlist, media);
+}
+
+ControlResult PlayerControl::remove_playlist_entries(const library::PlaylistId& playlist,
+    std::span<const library::PlaylistEntryId> entries)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    return catalog->remove_entries(playlist, entries);
+}
+
 PlayerControlState PlayerControl::state() const
 {
     check_owner();

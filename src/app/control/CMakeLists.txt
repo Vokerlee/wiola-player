@@ -20,6 +20,7 @@ target_link_libraries(
         wiola::shared_callback
         wiola::catalog_search
         wiola::queue_workflow
+        wiola::playlist_commands
 )
 
 wiola_apply_build_controls(wiola_player_control)
@@ -65,6 +66,7 @@ if(WIOLA_BUILD_TESTS)
         tests/queue_append_test.cpp
         tests/queue_remove_test.cpp
         tests/queue_clear_test.cpp
+        tests/playlist_edit_test.cpp
     )
 
     target_link_libraries(
