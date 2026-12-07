@@ -180,3 +180,9 @@ Basic Qt widgets submit native commands and present outcomes. Automatic queue pe
 owned by QueueSettings and pumped by the application host, independent of any window title or
 selection repaint. Its revision/selection/options key suppresses unchanged writes; explicit
 save/flush remains the retry authority. Detailed editors retain specialized services.
+
+The standalone consumer exercises the complete native surface with supplied passive drivers,
+a repository and preference stores. Configure with `-DWIOLA_COMPONENTS=player_control` and
+`-DENABLE_UNIT_TESTS=OFF`, build target `player_control_consumer_test`, then run CTest case
+`PlayerControl.Consumer`. It needs no Qt, concrete codec/device factory or GTest. The consumer
+is a test artifact; it does not add a shipped command-line client or transport.

@@ -47,6 +47,11 @@ if(BUILD_TESTING)
         PRIVATE wiola::player_control
     )
 
+    target_include_directories(
+        player_control_consumer_test
+        PRIVATE "${PROJECT_SOURCE_DIR}/tests"
+    )
+
     wiola_apply_build_controls(player_control_consumer_test)
 
     add_test(NAME PlayerControl.Consumer COMMAND player_control_consumer_test)
