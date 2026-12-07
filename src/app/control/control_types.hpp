@@ -31,6 +31,12 @@ enum class PlaybackIntent {
     stopped,
 };
 
+/// Navigation is a non-idempotent step through the existing playback order.
+enum class TrackDirection {
+    next,
+    previous,
+};
+
 /// Rejection before a requested operation can be applied.
 enum class ControlError {
     unavailable,

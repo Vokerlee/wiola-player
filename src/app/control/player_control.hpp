@@ -59,6 +59,7 @@ public:
 
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
+    [[nodiscard]] ControlResult skip(TrackDirection direction);
 
     [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
 

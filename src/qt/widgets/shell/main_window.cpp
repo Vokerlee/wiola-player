@@ -755,13 +755,13 @@ void MainWindow::apply_library_changes(const library::LibraryChangeBatch& batch)
 
 void MainWindow::play_previous()
 {
-    static_cast<void>(playback_.previous_track());
+    static_cast<void>(control_.skip(app::TrackDirection::previous));
     refresh();
 }
 
 void MainWindow::play_next()
 {
-    static_cast<void>(playback_.next_track());
+    static_cast<void>(control_.skip(app::TrackDirection::next));
     refresh();
 }
 
