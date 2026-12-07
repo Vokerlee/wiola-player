@@ -45,6 +45,7 @@ public:
     EqualizerPresetBrowser(app::EqualizerControl& control, app::PlayerControl::Handle player,
         QWidget* parent);
     void refresh();
+    void poll();
 
 signals:
     void changed();
@@ -74,6 +75,7 @@ private:
 
     app::EqualizerControl& control_;
     app::PlayerControl::Handle player_;
+    std::optional<app::PresetState> observed_{};
     QDialog* details_;
     QComboBox* presets_;
     QLineEdit* name_;

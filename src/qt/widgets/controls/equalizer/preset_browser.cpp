@@ -51,8 +51,6 @@ namespace {
 
 constexpr int identity_role = Qt::UserRole + 2;
 
-constexpr int genre_role = Qt::UserRole + 1;
-
 QString genre_name(app::EqualizerGenre genre)
 {
     switch (genre) {
@@ -220,46 +218,47 @@ std::string EqualizerPresetBrowser::selected_name() const
     return presets_->currentData().toString().toStdString();
 }
 
+void EqualizerPresetBrowser::poll()
+{
+    auto* player = player_.get();
+    if (!player)
+        return;
+    const auto queried = player->preset_state(app::preset_editor_scope(control_));
+    const auto* state = std::get_if<app::PresetState>(&queried);
+    if (state && observed_ != *state)
+        refresh();
+}
+
 void EqualizerPresetBrowser::refresh()
 {
-    const auto selected = presets_->currentData().toString();
+    auto* player = player_.get();
+    if (!player)
+        return;
+    const auto queried = player->preset_catalog(app::preset_editor_scope(control_));
+    const auto* catalog = std::get_if<app::PresetCatalog>(&queried);
+    if (!catalog)
+        return;
+    observed_ = catalog->state;
     const QSignalBlocker block{presets_};
     presets_->clear();
     presets_->addItem(Text::tr("Custom sound"));
-    presets_->addItem(Text::tr("Flat"));
-    presets_->setItemData(1, QStringLiteral("builtin:flat"), identity_role);
-    const auto route = control_.program();
-    int current_index = route.count == 0 ? 1 : 0;
-    for (const auto& genre : app::genre_equalizer_presets()) {
-        presets_->addItem(genre_name(genre.genre));
-        const auto index = presets_->count() - 1;
-        presets_->setItemData(index, static_cast<int>(genre.genre), genre_role);
-        const auto catalog = app::builtin_equalizer_presets();
-        const auto builtin = std::ranges::find(catalog, std::optional{genre.genre},
-            &app::BuiltinEqualizerPreset::genre);
-        presets_->setItemData(index, QString::fromStdString(builtin->id.value), identity_role);
-        if (genre.matches(route))
-            current_index = index;
+    for (const auto& preset : catalog->presets) {
+        auto label = preset.origin == app::PresetOrigin::saved ? QString::fromStdString(preset.name)
+            : preset.genre                                     ? genre_name(*preset.genre)
+                                                               : Text::tr("Flat");
+        if (preset.origin == app::PresetOrigin::saved && !preset.compatible)
+            label += Text::tr(" (separate channels)");
+        presets_->addItem(label,
+            preset.origin == app::PresetOrigin::saved
+                ? QVariant{QString::fromStdString(preset.name)}
+                : QVariant{});
+        presets_->setItemData(presets_->count() - 1, QString::fromStdString(preset.id.value),
+            identity_role);
     }
-    if (const auto* library = control_.presets()) {
-        for (const auto& preset : library->values()) {
-            auto label = QString::fromStdString(preset.name);
-            if (preset.mode)
-                label += Text::tr(" (separate channels)");
-            presets_->addItem(label, QString::fromStdString(preset.name));
-            presets_->setItemData(presets_->count() - 1, QString::fromStdString(preset.id.value),
-                identity_role);
-        }
-    }
-    const auto index = presets_->findData(selected);
-    const auto* library = control_.presets();
-    const auto* saved_preset = library ? library->find(selected.toStdString()) : nullptr;
-    const auto& current =
-        control_.workspace().modes[static_cast<std::size_t>(control_.mode())].program();
-    const bool matches = saved_preset && *saved_preset->program == current;
-    if (matches && index >= 0)
-        current_index = index;
-    presets_->setCurrentIndex(current_index);
+    const auto current = catalog->state.matched
+        ? presets_->findData(QString::fromStdString(catalog->state.matched->value), identity_role)
+        : 0;
+    presets_->setCurrentIndex(std::max(current, 0));
     refresh_library();
 }
 

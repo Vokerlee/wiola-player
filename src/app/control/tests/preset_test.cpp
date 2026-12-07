@@ -344,4 +344,56 @@ TEST_F(PlayerControlTest, SavedIndependentProgramsRetainEveryRouteInDetectedOutp
     }
 }
 
+TEST_F(PlayerControlTest, PresetStateFollowsEditsUndoLibraryChangesAndIndependentRoutes)
+{
+    ASSERT_TRUE(load(playback));
+    PresetStore store;
+    EqualizerPresets library{store, 12};
+    EqualizerControl editor{playback, settings, &library};
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(editor.set_independent(true));
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:rock"})).changed);
+    EXPECT_EQ(control.state().equalizer->matched, EqualizerPresetId{"builtin:rock"});
+    editor.select_channel(1);
+    editor.set_band_gain(0, 3);
+    EXPECT_FALSE(control.state().equalizer->matched);
+    EXPECT_FALSE(
+        std::get<PresetCatalog>(control.preset_catalog(preset_editor_scope(editor))).state.matched
+    );
+    ASSERT_TRUE(editor.undo());
+    EXPECT_EQ(control.state().equalizer->matched, EqualizerPresetId{"builtin:rock"});
+    const auto& comparison = editor.workspace().modes[static_cast<std::size_t>(editor.mode())];
+    ASSERT_TRUE(library.save(
+        {.name = "Mine", .mode = editor.mode(), .program = comparison.versions[comparison.active]}
+    ));
+    const auto id = library.values().front().id;
+    EXPECT_EQ(control.state().equalizer->matched, id);
+    ASSERT_TRUE(library.rename(id, "Renamed"));
+    EXPECT_EQ(control.state().equalizer->matched, id);
+    ASSERT_TRUE(library.remove(id));
+    EXPECT_EQ(control.state().equalizer->matched, EqualizerPresetId{"builtin:rock"});
+}
+
+TEST_F(PlayerControlTest, PresetStateQueriesValidateCapturedScopesAndOwnTheirCachedResults)
+{
+    PlayerControl control{playback, volume};
+    EXPECT_EQ(std::get<ControlError>(control.preset_state()), ControlError::unavailable);
+    EqualizerControl editor{playback, settings};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:rock"})).changed);
+    const auto scope = preset_editor_scope(editor);
+    const auto first = std::get<PresetState>(control.preset_state(scope));
+    EXPECT_EQ(first.matched, EqualizerPresetId{"builtin:rock"});
+    EXPECT_EQ(std::get<PresetState>(control.preset_state(scope)), first);
+    auto stale = scope;
+    stale.comparison = 2;
+    EXPECT_EQ(std::get<ControlError>(control.preset_state(stale)), ControlError::invalid_argument);
+    EXPECT_EQ(std::get<ControlError>(control.preset_catalog(stale)),
+        ControlError::invalid_argument);
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<ControlError>(control.preset_state()), ControlError::shutting_down);
+    EXPECT_EQ(first.matched, EqualizerPresetId{"builtin:rock"});
+}
+
 } // namespace wiola::app::test

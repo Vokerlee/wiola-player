@@ -1640,3 +1640,28 @@ TEST_F(EqualizerUi, PresetFeedbackMayCloseItsEditorWithoutRetargetingTheAccepted
     EXPECT_EQ(panel, nullptr);
     EXPECT_EQ(control.program().count, 0);
 }
+
+TEST_F(EqualizerUi, PresetFeedbackFollowsNativeEditsUndoAndLibraryChanges)
+{
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
+    panel.show();
+    auto* picker = find<QComboBox>(panel, "equalizerPresets");
+    ASSERT_TRUE(
+        std::get<app::ControlEffect>(commands.player.apply_preset({"builtin:rock"})).changed
+    );
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Rock"; }));
+    control.set_band_gain(0, 3);
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Custom sound"; }));
+    ASSERT_TRUE(control.undo());
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Rock"; }));
+
+    const auto& comparison = control.workspace().modes[static_cast<std::size_t>(control.mode())];
+    ASSERT_TRUE(presets.save({.name = "External",
+        .program = comparison.versions[comparison.active]}));
+    const auto id = presets.values().back().id;
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "External"; }));
+    ASSERT_TRUE(presets.rename(id, "Renamed externally"));
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Renamed externally"; }));
+    ASSERT_TRUE(presets.remove(id));
+    ASSERT_TRUE(await_gui([&] { return picker->currentText() == "Rock"; }));
+}

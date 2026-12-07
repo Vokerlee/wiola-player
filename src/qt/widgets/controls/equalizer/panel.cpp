@@ -560,6 +560,7 @@ void EqualizerPanel::spectrum_subscription()
 void EqualizerPanel::poll()
 {
     listening_->poll();
+    presets_->poll();
     session_tools_->refresh_history();
     const auto gain = equalizer_.readings().comparison_gain;
     if (gain != comparison_gain_) {
