@@ -25,6 +25,7 @@
 #include "playback_service.hpp"
 #include "playback_settings.hpp"
 
+#include <wiola/foundation/owner_thread_lifetime.hpp>
 #include <wiola/units.hpp>
 
 #include <array>
@@ -39,6 +40,13 @@ namespace wiola::app {
 /// them, or what they are set to is not what comes back.
 class EqualizerControl {
 public:
+    using Handle = core::OwnerThreadLifetime<EqualizerControl>::Observation;
+
+    [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
+
+    EqualizerControl(const EqualizerControl&) = delete;
+    EqualizerControl& operator=(const EqualizerControl&) = delete;
+
     EqualizerControl(app::PlaybackService& equalizer, PlaybackSettingsWriter& settings,
         EqualizerPresets* presets = nullptr);
 
@@ -103,6 +111,7 @@ private:
     EqualizerHistory history_;
     EqualizerPresets* presets_;
     std::array<std::size_t, audio::EqualizerSettings::mode_count> channels_{};
+    core::OwnerThreadLifetime<EqualizerControl> lifetime_{*this};
 };
 
 } // namespace wiola::app

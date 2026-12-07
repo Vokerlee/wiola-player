@@ -7,6 +7,7 @@ add_library(
     control_observers.cpp
     catalog_control.cpp
     queue_control.cpp
+    preset_control.cpp
 )
 
 add_library(wiola::player_control ALIAS wiola_player_control)
@@ -35,6 +36,7 @@ wiola_target_headers(
         control_observers.hpp
         catalog_control.hpp
         queue_control.hpp
+        preset_control.hpp
 )
 
 if(BUILD_TESTING)
@@ -67,6 +69,7 @@ if(WIOLA_BUILD_TESTS)
         tests/queue_remove_test.cpp
         tests/queue_clear_test.cpp
         tests/playlist_edit_test.cpp
+        tests/preset_test.cpp
     )
 
     target_link_libraries(

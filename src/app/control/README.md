@@ -143,3 +143,9 @@ retains completion publication/cancellation authority. Receipt observation remai
 work; retain owned results and capture weak client state in callbacks. Unexpected programming
 exceptions propagate rather than inventing rollback facts. Hosts must publish catalog edits
 through repository transactions and keep the supplied search index maintained.
+
+Preset catalogs contain at most thirteen builtins and 128 saved sounds. IDs are independent of
+localized labels. Catalogs own names and report current-mode compatibility without exporting
+DSP programs. Saved sounds in persisted library order win identical-program matches, followed
+by builtin catalog order. Bypass does not change sound identity. The optional EQ binding expires
+when its owner retires; opening an editor window is unnecessary for queries.

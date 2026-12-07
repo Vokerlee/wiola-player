@@ -61,6 +61,7 @@ target_link_libraries(
         wiola::audio_dsp
         wiola::audio_analysis
         wiola::playback_preferences_api
+        wiola::lifetime
 )
 
 wiola_target_headers(
