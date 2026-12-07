@@ -20,10 +20,13 @@
 
 #include "queue_control.hpp"
 
+#include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/app/playback/playback_service.hpp>
 
 #include <algorithm>
 #include <atomic>
+#include <exception>
+#include <utility>
 
 namespace wiola::app {
 namespace {
@@ -32,10 +35,51 @@ std::atomic<std::uint64_t> next_queue{1};
 
 }
 
-QueueControl::QueueControl(PlaybackService& playback)
+QueueControl::QueueControl(PlaybackService& playback, Persist persist)
     : playback_{playback}
+    , persist_{std::move(persist)}
     , identity_{next_queue.fetch_add(1, std::memory_order_relaxed)}
 {
+}
+
+ControlEffect QueueControl::keep(ControlEffect effect)
+{
+    const auto persist = persist_;
+    if (!persist)
+        return effect;
+
+    try {
+        effect.durability = persist();
+    } catch (const std::exception&) {
+        effect.durability = ControlDurability::failed;
+    }
+    return effect;
+}
+
+ControlResult QueueControl::play(engine::QueueEntryId occurrence)
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (!occurrence.valid())
+        return ControlError::invalid_argument;
+    const auto index = playback_.playlist().index_of(occurrence);
+    if (!index)
+        return ControlError::not_found;
+    // The occurrence resolves on this same serialized owner; no callback can change the index.
+    static_cast<void>(playback_.play_track(*index));
+    return keep({true, ControlDurability::not_required, playback_.open_request(), 1});
+}
+
+ControlResult QueueControl::replace(std::vector<media::ResourceReference> resources)
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (resources.empty() || std::ranges::any_of(resources, &media::ResourceReference::empty))
+        return ControlError::invalid_argument;
+
+    const auto result = PlaybackQueue{}.replace_with_resources(playback_, std::move(resources));
+    return keep({true, ControlDurability::not_required, result.receipt, result.queued,
+        result.unavailable});
 }
 
 ControlQuery<QueuePage> QueueControl::page(std::size_t limit,

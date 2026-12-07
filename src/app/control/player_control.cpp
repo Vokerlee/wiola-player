@@ -29,10 +29,11 @@
 
 namespace wiola::app {
 
-PlayerControl::PlayerControl(PlaybackService& playback, VolumeControl& volume)
+PlayerControl::PlayerControl(PlaybackService& playback, VolumeControl& volume,
+    QueueControl::Persist persist)
     : playback_{playback}
     , volume_{volume}
-    , queue_{playback}
+    , queue_{playback, std::move(persist)}
 {
 }
 
@@ -90,6 +91,52 @@ ControlQuery<QueuePage> PlayerControl::queue(std::size_t limit,
     if (!playback_.accepting())
         return ControlError::shutting_down;
     return queue_.page(limit, std::move(cursor));
+}
+
+ControlResult PlayerControl::after_queue(Handle alive, ControlResult result)
+{
+    if (auto* owner = alive.get())
+        owner->collect_completions();
+    return result;
+}
+
+ControlResult PlayerControl::play_queue(engine::QueueEntryId occurrence)
+{
+    check_owner();
+    collect_completions();
+    auto alive = handle();
+    return after_queue(std::move(alive), queue_.play(occurrence));
+}
+
+ControlResult PlayerControl::open_resources(std::vector<media::ResourceReference> resources)
+{
+    check_owner();
+    collect_completions();
+    auto alive = handle();
+    return after_queue(std::move(alive), queue_.replace(std::move(resources)));
+}
+
+ControlResult PlayerControl::open_media(std::span<const library::MediaId> media)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    const auto alive = handle();
+    auto resolved = catalog->resolve(media);
+    if (const auto* error = std::get_if<ControlError>(&resolved))
+        return *error;
+
+    auto selected = std::get<ResolvedMedia>(std::move(resolved));
+    auto* owner = alive.get();
+    if (!owner)
+        return ControlError::shutting_down;
+    auto result = owner->open_resources(std::move(selected.resources));
+    if (auto* effect = std::get_if<ControlEffect>(&result))
+        effect->unavailable_count = selected.unavailable;
+    return result;
 }
 
 PlayerControlState PlayerControl::state() const

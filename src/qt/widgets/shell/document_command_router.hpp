@@ -26,6 +26,7 @@
 #include <app/playback/queue_settings.hpp>
 #include <qt/application/library/library_documents.hpp>
 #include <qt/application/library/library_session.hpp>
+#include <wiola/app/control/player_control.hpp>
 
 #include <QObject>
 
@@ -41,13 +42,17 @@ struct DocumentCommandOutcome {
     std::optional<library::WorkspaceId> open_workspace{};
 };
 
+/// Translates an already accepted/rejected native result; never performs a command.
+[[nodiscard]] DocumentCommandOutcome queue_command_outcome(const app::ControlResult& result,
+    QString accepted, QString rejected, std::optional<engine::OpenResult> opened = {});
+
 /// Dispatches captured document intents through application services; owns no views or menus.
 class DocumentCommandRouter final : public QObject {
 public:
     using Observer = std::function<void(const DocumentCommandOutcome&)>;
     DocumentCommandRouter(app::LibrarySession& library, app::PlaybackService& playback,
-        app::QueueSettings& queue, PlayerDialogs& dialogs, Observer observer,
-        QObject* parent = nullptr);
+        app::QueueSettings& queue, app::PlayerControl& control, PlayerDialogs& dialogs,
+        Observer observer, QObject* parent = nullptr);
     void execute(TrackCommand command, DocumentCommandContext context);
     void open(std::vector<std::filesystem::path> paths, bool append = false);
     void choose_tracks(bool append = false);
@@ -67,6 +72,7 @@ private:
     QPointer<app::LibrarySession> library_;
     app::PlaybackService& playback_;
     app::QueueSettings& queue_;
+    app::PlayerControl& control_;
     PlayerDialogs& dialogs_;
     Observer observer_;
 };

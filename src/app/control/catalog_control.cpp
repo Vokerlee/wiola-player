@@ -46,9 +46,10 @@ bool bounded(const library::SearchQuery& query)
 } // namespace
 
 CatalogControl::CatalogControl(library::TransactionalRepository& repository,
-    const SearchIndex& search)
+    const SearchIndex& search, PlaybackQueue::Resolve resolve)
     : repository_{repository}
     , search_{search}
+    , resolve_{std::move(resolve)}
     , identity_{next_catalog.fetch_add(1, std::memory_order_relaxed)}
 {
 }
@@ -144,6 +145,33 @@ ControlQuery<PlaylistEntriesPage> CatalogControl::entries(const library::Playlis
     }
     if (end < record->entries.size())
         result.next = PlaylistEntryCursor{version, playlist, end};
+    return result;
+}
+
+ControlQuery<ResolvedMedia> CatalogControl::resolve(std::span<const library::MediaId> media) const
+{
+    check_owner();
+    if (media.empty() || std::ranges::any_of(media, [](const auto& id) { return !id.valid(); }))
+        return ControlError::invalid_argument;
+    if (!resolve_)
+        return ControlError::unavailable;
+
+    ResolvedMedia result;
+    const auto resolve = resolve_;
+    const auto alive = lifetime_.observe();
+    for (const auto& id : media) {
+        const auto* track = repository_.track(id);
+        auto resource = track ? resolve(*track) : std::nullopt;
+        if (!alive.get())
+            return ControlError::unavailable;
+        if (!resource || resource->empty()) {
+            ++result.unavailable;
+            continue;
+        }
+        result.resources.push_back(std::move(*resource));
+    }
+    if (result.resources.empty())
+        return ControlError::not_found;
     return result;
 }
 

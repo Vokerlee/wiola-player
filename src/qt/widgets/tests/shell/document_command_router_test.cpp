@@ -50,6 +50,8 @@
 #include <QTest>
 #include <gtest/gtest.h>
 
+#include <array>
+
 namespace {
 
 using namespace wiola;
@@ -61,6 +63,7 @@ protected:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
         library = std::make_unique<app::LibrarySession>(wiola::codec::ffmpeg::make_provider());
         preferences = std::make_unique<app::PlaybackPreferences>(playback);
+        preferences->bind_library(*library);
 
         library::RepositoryTransaction seed{library->repository(), library->persistence()};
 
@@ -77,7 +80,7 @@ protected:
 
     gui::DocumentCommandRouter router(wiola::testing::ScriptedPlayerDialogs& dialogs)
     {
-        return {*library, playback, preferences->queue(), dialogs,
+        return {*library, playback, preferences->queue(), preferences->control(), dialogs,
             [this](const auto& outcome) { outcomes.push_back(outcome); }};
     }
 
@@ -89,6 +92,44 @@ protected:
     std::unique_ptr<app::PlaybackPreferences> preferences;
     std::vector<gui::DocumentCommandOutcome> outcomes;
 };
+
+TEST(DocumentCommandOutcome, QueueResultsKeepEffectAndPersistencePresentationDistinct)
+{
+    const auto failed =
+        gui::queue_command_outcome(app::ControlEffect{true, app::ControlDurability::failed},
+            "Accepted", "Rejected", engine::OpenResult::loading);
+    EXPECT_TRUE(failed.queue_changed);
+    EXPECT_EQ(failed.open_result, engine::OpenResult::loading);
+    EXPECT_EQ(failed.message, "The play queue could not be saved.");
+
+    const auto pending =
+        gui::queue_command_outcome(app::ControlEffect{true, app::ControlDurability::pending},
+            "Accepted", "Rejected");
+    EXPECT_EQ(pending.message, "Accepted");
+    EXPECT_TRUE(pending.queue_changed);
+
+    const auto rejected =
+        gui::queue_command_outcome(app::ControlError::stale_target, "Accepted", "Rejected");
+    EXPECT_FALSE(rejected.queue_changed);
+    EXPECT_FALSE(rejected.open_result);
+    EXPECT_EQ(rejected.message, "Rejected");
+}
+
+TEST_F(DocumentCommandRouterTest, MediaOpeningUsesTheRuntimeAdapterAndCountsLocationlessRecords)
+{
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    library::TrackRecord missing;
+    missing.id = {"no-location"};
+    ASSERT_TRUE(library->repository().put_track(missing));
+    ASSERT_TRUE(seed.commit());
+
+    const std::array selected{library::MediaId{"one"}, missing.id};
+    const auto effect = std::get<app::ControlEffect>(preferences->control().open_media(selected));
+    EXPECT_EQ(effect.accepted_count, 1);
+    EXPECT_EQ(effect.unavailable_count, 1);
+    ASSERT_EQ(playback.playlist().tracks().size(), 1);
+    EXPECT_EQ(playback.playlist().tracks().front().resource(), media::local_resource("one.wav"));
+}
 
 TEST_F(DocumentCommandRouterTest, PlaylistMenuAppendsOnlySelectedTracksWithoutReplacingPlayback)
 {
@@ -233,8 +274,8 @@ TEST_F(DocumentCommandRouterTest,
         codec::ffmpeg::make_provider()};
     app::PlaybackPreferences consuming_preferences{consuming};
     wiola::testing::ScriptedPlayerDialogs dialogs;
-    gui::DocumentCommandRouter commands{*library, consuming, consuming_preferences.queue(), dialogs,
-        {}};
+    gui::DocumentCommandRouter commands{*library, consuming, consuming_preferences.queue(),
+        consuming_preferences.control(), dialogs, {}};
     gui::DocumentCommands callbacks;
     callbacks.execute = [&](auto command, auto context) {
         commands.execute(command, std::move(context));
@@ -606,7 +647,8 @@ TEST_F(DocumentCommandRouterTest, DestroyingRouterWhileAChoiceIsPendingCannotIss
     dialogs.chosen_path = std::filesystem::path{directory.path().toStdString()};
 
     auto* commands = new gui::DocumentCommandRouter{*library, playback, preferences->queue(),
-        dialogs, [this](const auto& outcome) { outcomes.push_back(outcome); }};
+        preferences->control(), dialogs,
+        [this](const auto& outcome) { outcomes.push_back(outcome); }};
     dialogs.prompted = [&] {
         delete commands;
         commands = nullptr;
@@ -1000,9 +1042,9 @@ TEST_F(DocumentCommandRouterTest, AddPickerCanCloseItsRouterOrLibraryDuringTheDi
     const auto saved = library->playlists().create("Saved").id;
     wiola::testing::ScriptedPlayerDialogs dialogs;
     dialogs.paths = {"one.wav"};
-    auto commands =
-        std::make_unique<gui::DocumentCommandRouter>(*library, playback, preferences->queue(),
-            dialogs, [this](const auto& outcome) { outcomes.push_back(outcome); });
+    auto commands = std::make_unique<gui::DocumentCommandRouter>(*library, playback,
+        preferences->queue(), preferences->control(), dialogs,
+        [this](const auto& outcome) { outcomes.push_back(outcome); });
     dialogs.prompted = [&] {
         commands.reset();
     };

@@ -194,7 +194,6 @@ if(NOT WIOLA_COMPONENT_BUILD)
             metadata/metadata_write_job.cpp
             metadata/custom_tag_commands.cpp
             metadata/media_replacement.cpp
-            playback/playback_queue.cpp
             playback/queue_settings.cpp
             workspace/native_workspace_files.cpp
             workspace/workspace_scanner.cpp
@@ -207,6 +206,7 @@ if(NOT WIOLA_COMPONENT_BUILD)
             wiola::library
             wiola::catalog_search
             wiola::playback_service
+            wiola::queue_workflow
             wiola::metadata_edits
             wiola::workspace
             wiola::file_replacement

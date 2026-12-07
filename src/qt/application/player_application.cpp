@@ -47,8 +47,7 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
     , library_{config.library_file.empty() ? default_library_file() : config.library_file,
           config.provider, nullptr, std::move(config.library_output)}
 {
-    control().bind_catalog(library_.catalog().handle());
-    preferences_.ui_session().bind_library(library_);
+    preferences_.bind_library(library_);
     library_.file_writes().set_handoff(
         [this](const std::filesystem::path& path) -> MetadataWriteService::Restore {
             auto state = playback_.release_media(wiola::media::local_resource(path));

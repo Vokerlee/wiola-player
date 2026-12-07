@@ -145,7 +145,7 @@ private:
     MetadataEditService edits_;
     PlaylistDestination destination_;
     SearchIndex search_;
-    CatalogControl catalog_{repository_, search_};
+    CatalogControl catalog_;
     mutable ArtworkStore artwork_;
     std::map<library::MediaId, std::uint64_t> metadata_pending_;
     LocationIndex locations_;

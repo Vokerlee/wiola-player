@@ -84,6 +84,7 @@ enum class ControlError {
 /// Persistence is independent of whether the audible/application effect took place.
 enum class ControlDurability {
     not_required,
+    pending,
     saved,
     failed,
 };
@@ -92,7 +93,9 @@ struct ControlEffect {
     bool changed{false};
     ControlDurability durability{ControlDurability::not_required};
 
-    std::optional<engine::OperationReceipt> operation;
+    std::optional<engine::OperationReceipt> operation{};
+    std::size_t accepted_count{};
+    std::size_t unavailable_count{};
 
     bool operator==(const ControlEffect&) const = default;
 };

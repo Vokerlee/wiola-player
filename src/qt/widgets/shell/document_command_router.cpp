@@ -20,24 +20,38 @@
 
 #include "document_command_router.hpp"
 
-#include <app/playback/playback_queue.hpp>
 #include <qt/localization/text.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 #include <wiola/app/library/playlist_transfer.hpp>
+#include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/library/records.hpp>
+#include <wiola/media/local/resource.hpp>
 #include <wiola/qt/paths.hpp>
 
 #include <algorithm>
 
 namespace wiola::gui {
 
+DocumentCommandOutcome queue_command_outcome(const app::ControlResult& result, QString accepted,
+    QString rejected, std::optional<engine::OpenResult> opened)
+{
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    if (!effect)
+        return {std::move(rejected)};
+    return {effect->durability == app::ControlDurability::failed
+            ? Text::tr("The play queue could not be saved.")
+            : std::move(accepted),
+        effect->changed, opened};
+}
+
 DocumentCommandRouter::DocumentCommandRouter(app::LibrarySession& library,
-    app::PlaybackService& playback, app::QueueSettings& queue, PlayerDialogs& dialogs,
-    Observer observer, QObject* parent)
+    app::PlaybackService& playback, app::QueueSettings& queue, app::PlayerControl& control,
+    PlayerDialogs& dialogs, Observer observer, QObject* parent)
     : QObject{parent}
     , library_{&library}
     , playback_{playback}
     , queue_{queue}
+    , control_{control}
     , dialogs_{dialogs}
     , observer_{std::move(observer)}
 {
@@ -60,18 +74,20 @@ void DocumentCommandRouter::open(std::vector<std::filesystem::path> paths, bool 
     for (const auto& path : paths)
         library_->request_metadata(path);
 
-    const auto result = append
-        ? app::PlaybackQueue{}.append_paths(playback_, std::move(paths))
-        : app::PlaybackQueue{}.replace_with_paths(playback_, std::move(paths));
-
-    if (append)
+    if (append) {
+        const auto result =
+            app::PlaybackQueue{}.append_resources(playback_, media::local_resources(paths));
         playback_.set_repeat(engine::RepeatMode::none);
+        queue_.save();
+        publish({Text::tr("%n track(s) added to play queue", nullptr,
+                     static_cast<int>(result.queued)),
+            true});
+        return;
+    }
 
-    queue_.save();
-    publish({append
-            ? Text::tr("%n track(s) added to play queue", nullptr, static_cast<int>(result.queued))
-            : Text::tr("Opening %1…").arg(first),
-        true, append ? std::nullopt : std::optional{result.open_result}});
+    const auto result = control_.open_resources(media::local_resources(paths));
+    publish(queue_command_outcome(result, Text::tr("Opening %1…").arg(first),
+        Text::tr("Could not open the selected tracks"), playback_.open_result()));
 }
 
 void DocumentCommandRouter::choose_tracks(bool append)
@@ -235,8 +251,15 @@ void DocumentCommandRouter::play_saved(const library::PlaylistId& id,
     if (!library_)
         return;
 
-    const auto result = app::PlaybackQueue{}.replace_with_saved_playlist(playback_,
-        library_->repository(), id, entry);
+    const auto result = app::PlaybackQueue{}.replace_with_saved_playlist(
+        playback_, library_->repository(), id,
+        [](const library::TrackRecord& track) -> std::optional<media::ResourceReference> {
+            if (track.locations.empty())
+                return {};
+            return media::local_resource(library::preferred_location(track));
+        },
+        entry
+    );
 
     if (!result.requested) {
         publish({Text::tr("The saved playlist has no playable tracks for this command")});
@@ -330,12 +353,11 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
             return;
 
         if (const auto* id =
-                std::get_if<engine::QueueEntryId>(&context.selection.front().occurrence))
-            if (const auto index = playback_.playlist().index_of(*id)) {
-                static_cast<void>(playback_.play_track(*index));
-                queue_.save();
-                publish({{}, true, playback_.open_result()});
-            }
+                std::get_if<engine::QueueEntryId>(&context.selection.front().occurrence)) {
+            const auto result = control_.play_queue(*id);
+            publish(queue_command_outcome(result, {},
+                Text::tr("Could not open the selected tracks"), playback_.open_result()));
+        }
 
         return;
     }

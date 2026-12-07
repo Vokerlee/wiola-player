@@ -2531,5 +2531,13 @@
         <source>Could not save the volume setting.</source>
         <translation>Не удалось сохранить настройку громкости.</translation>
     </message>
+    <message>
+        <source>Could not open the selected tracks</source>
+        <translation>Не удалось открыть выбранные треки</translation>
+    </message>
+    <message>
+        <source>The play queue could not be saved.</source>
+        <translation>Не удалось сохранить очередь воспроизведения.</translation>
+    </message>
 </context>
 </TS>
