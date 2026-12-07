@@ -122,6 +122,19 @@ ControlResult PlayerControl::play_queue(engine::QueueEntryId occurrence)
     return after_queue(std::move(alive), queue_.play(occurrence));
 }
 
+ControlResult PlayerControl::append_resources(std::vector<media::ResourceReference> resources)
+{
+    check_owner();
+    collect_completions();
+    auto alive = handle();
+    return after_queue(std::move(alive), queue_.append(std::move(resources)));
+}
+
+ControlResult PlayerControl::append_media(std::span<const library::MediaId> media)
+{
+    return insert_media(media, QueueInsertion::append);
+}
+
 ControlResult PlayerControl::open_resources(std::vector<media::ResourceReference> resources)
 {
     check_owner();
@@ -131,6 +144,12 @@ ControlResult PlayerControl::open_resources(std::vector<media::ResourceReference
 }
 
 ControlResult PlayerControl::open_media(std::span<const library::MediaId> media)
+{
+    return insert_media(media, QueueInsertion::replace);
+}
+
+ControlResult PlayerControl::insert_media(std::span<const library::MediaId> media,
+    QueueInsertion insertion)
 {
     check_owner();
     if (!playback_.accepting())
@@ -147,7 +166,9 @@ ControlResult PlayerControl::open_media(std::span<const library::MediaId> media)
     auto* owner = alive.get();
     if (!owner)
         return ControlError::shutting_down;
-    auto result = owner->open_resources(std::move(selected.resources));
+    auto result = insertion == QueueInsertion::append
+        ? owner->append_resources(std::move(selected.resources))
+        : owner->open_resources(std::move(selected.resources));
     if (auto* effect = std::get_if<ControlEffect>(&result))
         effect->unavailable_count = selected.unavailable;
     return result;

@@ -69,6 +69,8 @@ public:
     [[nodiscard]] ControlResult open_playlist(const library::PlaylistId& playlist,
         std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play_queue(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult append_resources(std::vector<media::ResourceReference> resources);
+    [[nodiscard]] ControlResult append_media(std::span<const library::MediaId> media);
     [[nodiscard]] ControlResult open_resources(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult open_media(std::span<const library::MediaId> media);
 
@@ -90,6 +92,11 @@ public:
 private:
     void check_owner() const noexcept;
     void collect_completions();
+    enum class QueueInsertion {
+        replace,
+        append,
+    };
+    ControlResult insert_media(std::span<const library::MediaId> media, QueueInsertion insertion);
     static ControlResult after_queue(Handle alive, ControlResult result);
 
     CatalogControl::Handle catalog_;

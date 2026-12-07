@@ -115,3 +115,9 @@ counts, the final selected load receipt and persistence facts. Accepted resource
 remain owned if the saved source is later deleted. A visible browser sort/filter never
 changes this saved-playlist request. The GUI uses the same operation. Resource resolvers
 are short, nonmutating cached conversions; they must not perform I/O or publish mutations.
+
+`append_resources` and `append_media` target the temporary play queue. They preserve the
+loaded/playing occurrence and existing order while retaining the temporary-queue repeat-none
+policy. A receipt appears only if append starts a new load for an empty queue. Saved playlists
+are untouched; accepted/unavailable counts and persistence come from the same native path
+used by file dialogs, context menus and workspace selections.

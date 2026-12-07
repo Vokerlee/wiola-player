@@ -62,6 +62,7 @@ if(WIOLA_BUILD_TESTS)
         tests/queue_query_test.cpp
         tests/queue_open_test.cpp
         tests/saved_playback_test.cpp
+        tests/queue_append_test.cpp
     )
 
     target_link_libraries(

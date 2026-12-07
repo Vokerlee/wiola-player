@@ -23,7 +23,6 @@
 #include <qt/localization/text.hpp>
 #include <qt/widgets/documents/playlist_name.hpp>
 #include <wiola/app/library/playlist_transfer.hpp>
-#include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/library/records.hpp>
 #include <wiola/media/local/resource.hpp>
 #include <wiola/qt/paths.hpp>
@@ -74,20 +73,14 @@ void DocumentCommandRouter::open(std::vector<std::filesystem::path> paths, bool 
     for (const auto& path : paths)
         library_->request_metadata(path);
 
-    if (append) {
-        const auto result =
-            app::PlaybackQueue{}.append_resources(playback_, media::local_resources(paths));
-        playback_.set_repeat(engine::RepeatMode::none);
-        queue_.save();
-        publish({Text::tr("%n track(s) added to play queue", nullptr,
-                     static_cast<int>(result.queued)),
-            true});
-        return;
-    }
-
-    const auto result = control_.open_resources(media::local_resources(paths));
-    publish(queue_command_outcome(result, Text::tr("Opening %1…").arg(first),
-        Text::tr("Could not open the selected tracks"), playback_.open_result()));
+    const auto result = append ? control_.append_resources(media::local_resources(paths))
+                               : control_.open_resources(media::local_resources(paths));
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    const auto message = append ? Text::tr("%n track(s) added to play queue", nullptr,
+                                      static_cast<int>(effect ? effect->accepted_count : 0))
+                                : Text::tr("Opening %1…").arg(first);
+    publish(queue_command_outcome(result, message, Text::tr("Could not open the selected tracks"),
+        append ? std::nullopt : std::optional{playback_.open_result()}));
 }
 
 void DocumentCommandRouter::choose_tracks(bool append)

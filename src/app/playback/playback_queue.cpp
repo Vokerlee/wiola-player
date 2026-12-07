@@ -50,7 +50,10 @@ PlaybackQueueResult PlaybackQueue::append_resources(PlaybackService& session,
     PlaybackQueueResult result;
     result.queued = tracks.size();
     result.open_result = session.open_result();
+    const auto previous = session.open_request().id;
     session.add(std::move(tracks));
+    if (session.open_request().id != previous)
+        result.receipt = session.open_request();
     result.requested = true;
 
     return result;
