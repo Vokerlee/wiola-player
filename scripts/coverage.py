@@ -12,6 +12,16 @@ import tempfile
 from scripts.cmake import shared_library_artifacts, target_artifact
 
 
+def merge_profiles(profdata, profiles, destination):
+    """Keep every profile without growing the process argument list with the test suite."""
+    subprocess.run(
+        [profdata, "merge", "-sparse", "--input-files=-", "-o", str(destination)],
+        input="".join(str(path) + "\n" for path in profiles),
+        encoding="utf-8",
+        check=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
@@ -136,10 +146,7 @@ def main():
 
     profdata, cov = tools
     merged = output / "coverage.profdata"
-    subprocess.run(
-        [profdata, "merge", "-sparse", *map(str, profiles), "-o", str(merged)],
-        check=True,
-    )
+    merge_profiles(profdata, profiles, merged)
     arguments = [
         *mappings,
         "-instr-profile=" + str(merged),
