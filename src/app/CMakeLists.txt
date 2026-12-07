@@ -6,6 +6,25 @@ if(
     NOT WIOLA_COMPONENT_BUILD
     OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
 )
+    add_library(wiola_catalog_search library/search_index.cpp)
+
+    add_library(wiola::catalog_search ALIAS wiola_catalog_search)
+
+    target_link_libraries(wiola_catalog_search PUBLIC wiola::library)
+
+    wiola_target_headers(
+        wiola_catalog_search
+        wiola/app/library
+        HEADERS library/search_index.hpp
+    )
+
+    wiola_apply_build_controls(wiola_catalog_search)
+endif()
+
+if(
+    NOT WIOLA_COMPONENT_BUILD
+    OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
+)
     add_subdirectory(control)
 endif()
 
@@ -167,7 +186,6 @@ if(NOT WIOLA_COMPONENT_BUILD)
     wiola_add_library(
         wiola_app
         SOURCES
-            library/search_index.cpp
             library/artwork_store.cpp
             library/location_index.cpp
             library/tag_key_catalog.cpp
@@ -187,6 +205,7 @@ if(NOT WIOLA_COMPONENT_BUILD)
         wiola_app
         PUBLIC
             wiola::library
+            wiola::catalog_search
             wiola::playback_service
             wiola::metadata_edits
             wiola::workspace

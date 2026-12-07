@@ -1,0 +1,80 @@
+/**
+ * @file
+ * @brief Application-owned control facade and owned listener state.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "control_types.hpp"
+
+#include <wiola/app/library/search_index.hpp>
+#include <wiola/foundation/owner_thread_lifetime.hpp>
+#include <wiola/library/transactional_repository.hpp>
+
+namespace wiola::app {
+
+struct CatalogVersion {
+    std::uint64_t catalog{};
+    std::uint64_t revision{};
+    bool operator==(const CatalogVersion&) const = default;
+};
+
+struct SearchCursor {
+    CatalogVersion version;
+    library::SearchQuery query;
+    library::MediaId after;
+};
+
+struct CatalogTrack {
+    library::MediaId id;
+    std::string title, artist, album;
+};
+
+struct SearchPage {
+    std::vector<CatalogTrack> tracks;
+    CatalogVersion version;
+    std::optional<SearchCursor> next;
+};
+
+/// One owner-thread catalog view. The nonmoving host owns repository and index before it.
+class CatalogControl final {
+public:
+    static constexpr std::size_t maximum_page_size{128};
+    static constexpr std::size_t maximum_term_bytes{1024};
+    static constexpr std::size_t maximum_tag_filters{16};
+    using Handle = core::OwnerThreadLifetime<CatalogControl>::Observation;
+
+    CatalogControl(library::TransactionalRepository& repository, const SearchIndex& search);
+    CatalogControl(const CatalogControl&) = delete;
+    CatalogControl& operator=(const CatalogControl&) = delete;
+
+    [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
+
+    [[nodiscard]] ControlQuery<SearchPage> search(library::SearchQuery query,
+        std::size_t limit = maximum_page_size, std::optional<SearchCursor> cursor = {}) const;
+
+private:
+    void check_owner() const noexcept;
+
+    library::TransactionalRepository& repository_;
+    const SearchIndex& search_;
+    const std::uint64_t identity_;
+    core::OwnerThreadLifetime<CatalogControl> lifetime_{*this};
+};
+
+} // namespace wiola::app

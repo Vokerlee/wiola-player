@@ -40,6 +40,24 @@ void PlayerControl::check_owner() const noexcept
     static_cast<void>(lifetime_.observe().get());
 }
 
+void PlayerControl::bind_catalog(CatalogControl::Handle catalog)
+{
+    check_owner();
+    catalog_ = std::move(catalog);
+}
+
+ControlQuery<SearchPage> PlayerControl::search(library::SearchQuery query, std::size_t limit,
+    std::optional<SearchCursor> cursor) const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    return catalog->search(std::move(query), limit, std::move(cursor));
+}
+
 PlayerControlState PlayerControl::state() const
 {
     check_owner();
