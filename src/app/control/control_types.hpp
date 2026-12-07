@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <wiola/playback/repeat_mode.hpp>
 #include <wiola/playback/snapshot.hpp>
 
 #include <cstdint>
@@ -28,6 +29,22 @@
 #include <vector>
 
 namespace wiola::app {
+
+struct PlayerControlState {
+    engine::PlaybackSnapshot playback;
+    std::optional<engine::QueueEntryId> occurrence;
+    engine::RepeatMode repeat{engine::RepeatMode::none};
+    int volume_position{0};
+    int volume_maximum{0};
+    bool shuffled{false};
+    bool boosted{false};
+    bool accepting{false};
+};
+
+struct ControlObservation {
+    PlayerControlState player;
+    std::uint64_t completion_cursor{};
+};
 
 /// A desired state, independent of a play/pause button's current presentation.
 enum class PlaybackIntent {

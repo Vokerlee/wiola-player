@@ -32,6 +32,9 @@ public:
     static constexpr std::size_t capacity{64};
     void ingest(engine::OperationReceipt latest, std::optional<engine::OperationId> pending,
         engine::OperationOutcomes outcomes);
+
+    [[nodiscard]] std::uint64_t sequence() const noexcept { return sequence_; }
+
     [[nodiscard]] ControlCompletions since(std::uint64_t sequence) const;
 
 private:

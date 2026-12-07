@@ -69,3 +69,12 @@ or engine history overflow explicitly requests resynchronization from `state()` 
 cursor. Retired logical loads are distinguished from decoder failure and successful install;
 physical driver cancellation may still be in progress. Installation does not acknowledge
 audible output. Metadata outcomes remain outside the basic control vocabulary.
+
+`observe` returns a move-only subscription. Destroy/reset it on the owner thread before its
+client state dies. Delivery happens at `synchronize`, after command completion collection.
+Callbacks may disconnect themselves/others, subscribe new clients or retire the facade. New
+subscribers start next tick; nested synchronization is deferred to that tick. Delivery retains
+the active callable, stops if the publisher dies, and notifies remaining clients before
+rethrowing client exceptions. Values are owned snapshots; copy them to retain them. There are
+at most 64 subscribers and no unbounded notification queue. Commands do not invoke observers
+inline. The host retains its existing scheduling cadence and guards reentrant host disposal.

@@ -50,7 +50,7 @@ if(NOT "${WIOLA_COMPONENTS}" STREQUAL "")
     endforeach()
 
     if(player_control IN_LIST WIOLA_SELECTED_COMPONENTS)
-        list(APPEND WIOLA_SELECTED_COMPONENTS playback_service)
+        list(APPEND WIOLA_SELECTED_COMPONENTS playback_service shared_callback)
     endif()
 
     if(playback_service IN_LIST WIOLA_SELECTED_COMPONENTS)

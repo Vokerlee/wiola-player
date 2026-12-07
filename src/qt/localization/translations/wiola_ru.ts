@@ -2527,5 +2527,9 @@
         <source>Listen (hold)</source>
         <translation>Слушать (удерживать)</translation>
     </message>
+    <message>
+        <source>Could not save the volume setting.</source>
+        <translation>Не удалось сохранить настройку громкости.</translation>
+    </message>
 </context>
 </TS>

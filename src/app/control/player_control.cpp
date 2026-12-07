@@ -55,11 +55,23 @@ PlayerControlState PlayerControl::state() const
         .accepting = playback_.accepting()};
 }
 
-void PlayerControl::synchronize()
+void PlayerControl::collect_completions()
 {
     check_owner();
     completions_.ingest(playback_.open_request(), playback_.snapshot().pending_open,
         playback_.take_outcomes());
+}
+
+void PlayerControl::synchronize()
+{
+    collect_completions();
+    observers_.publish({state(), completions_.sequence()});
+}
+
+ControlObservers::Subscription PlayerControl::observe(ControlObservers::Observer observer)
+{
+    check_owner();
+    return observers_.observe(std::move(observer));
 }
 
 ControlCompletions PlayerControl::completions(std::uint64_t after) const
@@ -110,7 +122,7 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     if (!playback_.accepting())
         return ControlError::shutting_down;
 
-    synchronize();
+    collect_completions();
     bool accepted;
     switch (direction) {
     case TrackDirection::next:
@@ -126,7 +138,7 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     if (!accepted)
         return ControlError::unavailable;
 
-    synchronize();
+    collect_completions();
     return ControlEffect{true, ControlDurability::not_required, playback_.open_request()};
 }
 
