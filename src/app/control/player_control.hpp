@@ -24,6 +24,7 @@
 #include "completion_history.hpp"
 #include "control_observers.hpp"
 #include "control_types.hpp"
+#include "queue_control.hpp"
 
 #include <wiola/foundation/owner_thread_lifetime.hpp>
 #include <wiola/playback/queue_entry_id.hpp>
@@ -61,6 +62,9 @@ public:
         std::size_t limit = CatalogControl::maximum_page_size,
         std::optional<PlaylistEntryCursor> cursor = {}) const;
 
+    [[nodiscard]] ControlQuery<QueuePage> queue(std::size_t limit = QueueControl::maximum_page_size,
+        std::optional<QueueCursor> cursor = {}) const;
+
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);
@@ -83,6 +87,7 @@ private:
     CatalogControl::Handle catalog_;
     PlaybackService& playback_;
     VolumeControl& volume_;
+    QueueControl queue_;
     CompletionHistory completions_;
     ControlObservers observers_;
     core::OwnerThreadLifetime<PlayerControl> lifetime_{*this};

@@ -32,6 +32,7 @@ namespace wiola::app {
 PlayerControl::PlayerControl(PlaybackService& playback, VolumeControl& volume)
     : playback_{playback}
     , volume_{volume}
+    , queue_{playback}
 {
 }
 
@@ -80,6 +81,15 @@ ControlQuery<PlaylistEntriesPage> PlayerControl::entries(const library::Playlist
     if (!catalog)
         return ControlError::unavailable;
     return catalog->entries(playlist, limit, std::move(cursor));
+}
+
+ControlQuery<QueuePage> PlayerControl::queue(std::size_t limit,
+    std::optional<QueueCursor> cursor) const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    return queue_.page(limit, std::move(cursor));
 }
 
 PlayerControlState PlayerControl::state() const

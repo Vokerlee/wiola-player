@@ -6,6 +6,7 @@ add_library(
     completion_history.cpp
     control_observers.cpp
     catalog_control.cpp
+    queue_control.cpp
 )
 
 add_library(wiola::player_control ALIAS wiola_player_control)
@@ -28,6 +29,7 @@ wiola_target_headers(
         completion_history.hpp
         control_observers.hpp
         catalog_control.hpp
+        queue_control.hpp
 )
 
 if(BUILD_TESTING)
@@ -53,6 +55,7 @@ if(WIOLA_BUILD_TESTS)
         tests/observers_test.cpp
         tests/catalog_test.cpp
         tests/playlist_query_test.cpp
+        tests/queue_query_test.cpp
     )
 
     target_link_libraries(
