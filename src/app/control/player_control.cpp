@@ -56,6 +56,15 @@ ControlQuery<PresetCatalog> PlayerControl::preset_catalog() const
     return presets_.catalog();
 }
 
+ControlResult PlayerControl::apply_preset(const EqualizerPresetId& id,
+    std::optional<PresetScope> scope)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    return presets_.apply(id, scope);
+}
+
 void PlayerControl::bind_catalog(CatalogControl::Handle catalog)
 {
     check_owner();

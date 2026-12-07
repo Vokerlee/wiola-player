@@ -3,9 +3,30 @@
 #include <wiola/app/playback/equalizer_control.hpp>
 
 #include <algorithm>
+#include <functional>
+#include <utility>
 
 namespace wiola::app::test {
 namespace {
+
+struct HookedSettings final : PlaybackSettingsWriter {
+    std::function<void()> callback;
+
+    void write()
+    {
+        const auto once = std::exchange(callback, {});
+        if (once)
+            once();
+    }
+
+    void write_volume_position(int) override { write(); }
+
+    void write_boosted(bool) override { write(); }
+
+    void write_equalizer_program(const audio::EqualizerProgram&) override { write(); }
+
+    void write_equalizer_settings(const audio::EqualizerSettings&) override { write(); }
+};
 
 struct PresetStore final : EqualizerPresetStore {
     std::vector<EqualizerPreset> values;
@@ -82,6 +103,174 @@ TEST_F(PlayerControlTest, PresetObservationsDistinguishFlatGenresCustomAndModeCo
     control.bind_equalizer(with_library.handle());
     const auto catalog = std::get<PresetCatalog>(control.preset_catalog());
     EXPECT_FALSE(catalog.presets.back().compatible);
+}
+
+TEST_F(PlayerControlTest, WholeOutputPresetCommitsAllRoutesAsOneUndoEdit)
+{
+    ASSERT_TRUE(load(playback));
+    EqualizerControl editor{playback, settings};
+    ASSERT_TRUE(editor.set_independent(true));
+    const auto before = editor.workspace();
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    const auto writes = settings.writes;
+
+    const auto applied = std::get<ControlEffect>(control.apply_preset({"builtin:rock"}));
+    EXPECT_TRUE(applied.changed);
+    EXPECT_EQ(settings.writes, writes + 1);
+    EXPECT_TRUE(editor.independent());
+    const auto& program =
+        editor.workspace().modes[static_cast<std::size_t>(editor.mode())].program();
+    EXPECT_EQ(program.count, 15 * (editor.stream_spec().num_channels + 1));
+    ASSERT_TRUE(editor.undo());
+    EXPECT_EQ(editor.workspace(), before);
+}
+
+TEST_F(PlayerControlTest, EditorScopeIsCapturedAndPresetSelectionPreservesBypassAndOtherSettings)
+{
+    ASSERT_TRUE(load(playback));
+    EqualizerControl editor{playback, settings};
+    editor.set_enabled(false);
+    auto route = editor.program();
+    route.tones.bass = 2;
+    ASSERT_TRUE(editor.apply_program(route));
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    auto scope = preset_editor_scope(editor);
+    EXPECT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:jazz"}, scope)).changed);
+    EXPECT_FALSE(editor.enabled());
+    EXPECT_EQ(editor.program().tones.bass, 2);
+    ASSERT_TRUE(editor.select_comparison(1));
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::stale_target);
+    scope.mode = audio::EqualizerMode::count;
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::invalid_argument);
+}
+
+TEST_F(PlayerControlTest, PresetAdmissionRejectsMissingInvalidAndRetiredContexts)
+{
+    PlayerControl control{playback, volume};
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"})),
+        ControlError::unavailable);
+    EqualizerControl editor{playback, settings};
+    control.bind_equalizer(editor.handle());
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"absent"})), ControlError::not_found);
+    auto scope = preset_editor_scope(editor);
+    scope.comparison = 2;
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::invalid_argument);
+    scope = preset_editor_scope(editor);
+    scope.mode = editor.mode() == audio::EqualizerMode::mono ? audio::EqualizerMode::stereo
+                                                             : audio::EqualizerMode::mono;
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::incompatible_mode);
+    scope = preset_editor_scope(editor);
+    scope.target = EqualizerRoute{audio::EqualizerProgram::max_channels};
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::invalid_argument);
+    scope.target = EqualizerRoute{0};
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"}, scope)),
+        ControlError::stale_target);
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:flat"})),
+        ControlError::shutting_down);
+}
+
+TEST_F(PlayerControlTest, ScopedPresetLeavesOtherRoutesIntactAndFlatIsIdempotent)
+{
+    ASSERT_TRUE(load(playback));
+    EqualizerControl editor{playback, settings};
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:flat"})).changed);
+    const auto writes = settings.writes;
+    EXPECT_FALSE(std::get<ControlEffect>(control.apply_preset({"builtin:flat"})).changed);
+    EXPECT_EQ(settings.writes, writes);
+
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:rock"})).changed);
+    ASSERT_TRUE(editor.set_independent(true));
+    editor.select_channel(1);
+    const auto other = editor.workspace().modes[static_cast<std::size_t>(editor.mode())].program();
+    const auto scope = preset_editor_scope(editor);
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:pop"}, scope)).changed);
+    EXPECT_EQ(editor.program().count, 15);
+    for (const auto& band : other.view()) {
+        if (band.channel != 1) {
+            const auto& full =
+                editor.workspace().modes[static_cast<std::size_t>(editor.mode())].program();
+            EXPECT_NE(std::ranges::find(full.view(), band), full.view().end());
+        }
+    }
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:flat"}, scope)).changed);
+    EXPECT_EQ(editor.program().count, 0);
+}
+
+TEST_F(PlayerControlTest, PresetSaveFailureKeepsTheAudibleEditAndItsUndo)
+{
+    EqualizerControl editor{playback, settings};
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    const auto before = editor.workspace();
+    settings.fail = true;
+    const auto result = std::get<ControlEffect>(control.apply_preset({"builtin:ambient"}));
+    EXPECT_TRUE(result.changed);
+    EXPECT_EQ(result.durability, ControlDurability::failed);
+    EXPECT_EQ(editor.program().count, 15);
+    settings.fail = false;
+    ASSERT_TRUE(editor.undo());
+    EXPECT_EQ(editor.workspace(), before);
+}
+
+TEST_F(PlayerControlTest, CompletingAnEditorGestureMayRejectOrRetireThePresetRequest)
+{
+    enum class Action {
+        fail,
+        retire,
+        comparison,
+        edit,
+        close,
+    };
+    for (const auto action :
+        {Action::fail, Action::retire, Action::comparison, Action::edit, Action::close}) {
+        HookedSettings writer;
+        auto editor = std::make_unique<EqualizerControl>(playback, writer);
+        PlayerControl control{playback, volume};
+        control.bind_equalizer(editor->handle());
+        editor->begin_edit();
+        editor->set_band_gain(0, editor->band_gain(0) + .25F);
+        writer.callback = [&] {
+            switch (action) {
+            case Action::fail:
+                throw std::runtime_error{"store unavailable"};
+            case Action::retire:
+                editor.reset();
+                break;
+            case Action::comparison:
+                EXPECT_TRUE(editor->select_comparison(1));
+                break;
+            case Action::edit:
+                editor->set_band_gain(0, editor->band_gain(0) + .25F);
+                break;
+            case Action::close:
+                playback.stop_accepting();
+                break;
+            }
+        };
+
+        const auto result = control.apply_preset({"builtin:jazz"});
+        if (action == Action::fail) {
+            const auto effect = std::get<ControlEffect>(result);
+            EXPECT_FALSE(effect.changed);
+            EXPECT_EQ(effect.durability, ControlDurability::failed);
+        } else {
+            const auto error = std::get<ControlError>(result);
+            EXPECT_EQ(error,
+                action == Action::retire      ? ControlError::shutting_down
+                    : action == Action::close ? ControlError::unavailable
+                                              : ControlError::stale_target);
+        }
+    }
 }
 
 } // namespace wiola::app::test

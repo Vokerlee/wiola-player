@@ -54,6 +54,8 @@ public:
 
     void bind_equalizer(EqualizerControl::Handle equalizer);
     [[nodiscard]] ControlQuery<PresetCatalog> preset_catalog() const;
+    [[nodiscard]] ControlResult apply_preset(const EqualizerPresetId& id,
+        std::optional<PresetScope> scope = {});
 
     void bind_catalog(CatalogControl::Handle catalog);
     [[nodiscard]] ControlQuery<SearchPage> search(library::SearchQuery query,

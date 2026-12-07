@@ -21,6 +21,7 @@
 #include "preset_control.hpp"
 
 #include <algorithm>
+#include <exception>
 
 namespace wiola::app {
 namespace {
@@ -58,7 +59,125 @@ std::optional<EqualizerPresetId> matching_preset(const EqualizerControl& equaliz
     return std::nullopt;
 }
 
+std::optional<ControlError> validate_scope(const EqualizerControl& equalizer,
+    const PresetScope& scope)
+{
+    if (static_cast<std::size_t>(scope.mode) >= audio::EqualizerSettings::mode_count ||
+        scope.comparison >= 2)
+        return ControlError::invalid_argument;
+    if (scope.mode != equalizer.mode())
+        return ControlError::incompatible_mode;
+    if (scope.comparison != equalizer.comparison_slot())
+        return ControlError::stale_target;
+    if (const auto* route = std::get_if<EqualizerRoute>(&scope.target)) {
+        if (route->channel && *route->channel >= equalizer.stream_spec().num_channels)
+            return ControlError::invalid_argument;
+        if (route->channel.has_value() != equalizer.independent())
+            return ControlError::stale_target;
+    }
+    return std::nullopt;
+}
+
+ControlResult commit_preset(EqualizerControl::Handle alive, PresetScope scope,
+    audio::EqualizerProgram candidate)
+{
+    auto* equalizer = alive.get();
+    const auto before = equalizer->workspace()
+                            .modes[static_cast<std::size_t>(scope.mode)]
+                            .versions[scope.comparison];
+    if (candidate == *before)
+        return ControlEffect{};
+
+    equalizer->end_audition();
+    try {
+        equalizer->finish_edit();
+    } catch (const std::exception&) {
+        return ControlEffect{false, ControlDurability::failed};
+    }
+    equalizer = alive.get();
+    if (!equalizer)
+        return ControlError::shutting_down;
+    if (const auto error = validate_scope(*equalizer, scope))
+        return *error;
+    if (equalizer->workspace()
+            .modes[static_cast<std::size_t>(scope.mode)]
+            .versions[scope.comparison] != before)
+        return ControlError::stale_target;
+
+    try {
+        if (!equalizer->load_preset(candidate))
+            return ControlError::unavailable;
+    } catch (const std::exception&) {
+        // The editor retains the accepted audible version before writing preferences.
+        const auto* owner = alive.get();
+        const bool changed = !owner ||
+            owner->workspace()
+                    .modes[static_cast<std::size_t>(scope.mode)]
+                    .versions[scope.comparison] != before;
+        return ControlEffect{changed, ControlDurability::failed};
+    }
+    return ControlEffect{true, ControlDurability::saved};
+}
+
 } // namespace
+
+PresetScope preset_editor_scope(const EqualizerControl& equalizer)
+{
+    return {.mode = equalizer.mode(),
+        .comparison = equalizer.comparison_slot(),
+        .target = EqualizerRoute{
+            equalizer.independent() ? std::optional{equalizer.channel()} : std::nullopt}};
+}
+
+ControlResult PresetControl::apply(const EqualizerPresetId& id,
+    std::optional<PresetScope> requested)
+{
+    const auto alive = equalizer_;
+    const auto* equalizer = alive.get();
+    if (!equalizer)
+        return ControlError::unavailable;
+    const PresetScope scope = requested.value_or(PresetScope{.mode = equalizer->mode(),
+        .comparison = equalizer->comparison_slot()});
+    if (const auto error = validate_scope(*equalizer, scope))
+        return *error;
+    const auto* builtin = builtin_equalizer_preset(id);
+    if (!builtin)
+        return ControlError::not_found;
+    const auto& original =
+        equalizer->workspace().modes[static_cast<std::size_t>(scope.mode)].program();
+    auto candidate = original;
+    candidate.bands = {};
+    candidate.count = 0;
+    const auto* route = std::get_if<EqualizerRoute>(&scope.target);
+    if (route)
+        for (const auto& band : original.view())
+            if (band.channel != route->channel)
+                candidate.bands[candidate.count++] = band;
+
+    if (builtin->genre) {
+        const auto curves = genre_equalizer_presets();
+        const auto curve = std::ranges::find(curves, *builtin->genre, &GenreEqualizerPreset::genre);
+        const auto append = [&](std::optional<std::size_t> channel) {
+            for (auto band : curve->bands) {
+                band.channel = channel;
+                candidate.bands[candidate.count++] = band;
+            }
+        };
+        if (route) {
+            append(route->channel);
+        } else {
+            append(std::nullopt);
+            // Include the linked base so toggling channel mode keeps the same authored curve.
+            if (original.independent)
+                for (std::size_t channel = 0;
+                    channel < std::min(equalizer->stream_spec().num_channels,
+                                  audio::EqualizerProgram::max_channels);
+                    ++channel)
+                    append(channel);
+        }
+    }
+    return commit_preset(alive, scope, std::move(candidate));
+}
 
 void PresetControl::bind(EqualizerControl::Handle equalizer)
 {

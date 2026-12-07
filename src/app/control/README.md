@@ -149,3 +149,9 @@ localized labels. Catalogs own names and report current-mode compatibility witho
 DSP programs. Saved sounds in persisted library order win identical-program matches, followed
 by builtin catalog order. Bypass does not change sound identity. The optional EQ binding expires
 when its owner retires; opening an editor window is unnecessary for queries.
+
+Preset application captures the current output mode and A/B slot. A basic caller defaults to
+all routes of that output; the editor supplies a typed linked/channel route instead. Stale
+mode, slot or routing contexts reject before mutation. Builtin/Flat application replaces only
+manual bands, preserving bypass, tone, listening options, other modes and inactive comparison.
+All route changes form one candidate and one undo edit; no channel-selector clicks are simulated.
