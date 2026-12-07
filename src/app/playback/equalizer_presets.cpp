@@ -22,11 +22,25 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include <utility>
 
 namespace wiola::app {
 
 namespace {
+
+EqualizerPresetId new_preset_id()
+{
+    std::random_device random;
+    constexpr std::string_view digits{"0123456789abcdef"};
+    EqualizerPresetId id{"saved:"};
+    for (int byte = 0; byte < 16; ++byte) {
+        const auto value = random();
+        id.value += digits[(value >> 4) & 15];
+        id.value += digits[value & 15];
+    }
+    return id;
+}
 
 GenreEqualizerPreset genre_curve(EqualizerGenre genre,
     std::array<float, GenreEqualizerPreset::band_count> gains)
@@ -133,12 +147,19 @@ bool GenreEqualizerPreset::matches(const audio::EqualizerProgram& route) const n
     return std::ranges::equal(route.view(), bands);
 }
 
+bool EqualizerPresetId::saved() const noexcept
+{
+    return value.size() == 38 && value.starts_with("saved:") &&
+        std::ranges::all_of(std::string_view{value}.substr(6),
+            [](char ch) { return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'); });
+}
+
 bool EqualizerPreset::valid(float gain_limit) const noexcept
 {
     const bool named = !name.empty() && name.size() <= 240 &&
         name.find_first_not_of(" \t\r\n") != std::string::npos &&
         std::ranges::none_of(name, [](unsigned char ch) { return ch < 32; });
-    return named && program && program->valid(gain_limit) &&
+    return named && (id.value.empty() || id.saved()) && program && program->valid(gain_limit) &&
         (!mode || static_cast<std::size_t>(*mode) < audio::EqualizerSettings::mode_count) &&
         (!program->independent || mode.has_value());
 }
@@ -162,6 +183,20 @@ EqualizerPresets::EqualizerPresets(EqualizerPresetStore& store, float gain_limit
             return;
     }
 
+    bool migrated{};
+    for (auto& preset : restored) {
+        if (preset.id.value.empty()) {
+            do {
+                preset.id = new_preset_id();
+            } while (std::ranges::count(restored, preset.id, &EqualizerPreset::id) != 1);
+            migrated = true;
+        } else if (std::ranges::count(restored, preset.id, &EqualizerPreset::id) != 1) {
+            return;
+        }
+    }
+
+    // A read-only legacy store must not make its existing sounds disappear.
+    identities_persisted_ = !migrated || store_.write_presets(restored);
     values_ = std::move(restored);
 }
 
@@ -182,6 +217,8 @@ bool EqualizerPresets::commit(std::vector<EqualizerPreset> proposed)
         return false;
 
     values_.swap(proposed);
+    identities_persisted_ = true;
+    ++revision_;
     return true;
 }
 
@@ -190,6 +227,10 @@ bool EqualizerPresets::save(EqualizerPreset preset)
     if (values_.size() == capacity || !preset.valid(gain_limit_) || find(preset.name))
         return false;
 
+    do {
+        preset.id = new_preset_id();
+    } while (
+        std::ranges::any_of(values_, [&](const auto& value) { return value.id == preset.id; }));
     auto proposed = values_;
     proposed.push_back(std::move(preset));
     return commit(std::move(proposed));

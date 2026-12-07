@@ -48,6 +48,26 @@ TEST(EqualizerPresets, BuiltinIdentitiesHaveNoPresentationOrEnumOrderDependency)
     }
 }
 
+TEST(EqualizerPresets, LegacyIdentityMigrationPreservesSoundsAndReportsFailedPersistence)
+{
+    Store store;
+    store.values = {preset("Legacy")};
+    store.fail = true;
+    app::EqualizerPresets library{store, 12};
+    ASSERT_EQ(library.values().size(), 1);
+    EXPECT_TRUE(library.values()[0].id.saved());
+    EXPECT_FALSE(library.identities_persisted());
+    EXPECT_TRUE(store.values[0].id.value.empty());
+    const auto id = library.values()[0].id;
+
+    store.fail = false;
+    ASSERT_TRUE(library.rename("Legacy", "Kept"));
+    EXPECT_TRUE(library.identities_persisted());
+    app::EqualizerPresets restarted{store, 12};
+    EXPECT_EQ(restarted.values()[0].id, id);
+    EXPECT_EQ(restarted.values()[0].program, library.values()[0].program);
+}
+
 TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
 {
     const auto genres = app::genre_equalizer_presets();

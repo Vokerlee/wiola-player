@@ -244,7 +244,8 @@ QVariantMap encode_equalizer_preset(const app::EqualizerPreset& preset)
 {
     return {
         {"format",  QStringLiteral("wiola-eq-preset")        },
-        {"version", 1                                        },
+        {"version", preset.id.value.empty() ? 1 : 2          },
+        {"id",      QString::fromStdString(preset.id.value)  },
         {"name",    QString::fromStdString(preset.name)      },
         {"mode",
          preset.mode ? QString::fromLatin1(mode_keys[static_cast<std::size_t>(*preset.mode)])
@@ -258,7 +259,7 @@ std::optional<app::EqualizerPreset> decode_equalizer_preset(const QVariant& stor
 {
     const auto object = stored.toMap();
     if (object.value("format").toString() != QStringLiteral("wiola-eq-preset") ||
-        object.value("version").toDouble() != 1 ||
+        (object.value("version").toDouble() != 1 && object.value("version").toDouble() != 2) ||
         object.value("name").metaType().id() != QMetaType::QString)
         return std::nullopt;
 
@@ -277,6 +278,11 @@ std::optional<app::EqualizerPreset> decode_equalizer_preset(const QVariant& stor
     app::EqualizerPreset preset{.name = object.value("name").toString().toStdString(),
         .mode = selected,
         .program = std::make_shared<const audio::EqualizerProgram>(*program)};
+    if (object.value("version").toDouble() == 2) {
+        preset.id.value = object.value("id").toString().toStdString();
+        if (!preset.id.saved())
+            return std::nullopt;
+    }
     return preset.valid(gain_limit) ? std::optional{std::move(preset)} : std::nullopt;
 }
 

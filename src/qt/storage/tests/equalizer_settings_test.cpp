@@ -634,3 +634,17 @@ TEST(EqualizerWorkspaceCodec, MalformedToneOptionsAndVersionsAreRejectedAtomical
     stored["modes"] = modes;
     EXPECT_FALSE(platform::qt::decode_equalizer_workspace(stored, 12));
 }
+
+TEST(EqualizerPresetIdentity, VersionTwoPreservesIdsAndRejectsMalformedIdentity)
+{
+    using namespace wiola;
+    app::EqualizerPreset preset{.name = "Saved",
+        .program = std::make_shared<const audio::EqualizerProgram>(),
+        .id = {"saved:0123456789abcdef0123456789abcdef"}};
+    auto encoded = platform::qt::encode_equalizer_preset(preset);
+    const auto restored = platform::qt::decode_equalizer_preset(encoded, 12);
+    ASSERT_TRUE(restored);
+    EXPECT_EQ(restored->id, preset.id);
+    encoded["id"] = "builtin:flat";
+    EXPECT_FALSE(platform::qt::decode_equalizer_preset(encoded, 12));
+}
