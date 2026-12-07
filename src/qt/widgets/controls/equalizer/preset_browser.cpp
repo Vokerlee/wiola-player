@@ -247,6 +247,8 @@ void EqualizerPresetBrowser::refresh()
             if (preset.mode)
                 label += Text::tr(" (separate channels)");
             presets_->addItem(label, QString::fromStdString(preset.name));
+            presets_->setItemData(presets_->count() - 1, QString::fromStdString(preset.id.value),
+                identity_role);
         }
     }
     const auto index = presets_->findData(selected);
@@ -265,59 +267,38 @@ void EqualizerPresetBrowser::load(int index)
 {
     if (index == 0)
         return;
-    const QPointer<EqualizerPresetBrowser> alive{this};
-    try {
-        const auto* library = control_.presets();
-        const auto* preset = library ? library->find(selected_name()) : nullptr;
-        if (preset) {
-            static_cast<void>(select_managed(preset->name));
-            name_->setText(QString::fromStdString(preset->name));
+    const app::EqualizerPresetId id{
+        presets_->itemData(index, identity_role).toString().toStdString()};
+    auto* player = player_.get();
+    if (!player)
+        return;
+    if (const auto* library = control_.presets()) {
+        if (const auto* saved = library->find(id)) {
+            static_cast<void>(select_managed(saved->id));
+            name_->setText(QString::fromStdString(saved->name));
         }
-        if (preset && !preset->supports(control_.mode())) {
-            emit message(Text::tr(
-                "This preset is for a different channel layout. The current sound is kept."
-            ));
-            return;
-        }
-        bool accepted;
-        const app::EqualizerPresetId builtin{
-            presets_->itemData(index, identity_role).toString().toStdString()};
-        if (!builtin.value.empty()) {
-            auto* player = player_.get();
-            const auto result = player
-                ? player->apply_preset(builtin, app::preset_editor_scope(control_))
-                : app::ControlResult{app::ControlError::unavailable};
-            if (!alive)
-                return;
-            const auto* effect = std::get_if<app::ControlEffect>(&result);
-            accepted = effect != nullptr;
-            if (effect && effect->durability == app::ControlDurability::failed) {
-                emit changed();
-                if (!alive)
-                    return;
-                emit message(
-                    Text::tr("The sound changed but could not be saved. You can still use Undo.")
-                );
-                return;
-            }
-        } else {
-            accepted = preset && control_.load_preset(*preset->program);
-        }
-        if (!accepted) {
-            emit message(Text::tr("Could not apply this preset. The current sound is kept."));
-            return;
-        }
-        emit changed();
-        if (alive)
-            refresh();
-    } catch (const std::exception&) {
-        if (!alive)
-            return;
-        emit changed();
-        if (!alive)
-            return;
-        emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
     }
+    const QPointer<EqualizerPresetBrowser> alive{this};
+    const auto result = player->apply_preset(id, app::preset_editor_scope(control_));
+    if (!alive)
+        return;
+    if (const auto* error = std::get_if<app::ControlError>(&result)) {
+        emit message(*error == app::ControlError::incompatible_mode
+                ? Text::tr(
+                      "This preset is for a different channel layout. The current sound is kept."
+                  )
+                : Text::tr("Could not apply this preset. The current sound is kept."));
+        return;
+    }
+    const auto& effect = std::get<app::ControlEffect>(result);
+    if (effect.changed)
+        emit changed();
+    if (!alive)
+        return;
+    if (effect.durability == app::ControlDurability::failed)
+        emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
+    if (alive)
+        refresh();
 }
 
 void EqualizerPresetBrowser::refresh_library()
@@ -411,9 +392,9 @@ void EqualizerPresetBrowser::show_context_menu(const QPoint& position)
 {
     auto* view = presets_->view();
     const auto index = view->indexAt(position);
-    const auto name = index.data(Qt::UserRole).toString().toStdString();
+    const app::EqualizerPresetId selected{index.data(identity_role).toString().toStdString()};
     const auto* library = control_.presets();
-    const auto* preset = library ? library->find(name) : nullptr;
+    const auto* preset = library ? library->find(selected) : nullptr;
     if (!preset)
         return;
 

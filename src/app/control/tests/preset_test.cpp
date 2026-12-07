@@ -273,4 +273,75 @@ TEST_F(PlayerControlTest, CompletingAnEditorGestureMayRejectOrRetireThePresetReq
     }
 }
 
+TEST_F(PlayerControlTest, SavedProgramsUseIdentityCompatibilityAndFullProgramSemantics)
+{
+    PresetStore store;
+    EqualizerPresets library{store, 12};
+    auto program = std::make_shared<audio::EqualizerProgram>();
+    program->tones.warmth = 2;
+    program->count = 1;
+    program->bands[0] = {.id = {7}, .gain_db = 3};
+    ASSERT_TRUE(library.save({.name = "Original", .program = program}));
+    const auto id = library.values().back().id;
+    auto surround = std::make_shared<audio::EqualizerProgram>(*program);
+    surround->independent = true;
+    ASSERT_TRUE(library.save(
+        {.name = "Surround", .mode = audio::EqualizerMode::surround, .program = surround}
+    ));
+    EqualizerControl editor{playback, settings, &library};
+    editor.set_enabled(false);
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(library.rename(id, "Renamed"));
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset(id)).changed);
+    EXPECT_EQ(editor.program().tones.warmth, 2);
+    EXPECT_EQ(editor.program().bands[0].id.value, 7);
+    EXPECT_FALSE(editor.enabled());
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset(library.values().back().id)),
+        ControlError::incompatible_mode);
+
+    ASSERT_TRUE(library.remove(id));
+    ASSERT_TRUE(library.save({.name = "Original", .program = program}));
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset(id)), ControlError::not_found);
+}
+
+TEST_F(PlayerControlTest, SavedIndependentProgramsRetainEveryRouteInDetectedOutputModes)
+{
+    const std::array formats{
+        pcm::StreamSpec{.num_channels = 1, .channel_layout = pcm::ChannelLayout::mono  },
+        pcm::StreamSpec{.num_channels = 2, .channel_layout = pcm::ChannelLayout::stereo},
+        pcm::StreamSpec{.num_channels = 6,
+                        .channel_layout = pcm::ChannelLayout::five_point_one_side      }
+    };
+    for (const auto spec : formats) {
+        PlaybackService service{wiola::testing::passive_output,
+            wiola::testing::FakeMediaProvider::decoder_only([spec](const auto&, const auto&) {
+                return media::DecoderOpenResult{
+                    std::make_unique<wiola::testing::FakeDecoder>(pcm::Frames{4096}, spec)};
+            })};
+        ASSERT_TRUE(load(service));
+        Settings writer;
+        VolumeControl listener{service, writer};
+        PresetStore store;
+        EqualizerPresets library{store, 12};
+        EqualizerControl editor{service, writer, &library};
+        ASSERT_TRUE(editor.set_independent(true));
+        auto program = std::make_shared<audio::EqualizerProgram>(
+            editor.workspace().modes[static_cast<std::size_t>(editor.mode())].program()
+        );
+        for (auto& band : program->bands)
+            if (band.channel)
+                band.gain_db = static_cast<float>(*band.channel) / 2;
+        ASSERT_TRUE(library.save({.name = "Channels", .mode = editor.mode(), .program = program}));
+        ASSERT_TRUE(editor.reset());
+        PlayerControl control{service, listener};
+        control.bind_equalizer(editor.handle());
+
+        ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset(library.values()[0].id)).changed);
+        EXPECT_EQ(editor.workspace().modes[static_cast<std::size_t>(editor.mode())].program(),
+            *program);
+        EXPECT_EQ(editor.stream_spec().num_channels, spec.num_channels);
+    }
+}
+
 } // namespace wiola::app::test
