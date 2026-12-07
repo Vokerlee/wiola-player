@@ -60,6 +60,8 @@ public:
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);
+    [[nodiscard]] ControlResult set_repeat(engine::RepeatMode repeat);
+    [[nodiscard]] ControlResult set_shuffled(bool shuffled);
     [[nodiscard]] ControlResult set_volume(int position);
     [[nodiscard]] ControlResult seek(const SeekRequest& request);
 

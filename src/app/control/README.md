@@ -56,3 +56,8 @@ accessibility and cancellation behavior without retargeting a delayed drag.
 `set_volume` uses the existing listener scale, clamp and boost policy. It reports accepted
 state separately from persistence. A failed write keeps the audible value; retrying the same
 value attempts the save again. Shutdown rejects the command before touching either owner.
+
+`set_repeat` and `set_shuffled` accept explicit states. Repeating shuffle does not reshuffle
+the queue. The original queue owner preserves occurrences and handles its permutation; the GUI
+only translates a repeat-cycle gesture. Queue options retain their existing session-flush
+persistence policy rather than introducing a second immediate settings writer.

@@ -34,6 +34,7 @@ if(WIOLA_BUILD_TESTS)
         app_player_control_test
         tests/player_control_test.cpp
         tests/volume_test.cpp
+        tests/options_test.cpp
     )
 
     target_link_libraries(
