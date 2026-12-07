@@ -86,6 +86,20 @@ ControlResult QueueControl::play(engine::QueueEntryId occurrence)
     return keep({true, ControlDurability::not_required, playback_.open_request(), 1});
 }
 
+ControlResult QueueControl::append(std::vector<media::ResourceReference> resources)
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (resources.empty() || std::ranges::any_of(resources, &media::ResourceReference::empty))
+        return ControlError::invalid_argument;
+
+    const auto result = PlaybackQueue{}.append_resources(playback_, std::move(resources));
+    playback_.set_repeat(engine::RepeatMode::none);
+    const auto receipt = result.receipt.id ? std::optional{result.receipt} : std::nullopt;
+    return keep({true, ControlDurability::not_required, receipt, result.queued,
+        result.unavailable});
+}
+
 ControlResult QueueControl::replace(std::vector<media::ResourceReference> resources)
 {
     if (!playback_.accepting())
