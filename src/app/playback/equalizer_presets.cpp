@@ -211,6 +211,30 @@ const EqualizerPreset* EqualizerPresets::find(std::string_view name) const noexc
     return found == values_.end() ? nullptr : &*found;
 }
 
+const EqualizerPreset* EqualizerPresets::find(const EqualizerPresetId& id) const noexcept
+{
+    const auto found = std::ranges::find(values_, id, &EqualizerPreset::id);
+    return found == values_.end() ? nullptr : &*found;
+}
+
+bool EqualizerPresets::rename(const EqualizerPresetId& id, std::string replacement)
+{
+    const auto* preset = find(id);
+    return preset && rename(preset->name, std::move(replacement));
+}
+
+bool EqualizerPresets::remove(const EqualizerPresetId& id)
+{
+    const auto* preset = find(id);
+    return preset && remove(preset->name);
+}
+
+bool EqualizerPresets::move(const EqualizerPresetId& id, std::size_t position)
+{
+    const auto* preset = find(id);
+    return preset && move(preset->name, position);
+}
+
 bool EqualizerPresets::commit(std::vector<EqualizerPreset> proposed)
 {
     if (!store_.write_presets(proposed))

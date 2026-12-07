@@ -68,6 +68,36 @@ TEST(EqualizerPresets, LegacyIdentityMigrationPreservesSoundsAndReportsFailedPer
     EXPECT_EQ(restarted.values()[0].program, library.values()[0].program);
 }
 
+TEST(EqualizerPresets, IdentitySurvivesEditsWhileCopiesAndNameReuseGetFreshIdentities)
+{
+    Store store;
+    app::EqualizerPresets library{store, 12};
+    ASSERT_TRUE(library.save(preset("Original")));
+    const auto original = library.values().front().id;
+    auto copy = *library.find(original);
+    copy.name = "Copy";
+    ASSERT_TRUE(library.save(copy));
+    const auto copied = library.find("Copy")->id;
+    EXPECT_NE(original, copied);
+    ASSERT_TRUE(library.rename(original, "Renamed"));
+    ASSERT_TRUE(library.move(original, 1));
+    EXPECT_EQ(library.values().back().id, original);
+
+    store.fail = true;
+    EXPECT_FALSE(library.rename(original, "Lost"));
+    EXPECT_FALSE(library.move(original, 0));
+    EXPECT_FALSE(library.remove(original));
+    EXPECT_EQ(library.find(original)->name, "Renamed");
+    store.fail = false;
+    ASSERT_TRUE(library.remove(original));
+    ASSERT_TRUE(library.save(preset("Renamed")));
+    EXPECT_EQ(library.find(original), nullptr);
+    EXPECT_FALSE(library.rename(original, "Stale"));
+    EXPECT_FALSE(library.remove(original));
+    EXPECT_FALSE(library.move(original, 0));
+    EXPECT_NE(library.find("Renamed")->id, original);
+}
+
 TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
 {
     const auto genres = app::genre_equalizer_presets();

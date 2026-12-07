@@ -103,6 +103,10 @@ public:
     [[nodiscard]] const std::vector<EqualizerPreset>& values() const noexcept;
     [[nodiscard]] const EqualizerPreset* find(std::string_view name) const noexcept;
     /// Save always creates a new library identity, including copies and imported files.
+    [[nodiscard]] const EqualizerPreset* find(const EqualizerPresetId& id) const noexcept;
+    [[nodiscard]] bool rename(const EqualizerPresetId& id, std::string replacement);
+    [[nodiscard]] bool remove(const EqualizerPresetId& id);
+    [[nodiscard]] bool move(const EqualizerPresetId& id, std::size_t position);
     [[nodiscard]] bool save(EqualizerPreset preset);
 
     [[nodiscard]] bool identities_persisted() const noexcept { return identities_persisted_; }

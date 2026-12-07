@@ -48,6 +48,8 @@ namespace wiola::gui {
 
 namespace {
 
+constexpr int identity_role = Qt::UserRole + 2;
+
 constexpr int genre_role = Qt::UserRole + 1;
 
 QString genre_name(app::EqualizerGenre genre)
@@ -196,8 +198,9 @@ EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, Q
     connect(saved_->model(), &QAbstractItemModel::rowsMoved, this,
         [this](const QModelIndex&, int first, int, const QModelIndex&, int destination) {
             const auto row = destination > first ? destination - 1 : destination;
-            const auto name = saved_->item(row)->data(Qt::UserRole).toString().toStdString();
-            const bool accepted = reorder(name, static_cast<std::size_t>(row));
+            const app::EqualizerPresetId id{
+                saved_->item(row)->data(identity_role).toString().toStdString()};
+            const bool accepted = reorder(id, static_cast<std::size_t>(row));
             // Persist now; rebuild only after the native view has finished its drop.
             QTimer::singleShot(0, this, [this, accepted] { report(accepted); });
         });
@@ -302,6 +305,7 @@ void EqualizerPresetBrowser::load(int index)
 void EqualizerPresetBrowser::refresh_library()
 {
     const auto previous_name = managed_name();
+    const auto previous_id = managed_id();
     auto selected = previous_name;
     if (selected.empty())
         selected = selected_name();
@@ -312,19 +316,38 @@ void EqualizerPresetBrowser::refresh_library()
         for (const auto& preset : library->values()) {
             auto* item = new QListWidgetItem{QString::fromStdString(preset.name), saved_};
             item->setData(Qt::UserRole, QString::fromStdString(preset.name));
+            item->setData(identity_role, QString::fromStdString(preset.id.value));
         }
     }
-    if (!select_managed(selected) && saved_->count() > 0)
+    if (!select_managed(previous_id) && !select_managed(selected) && saved_->count() > 0)
         saved_->setCurrentRow(std::clamp(previous_row, 0, saved_->count() - 1));
     if (managed_name() != previous_name)
         name_->setText(QString::fromStdString(managed_name()));
     refresh_management_actions();
 }
 
-std::string EqualizerPresetBrowser::managed_name() const
+app::EqualizerPresetId EqualizerPresetBrowser::managed_id() const
 {
     const auto* item = saved_->currentItem();
-    return item ? item->data(Qt::UserRole).toString().toStdString() : std::string{};
+    return {item ? item->data(identity_role).toString().toStdString() : std::string{}};
+}
+
+std::string EqualizerPresetBrowser::managed_name() const
+{
+    const auto* library = control_.presets();
+    const auto* preset = library ? library->find(managed_id()) : nullptr;
+    return preset ? preset->name : std::string{};
+}
+
+bool EqualizerPresetBrowser::select_managed(const app::EqualizerPresetId& id)
+{
+    for (int row = 0; row < saved_->count(); ++row) {
+        if (saved_->item(row)->data(identity_role).toString().toStdString() == id.value) {
+            saved_->setCurrentRow(row);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool EqualizerPresetBrowser::select_managed(const std::string& name)
@@ -351,14 +374,14 @@ void EqualizerPresetBrowser::move_selected(int offset)
 {
     const auto row = saved_->currentRow() + offset;
     if (row >= 0 && row < saved_->count())
-        report(reorder(managed_name(), static_cast<std::size_t>(row)));
+        report(reorder(managed_id(), static_cast<std::size_t>(row)));
 }
 
-bool EqualizerPresetBrowser::reorder(const std::string& name, std::size_t position)
+bool EqualizerPresetBrowser::reorder(const app::EqualizerPresetId& id, std::size_t position)
 {
     if (auto* library = control_.presets()) {
         try {
-            return library->move(name, position);
+            return library->move(id, position);
         } catch (const std::exception&) {
             return false;
         }
@@ -376,14 +399,15 @@ void EqualizerPresetBrowser::show_context_menu(const QPoint& position)
     if (!preset)
         return;
 
+    const auto id = preset->id;
     auto* menu = new QMenu{presets_};
     menu->setObjectName("equalizerPresetMenu");
     menu->setAttribute(Qt::WA_DeleteOnClose);
     const auto add = [&](const QString& text, const char* key, auto command) {
         auto* action = menu->addAction(text);
         action->setObjectName(key);
-        connect(action, &QAction::triggered, this, [this, name, command] {
-            if (select_managed(name))
+        connect(action, &QAction::triggered, this, [this, id, command] {
+            if (select_managed(id))
                 command();
         });
         return action;
@@ -438,7 +462,7 @@ void EqualizerPresetBrowser::rename()
         try {
             const auto original = managed_name();
             const bool was_selected = original == selected_name();
-            const bool accepted = library->rename(original, named.toStdString());
+            const bool accepted = library->rename(managed_id(), named.toStdString());
             report(accepted);
             if (accepted) {
                 if (was_selected)
@@ -456,7 +480,7 @@ void EqualizerPresetBrowser::remove()
 {
     if (auto* library = control_.presets()) {
         try {
-            report(library->remove(managed_name()));
+            report(library->remove(managed_id()));
         } catch (const std::exception&) {
             report(false);
         }
@@ -494,7 +518,7 @@ void EqualizerPresetBrowser::import_file()
 void EqualizerPresetBrowser::export_file()
 {
     const auto* library = control_.presets();
-    const auto* preset = library ? library->find(managed_name()) : nullptr;
+    const auto* preset = library ? library->find(managed_id()) : nullptr;
     if (!preset) {
         emit message(Text::tr("Select a saved preset to export."));
         return;
