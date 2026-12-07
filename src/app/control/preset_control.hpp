@@ -54,12 +54,33 @@ struct PresetCatalog {
     PresetState state;
 };
 
+struct WholeOutput {
+    bool operator==(const WholeOutput&) const = default;
+};
+
+struct EqualizerRoute {
+    std::optional<std::size_t> channel{};
+    bool operator==(const EqualizerRoute&) const = default;
+};
+
+/// Mode and comparison are captured when the intent is formed, before any nested GUI event loop.
+struct PresetScope {
+    audio::EqualizerMode mode{audio::EqualizerMode::other};
+    std::size_t comparison{};
+    std::variant<WholeOutput, EqualizerRoute> target{WholeOutput{}};
+    bool operator==(const PresetScope&) const = default;
+};
+
+[[nodiscard]] PresetScope preset_editor_scope(const EqualizerControl& equalizer);
+
 /// Native preset workflow. It borrows the specialized editor only through an expiring handle.
 class PresetControl final {
 public:
     void bind(EqualizerControl::Handle equalizer);
     [[nodiscard]] ControlQuery<PresetCatalog> catalog() const;
     [[nodiscard]] ControlQuery<PresetState> state() const;
+    [[nodiscard]] ControlResult apply(const EqualizerPresetId& id,
+        std::optional<PresetScope> scope = {});
 
 private:
     EqualizerControl::Handle equalizer_;
