@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace {
 
@@ -12,11 +13,14 @@ using namespace wiola;
 struct Store final : app::EqualizerPresetStore {
     std::vector<app::EqualizerPreset> values;
     bool fail{};
+    bool throw_write{};
 
     std::vector<app::EqualizerPreset> read_presets(float) const override { return values; }
 
     bool write_presets(const std::vector<app::EqualizerPreset>& proposed) override
     {
+        if (throw_write)
+            throw std::runtime_error{"store unavailable"};
         if (fail)
             return false;
         values = proposed;
@@ -96,6 +100,39 @@ TEST(EqualizerPresets, IdentitySurvivesEditsWhileCopiesAndNameReuseGetFreshIdent
     EXPECT_FALSE(library.remove(original));
     EXPECT_FALSE(library.move(original, 0));
     EXPECT_NE(library.find("Renamed")->id, original);
+}
+
+TEST(EqualizerPresets, ThrowingMigrationWriterRetainsSoundsUntilAnExplicitSuccessfulCommit)
+{
+    Store store;
+    store.values = {preset("Legacy")};
+    const auto sound = store.values[0].program;
+    store.throw_write = true;
+    app::EqualizerPresets library{store, 12};
+    ASSERT_EQ(library.values().size(), 1);
+    EXPECT_EQ(library.values()[0].program, sound);
+    EXPECT_FALSE(library.identities_persisted());
+    const auto id = library.values()[0].id;
+    EXPECT_TRUE(id.saved());
+    store.throw_write = false;
+    ASSERT_TRUE(library.rename(id, "Durable"));
+    EXPECT_TRUE(library.identities_persisted());
+    EXPECT_EQ((app::EqualizerPresets{store, 12}.values()[0].id), id);
+}
+
+TEST(EqualizerPresets, ImportIntoAnotherLibraryCreatesANewIdentityWithoutChangingTheSound)
+{
+    Store original_store, imported_store;
+    app::EqualizerPresets original{original_store, 12};
+    app::EqualizerPresets imported{imported_store, 12};
+    ASSERT_TRUE(original.save(preset("Portable")));
+    const auto source = original.values().front();
+    ASSERT_TRUE(imported.save(source));
+    ASSERT_EQ(imported.values().size(), 1);
+    EXPECT_NE(imported.values().front().id, source.id);
+    EXPECT_EQ(imported.values().front().name, source.name);
+    EXPECT_EQ(imported.values().front().program, source.program);
+    EXPECT_EQ(original.values().front().id, source.id);
 }
 
 TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
