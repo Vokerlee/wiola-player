@@ -115,6 +115,38 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     return ControlEffect{true};
 }
 
+ControlResult PlayerControl::set_repeat(engine::RepeatMode repeat)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+
+    switch (repeat) {
+    case engine::RepeatMode::none:
+    case engine::RepeatMode::all:
+    case engine::RepeatMode::track:
+        break;
+    default:
+        return ControlError::invalid_argument;
+    }
+
+    const bool changed = playback_.repeat() != repeat;
+    playback_.set_repeat(repeat);
+    return ControlEffect{changed};
+}
+
+ControlResult PlayerControl::set_shuffled(bool shuffled)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (playback_.shuffled() == shuffled)
+        return ControlEffect{};
+
+    playback_.shuffle(shuffled);
+    return ControlEffect{playback_.shuffled() == shuffled};
+}
+
 ControlResult PlayerControl::set_volume(int position)
 {
     check_owner();

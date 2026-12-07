@@ -767,14 +767,19 @@ void MainWindow::play_next()
 
 void MainWindow::cycle_repeat()
 {
-    playback_.cycle_repeat();
+    using Repeat = engine::RepeatMode;
+    const auto current = control_.state().repeat;
+    const auto next = current == Repeat::none ? Repeat::all
+        : current == Repeat::all              ? Repeat::track
+                                              : Repeat::none;
+    static_cast<void>(control_.set_repeat(next));
 
     show_list_buttons();
 }
 
 void MainWindow::set_shuffled(bool shuffled)
 {
-    playback_.shuffle(shuffled);
+    static_cast<void>(control_.set_shuffled(shuffled));
     show_list_buttons();
 }
 
