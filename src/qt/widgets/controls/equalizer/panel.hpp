@@ -21,6 +21,7 @@
 #pragma once
 
 #ifndef Q_MOC_RUN
+#include <wiola/app/control/player_control.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #endif
 
@@ -47,7 +48,8 @@ class EqualizerPanel final : public QWidget {
     Q_OBJECT
 
 public:
-    EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent);
+    EqualizerPanel(app::EqualizerControl& equalizer, app::PlayerControl::Handle player,
+        QWidget* parent);
     ~EqualizerPanel() override;
 
 signals:

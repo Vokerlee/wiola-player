@@ -1,4 +1,5 @@
 #include <fakes/output.hpp>
+#include <fakes/player_control.hpp>
 #include <fixtures/wav.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
@@ -258,7 +259,8 @@ TEST_F(GuiInteraction, LargeFontEqualizerRemainsScrollableAndKeyboardAdjustsTheL
     QSettings settings{data_.filePath("equalizer.ini"), QSettings::IniFormat};
     wiola::platform::qt::QtSettingsAdapter writer{settings};
     wiola::app::EqualizerControl control{playback, writer};
-    wiola::gui::EqualizerPanel panel{control, nullptr};
+    wiola::testing::PlayerControls commands{playback, writer, control};
+    wiola::gui::EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.setUpdatesEnabled(false);
 

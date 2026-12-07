@@ -865,7 +865,7 @@ void MainWindow::stop_playback()
 void MainWindow::show_equalizer()
 {
     if (equalizer_panel_ == nullptr) {
-        equalizer_panel_ = new EqualizerPanel{equalizer_, this};
+        equalizer_panel_ = new EqualizerPanel{equalizer_, control_.handle(), this};
         connect(equalizer_panel_, &EqualizerPanel::dj_requested, this, &MainWindow::show_dj);
     }
 

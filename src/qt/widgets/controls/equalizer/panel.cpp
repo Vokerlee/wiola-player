@@ -61,11 +61,12 @@ constexpr int preferred_visible_bands{10};
 
 } // namespace
 
-EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, QWidget* parent)
+EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, app::PlayerControl::Handle player,
+    QWidget* parent)
     : QWidget(parent, Qt::Window)
     , equalizer_(equalizer)
     , listening_(new EqualizerListeningTools{equalizer, this})
-    , presets_(new EqualizerPresetBrowser{equalizer, this})
+    , presets_(new EqualizerPresetBrowser{equalizer, std::move(player), this})
     , session_tools_(new EqualizerSessionTools{equalizer, this})
     , graph_(new EqualizerGraph{this})
     , editor_(new EqualizerBandEditor{this})
