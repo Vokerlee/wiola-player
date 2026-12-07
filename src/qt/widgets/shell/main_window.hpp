@@ -54,7 +54,6 @@ struct PlayerPresentation;
 class PlaybackPreferences;
 class LibrarySession;
 class SessionPreferences;
-class QueueSettings;
 class VolumeControl;
 class EqualizerControl;
 class SoundToolsControl;
@@ -195,7 +194,6 @@ private:
     QSettings settings_;
     std::shared_ptr<ThemeManager> theme_;
     app::SessionPreferences& ui_preferences_;
-    app::QueueSettings& playlist_;
     app::VolumeControl& volume_;
     app::EqualizerControl& equalizer_;
     app::SoundToolsControl& sound_tools_;

@@ -175,3 +175,8 @@ pending; the runtime owns final flush diagnostics. Result facts are captured bef
 writers that may dispose a client. Explicit host shutdown closes admission, persists preferences
 and drains required library work before final native observation delivery. Destruction omits
 optional control delivery; retryable shutdown failures and callback exceptions remain explicit.
+
+Basic Qt widgets submit native commands and present outcomes. Automatic queue persistence is
+owned by QueueSettings and pumped by the application host, independent of any window title or
+selection repaint. Its revision/selection/options key suppresses unchanged writes; explicit
+save/flush remains the retry authority. Detailed editors retain specialized services.
