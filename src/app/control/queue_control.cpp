@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "catalog_control.hpp"
 #include "queue_control.hpp"
 
 #include <wiola/app/playback/playback_queue.hpp>
@@ -54,6 +55,21 @@ ControlEffect QueueControl::keep(ControlEffect effect)
         effect.durability = ControlDurability::failed;
     }
     return effect;
+}
+
+ControlResult QueueControl::replace_saved(const CatalogControl& catalog,
+    const library::PlaylistId& playlist, std::optional<library::PlaylistEntryId> selected)
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    auto opened = catalog.open_playlist(playback_, playlist, selected);
+    if (const auto* error = std::get_if<ControlError>(&opened))
+        return *error;
+    const auto& result = std::get<PlaybackQueueResult>(opened);
+    if (!result.requested)
+        return ControlError::unavailable;
+    return keep({true, ControlDurability::not_required, result.receipt, result.queued,
+        result.unavailable});
 }
 
 ControlResult QueueControl::play(engine::QueueEntryId occurrence)

@@ -251,26 +251,15 @@ void DocumentCommandRouter::play_saved(const library::PlaylistId& id,
     if (!library_)
         return;
 
-    const auto result = app::PlaybackQueue{}.replace_with_saved_playlist(
-        playback_, library_->repository(), id,
-        [](const library::TrackRecord& track) -> std::optional<media::ResourceReference> {
-            if (track.locations.empty())
-                return {};
-            return media::local_resource(library::preferred_location(track));
-        },
-        entry
-    );
-
-    if (!result.requested) {
-        publish({Text::tr("The saved playlist has no playable tracks for this command")});
-        return;
-    }
-
-    queue_.save();
-    publish({result.unavailable ? Text::tr("%n unavailable track(s) skipped", nullptr,
-                                      static_cast<int>(result.unavailable))
-                                : QString{Text::tr("opening saved playlist...")},
-        true, result.open_result});
+    const auto result = control_.open_playlist(id, entry);
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    const auto message = effect && effect->unavailable_count
+        ? Text::tr("%n unavailable track(s) skipped", nullptr,
+              static_cast<int>(effect->unavailable_count))
+        : QString{Text::tr("opening saved playlist...")};
+    publish(queue_command_outcome(result, message,
+        Text::tr("The saved playlist has no playable tracks for this command"),
+        playback_.open_result()));
 }
 
 void DocumentCommandRouter::clear_queue()

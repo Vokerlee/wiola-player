@@ -122,6 +122,10 @@ public:
     [[nodiscard]] ControlQuery<ResolvedMedia>
     resolve(std::span<const library::MediaId> media) const;
 
+    [[nodiscard]] ControlQuery<PlaybackQueueResult> open_playlist(PlaybackService& playback,
+        const library::PlaylistId& playlist,
+        std::optional<library::PlaylistEntryId> selected = {}) const;
+
 private:
     void check_owner() const noexcept;
 
