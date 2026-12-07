@@ -58,6 +58,7 @@ public:
     PlayerControl& operator=(PlayerControl&&) = delete;
 
     [[nodiscard]] PlayerControlState state() const;
+    [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
 
     [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
 
