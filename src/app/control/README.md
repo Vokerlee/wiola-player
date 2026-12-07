@@ -155,3 +155,7 @@ all routes of that output; the editor supplies a typed linked/channel route inst
 mode, slot or routing contexts reject before mutation. Builtin/Flat application replaces only
 manual bands, preserving bypass, tone, listening options, other modes and inactive comparison.
 All route changes form one candidate and one undo edit; no channel-selector clicks are simulated.
+
+Saved preset selection resolves only its opaque ID, checks the captured output mode and applies
+the authored full program (including linked/independent routing). It preserves current bypass.
+Deleting/recreating a name cannot retarget an outstanding request to a different library entry.

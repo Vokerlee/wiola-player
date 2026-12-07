@@ -141,8 +141,18 @@ ControlResult PresetControl::apply(const EqualizerPresetId& id,
     if (const auto error = validate_scope(*equalizer, scope))
         return *error;
     const auto* builtin = builtin_equalizer_preset(id);
-    if (!builtin)
-        return ControlError::not_found;
+    if (!builtin) {
+        const auto* library = equalizer->presets();
+        const auto* preset = library ? library->find(id) : nullptr;
+        if (!preset)
+            return ControlError::not_found;
+        if (!preset->supports(equalizer->mode()))
+            return ControlError::incompatible_mode;
+        auto candidate = *preset->program;
+        // Bypass is a separate listener choice, never an implicit side effect of selection.
+        candidate.enabled = equalizer->enabled();
+        return commit_preset(alive, scope, std::move(candidate));
+    }
     const auto& original =
         equalizer->workspace().modes[static_cast<std::size_t>(scope.mode)].program();
     auto candidate = original;
