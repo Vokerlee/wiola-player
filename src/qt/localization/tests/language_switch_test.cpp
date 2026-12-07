@@ -450,6 +450,7 @@ TEST_F(LanguageSwitchTest, StartingSavedPlaybackExplainsSkippedUnavailableTracks
     app::PlaybackService playback{wiola::testing::passive_output, codec::ffmpeg::make_provider()};
     app::LibrarySession library{codec::ffmpeg::make_provider()};
     app::PlaybackPreferences preferences{playback};
+    preferences.bind_library(library);
     const auto playlist = library.playlists().create("Избранное").id;
     const auto root = platform::qt::QtPathAdapter::from_qt(data_.path());
     const auto playable = wiola::testing::write_wav("play.wav", wiola::testing::source_rate, root);
@@ -469,8 +470,8 @@ TEST_F(LanguageSwitchTest, StartingSavedPlaybackExplainsSkippedUnavailableTracks
     ASSERT_TRUE(seed.commit());
     wiola::testing::ScriptedPlayerDialogs dialogs;
     QString notice;
-    DocumentCommandRouter router{library, playback, preferences.queue(), dialogs,
-        [&](const DocumentCommandOutcome& outcome) { notice = outcome.message; }};
+    DocumentCommandRouter router{library, playback, preferences.queue(), preferences.control(),
+        dialogs, [&](const DocumentCommandOutcome& outcome) { notice = outcome.message; }};
     router.play_saved(playlist);
     EXPECT_EQ(notice, Text::tr("%n unavailable track(s) skipped", nullptr, 1));
     ASSERT_EQ(playback.playlist().tracks().size(), 1);
