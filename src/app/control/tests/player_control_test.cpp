@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fakes/decoder.hpp>
 #include <fakes/output.hpp>
 #include <fakes/provider.hpp>
 #include <wiola/app/control/player_control.hpp>
@@ -25,6 +26,9 @@
 #include <wiola/app/playback/volume_control.hpp>
 
 #include <gtest/gtest.h>
+
+#include <chrono>
+#include <thread>
 
 namespace {
 
@@ -45,7 +49,9 @@ struct Settings final : app::PlaybackSettingsWriter {
 class PlayerControlTest : public ::testing::Test {
 protected:
     app::PlaybackService playback{wiola::testing::passive_output,
-        wiola::testing::FakeMediaProvider::unavailable()};
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
+            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
     Settings settings;
     app::VolumeControl volume{playback, settings};
 };
@@ -104,6 +110,99 @@ TEST_F(PlayerControlTest, ClientHandlesObserveOneFacadeAndExpireBeforeCollaborat
     EXPECT_EQ(first.get(), nullptr);
     EXPECT_EQ(second.get(), nullptr);
     EXPECT_TRUE(playback.accepting());
+}
+
+bool load(app::PlaybackService& playback)
+{
+    static_cast<void>(playback.open({
+        media::ResourceReference{"test", "track", "Track"}
+    }));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+    while (playback.reading() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    if (playback.reading())
+        return false;
+
+    static_cast<void>(playback.pump());
+    return playback.loaded();
+}
+
+TEST_F(PlayerControlTest, ExplicitPlaybackStatesAreStableAndShareTheExistingTransport)
+{
+    app::PlayerControl control{playback, volume};
+    ASSERT_TRUE(load(playback));
+    const auto occurrence = control.state().occurrence;
+
+    EXPECT_EQ(std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::playing)),
+        (app::ControlEffect{true}));
+    EXPECT_TRUE(playback.playing());
+    EXPECT_FALSE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::playing)).changed
+    );
+
+    EXPECT_TRUE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::paused)).changed
+    );
+    EXPECT_EQ(playback.state(), engine::PlaybackState::paused);
+    EXPECT_FALSE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::paused)).changed
+    );
+
+    EXPECT_TRUE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::playing)).changed
+    );
+    EXPECT_TRUE(playback.playing());
+    EXPECT_TRUE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::stopped)).changed
+    );
+    EXPECT_EQ(playback.state(), engine::PlaybackState::stopped);
+    EXPECT_FALSE(
+        std::get<app::ControlEffect>(control.set_playback(app::PlaybackIntent::stopped)).changed
+    );
+    EXPECT_EQ(control.state().occurrence, occurrence);
+    EXPECT_EQ(settings.writes, 0);
+}
+
+TEST_F(PlayerControlTest, RejectsUnavailableClosedAndInvalidStateRequests)
+{
+    app::PlayerControl control{playback, volume};
+    EXPECT_EQ(std::get<app::ControlError>(control.set_playback(app::PlaybackIntent::playing)),
+        app::ControlError::unavailable);
+    ASSERT_TRUE(load(playback));
+
+    EXPECT_EQ(
+        std::get<app::ControlError>(control.set_playback(static_cast<app::PlaybackIntent>(-1))),
+        app::ControlError::invalid_argument
+    );
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<app::ControlError>(control.set_playback(app::PlaybackIntent::playing)),
+        app::ControlError::shutting_down);
+    EXPECT_FALSE(playback.playing());
+}
+
+TEST_F(PlayerControlTest, AnOutputFailureAfterAcceptedStartIsVisibleInSubsequentState)
+{
+    app::PlaybackService refused{[](audio::Source&) {
+                                     auto output = std::make_unique<wiola::testing::FakeOutput>();
+                                     output->refuse_starts();
+                                     return output;
+                                 },
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
+            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
+    app::VolumeControl listener_volume{refused, settings};
+    app::PlayerControl control{refused, listener_volume};
+    ASSERT_TRUE(load(refused));
+
+    const auto request = control.set_playback(app::PlaybackIntent::playing);
+    ASSERT_TRUE(std::holds_alternative<app::ControlEffect>(request));
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+    while (refused.state() != engine::PlaybackState::faulted &&
+        std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    EXPECT_EQ(control.state().playback.state, engine::PlaybackState::faulted);
+    EXPECT_FALSE(control.state().playback.playing);
 }
 
 } // namespace

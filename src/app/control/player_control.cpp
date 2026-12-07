@@ -51,4 +51,40 @@ PlayerControlState PlayerControl::state() const
         .accepting = playback_.accepting()};
 }
 
+ControlResult PlayerControl::set_playback(PlaybackIntent intent)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (!playback_.loaded())
+        return ControlError::unavailable;
+
+    const auto before = playback_.state();
+    engine::CommandResult result;
+    switch (intent) {
+    case PlaybackIntent::playing:
+        if (playback_.playing())
+            return ControlEffect{};
+        result = before == engine::PlaybackState::paused ? playback_.resume() : playback_.play();
+        break;
+    case PlaybackIntent::paused:
+        if (before == engine::PlaybackState::paused)
+            return ControlEffect{};
+        result = playback_.pause();
+        break;
+    case PlaybackIntent::stopped:
+        if (before == engine::PlaybackState::stopped)
+            return ControlEffect{};
+        playback_.stop();
+        return ControlEffect{playback_.state() != before};
+    default:
+        return ControlError::invalid_argument;
+    }
+
+    if (result != engine::CommandResult::accepted)
+        return ControlError::unavailable;
+
+    return ControlEffect{playback_.state() != before};
+}
+
 } // namespace wiola::app

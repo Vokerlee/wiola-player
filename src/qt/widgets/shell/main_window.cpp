@@ -60,6 +60,7 @@
 #include <qt/widgets/layout/view_registry.hpp>
 #include <qt/widgets/metadata/metadata_inspector_binding.hpp>
 #include <qt/widgets/metadata/track_inspector.hpp>
+#include <wiola/app/control/player_control.hpp>
 #include <wiola/app/library/playlist_destination.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
 #include <wiola/app/metadata/metadata_merge.hpp>
@@ -143,6 +144,7 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     app::PlaybackPreferences& preferences, std::shared_ptr<Localization> localization)
     // A file of its own on both platforms, rather than the registry on one of them.
     : playback_{playback_service}
+    , control_{preferences.control()}
     , actions_{*this}
     , settings_{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"}
     , ui_preferences_{preferences.ui_session()}
@@ -836,11 +838,13 @@ void MainWindow::toggle_playback()
     if (!loaded())
         return;
 
-    // Pausing cannot fail, so a refusal is always an output that would not open.
+    // The control result acknowledges the request; later output faults arrive through playback
+    // state.
     const bool pausing{app::present_playback(playback_).playback.playing};
-    const engine::CommandResult result{playback_.toggle_playback()};
+    const auto result =
+        control_.set_playback(pausing ? app::PlaybackIntent::paused : app::PlaybackIntent::playing);
 
-    show_status(result == engine::CommandResult::accepted || pausing
+    show_status(std::holds_alternative<app::ControlEffect>(result)
             ? QString{}
             : QString{Text::tr("no playback device")});
 }
@@ -850,7 +854,7 @@ void MainWindow::stop_playback()
     if (!loaded())
         return;
 
-    playback_.stop();
+    static_cast<void>(control_.set_playback(app::PlaybackIntent::stopped));
 }
 
 void MainWindow::show_equalizer()

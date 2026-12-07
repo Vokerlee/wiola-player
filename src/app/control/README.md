@@ -30,3 +30,11 @@ retirement. It must not be dereferenced on a worker or across a reentrant callba
 `state()` copies current facts from the same existing playback/volume controls and exposes
 queue occurrence separately from the playback snapshot. It performs no pump, settings write
 or mutation. Admission is read from the playback service, not mirrored in a second flag.
+
+`set_playback` receives an explicit playing/paused/stopped intent. Repeated accepted states
+are unchanged effects, never inverse toggles. A closed runtime or unavailable transport is
+rejected. The synchronous result describes the control-state change, not acknowledgement
+that audio reached a device. An accepted start can fail asynchronously; clients continue
+observing playback state and receive the fault. The GUI's play/pause and stop
+commands use this same handler. Transport mutations preserve occurrence identity and do not
+write preferences. Loading and rendering remain with their existing owners.

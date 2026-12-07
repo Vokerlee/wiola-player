@@ -48,6 +48,7 @@ class QCloseEvent;
 namespace wiola::app {
 
 class PlaybackService;
+class PlayerControl;
 struct PlayerPresentation;
 class PlaybackPreferences;
 class LibrarySession;
@@ -171,6 +172,7 @@ private:
     [[nodiscard]] bool loaded() const noexcept;
 
     app::PlaybackService& playback_;
+    app::PlayerControl& control_;
 
     /// What the window has already said about a load, so that it says it once.
     engine::OpenResult said_{engine::OpenResult::opened};
