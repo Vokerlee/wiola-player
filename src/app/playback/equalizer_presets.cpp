@@ -21,7 +21,9 @@
 #include "equalizer_presets.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <exception>
 #include <random>
 #include <utility>
 
@@ -32,10 +34,14 @@ namespace {
 EqualizerPresetId new_preset_id()
 {
     std::random_device random;
+    static std::atomic<std::uint64_t> next{1};
+    auto nonce = next.fetch_add(1, std::memory_order_relaxed);
     constexpr std::string_view digits{"0123456789abcdef"};
     EqualizerPresetId id{"saved:"};
     for (int byte = 0; byte < 16; ++byte) {
-        const auto value = random();
+        // A per-process nonce also protects deterministic random_device implementations.
+        const auto value = random() ^ static_cast<unsigned>(nonce);
+        nonce >>= 8;
         id.value += digits[(value >> 4) & 15];
         id.value += digits[value & 15];
     }
@@ -196,7 +202,13 @@ EqualizerPresets::EqualizerPresets(EqualizerPresetStore& store, float gain_limit
     }
 
     // A read-only legacy store must not make its existing sounds disappear.
-    identities_persisted_ = !migrated || store_.write_presets(restored);
+    if (migrated) {
+        try {
+            identities_persisted_ = store_.write_presets(restored);
+        } catch (const std::exception&) {
+            identities_persisted_ = false;
+        }
+    }
     values_ = std::move(restored);
 }
 
@@ -251,9 +263,10 @@ bool EqualizerPresets::save(EqualizerPreset preset)
     if (values_.size() == capacity || !preset.valid(gain_limit_) || find(preset.name))
         return false;
 
+    const auto imported_id = preset.id;
     do {
         preset.id = new_preset_id();
-    } while (
+    } while (preset.id == imported_id ||
         std::ranges::any_of(values_, [&](const auto& value) { return value.id == preset.id; }));
     auto proposed = values_;
     proposed.push_back(std::move(preset));

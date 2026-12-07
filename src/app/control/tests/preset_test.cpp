@@ -3,6 +3,7 @@
 #include <wiola/app/playback/equalizer_control.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <utility>
 
@@ -446,6 +447,114 @@ TEST_F(PlayerControlTest, BufferedPreferencesRemainPendingAndSemanticWritesMayDi
     EXPECT_TRUE(std::get<ControlEffect>(accepted).changed);
     EXPECT_EQ(std::get<ControlEffect>(accepted).durability, ControlDurability::pending);
     EXPECT_EQ(listener.position(), 60);
+}
+
+TEST(PlayerControlOwners, SemanticWritesMayRetireTheEntireNativeControlComposition)
+{
+    PlaybackService playback{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
+            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
+
+    struct Owners {
+        explicit Owners(PlaybackService& playback)
+            : volume{playback, writer}
+            , editor{playback, writer}
+            , control{playback, volume}
+        {
+            volume.apply_restored(volume.scale().full_position, false);
+            control.bind_equalizer(editor.handle());
+        }
+
+        HookedSettings writer;
+        VolumeControl volume;
+        EqualizerControl editor;
+        PlayerControl control;
+    };
+
+    for (const bool preset : {false, true}) {
+        auto owners = std::make_unique<Owners>(playback);
+        const auto client = owners->control.handle();
+        const auto expected_gain = owners->volume.scale().gain_of(40);
+        owners->writer.callback = [&] {
+            owners.reset();
+        };
+        const auto result =
+            preset ? client.get()->apply_preset({"builtin:rock"}) : client.get()->set_volume(40);
+        EXPECT_EQ(owners, nullptr);
+        EXPECT_EQ(client.get(), nullptr);
+        const auto effect = std::get<ControlEffect>(result);
+        EXPECT_TRUE(effect.changed);
+        EXPECT_EQ(effect.durability, ControlDurability::saved);
+        if (preset)
+            EXPECT_EQ(playback.equalizer_program().count, 15);
+        else
+            EXPECT_FLOAT_EQ(playback.volume(), expected_gain);
+    }
+}
+
+TEST(PlayerControlOwners, OutputModeChangesDuringGesturePersistenceRejectTheCapturedPreset)
+{
+    std::atomic<std::size_t> channels{2};
+    PlaybackService service{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::decoder_only([&](const auto&, const auto&) {
+            const auto count = channels.load();
+            const pcm::StreamSpec spec{.num_channels = count,
+                .channel_layout =
+                    count == 1 ? pcm::ChannelLayout::mono : pcm::ChannelLayout::stereo};
+            return media::DecoderOpenResult{
+                std::make_unique<wiola::testing::FakeDecoder>(pcm::Frames{48000}, spec)};
+        })};
+    ASSERT_TRUE(load(service));
+    HookedSettings writer;
+    VolumeControl listener{service, writer};
+    EqualizerControl editor{service, writer};
+    PlayerControl control{service, listener};
+    control.bind_equalizer(editor.handle());
+    const auto mono =
+        editor.workspace().modes[static_cast<std::size_t>(audio::EqualizerMode::mono)].program();
+    editor.begin_edit();
+    editor.set_band_gain(0, 1);
+    writer.callback = [&] {
+        channels.store(1);
+        static_cast<void>(service.open({
+            {"test", "mono", "Mono"}
+        }));
+        EXPECT_TRUE(complete_load(service));
+    };
+
+    EXPECT_EQ(std::get<ControlError>(control.apply_preset({"builtin:rock"})),
+        ControlError::incompatible_mode);
+    EXPECT_EQ(editor.mode(), audio::EqualizerMode::mono);
+    EXPECT_EQ(
+        editor.workspace().modes[static_cast<std::size_t>(audio::EqualizerMode::mono)].program(),
+        mono
+    );
+}
+
+TEST_F(PlayerControlTest, ReaffirmingTheAcceptedSoundEndsTemporaryAuditionWithoutAnotherEdit)
+{
+    ASSERT_TRUE(load(playback));
+    EqualizerControl editor{playback, settings};
+    PlayerControl control{playback, volume};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:rock"})).changed);
+    ASSERT_TRUE(std::get<ControlEffect>(control.set_equalizer_enabled(false)).changed);
+    const auto accepted = editor.workspace();
+    const auto writes = settings.writes;
+    for (const bool preset : {false, true}) {
+        ASSERT_TRUE(editor.audition(editor.program().bands[4].id));
+        ASSERT_TRUE(editor.auditioning());
+        const auto result =
+            preset ? control.apply_preset({"builtin:rock"}) : control.set_equalizer_enabled(false);
+        const auto effect = std::get<ControlEffect>(result);
+        EXPECT_TRUE(effect.changed);
+        EXPECT_EQ(effect.durability, ControlDurability::not_required);
+        EXPECT_FALSE(editor.auditioning());
+        EXPECT_EQ(editor.workspace(), accepted);
+        EXPECT_EQ(settings.writes, writes);
+    }
+    EXPECT_FALSE(std::get<ControlEffect>(control.set_equalizer_enabled(false)).changed);
 }
 
 } // namespace wiola::app::test

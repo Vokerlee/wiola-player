@@ -56,6 +56,7 @@ protected:
 
 private:
     void load(int index);
+    void restore_selection();
     void save();
     void rename();
     void remove();

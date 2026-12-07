@@ -229,15 +229,28 @@ void EqualizerPresetBrowser::poll()
         refresh();
 }
 
+void EqualizerPresetBrowser::restore_selection()
+{
+    const QSignalBlocker block{presets_};
+    const auto index = observed_ && observed_->matched
+        ? presets_->findData(QString::fromStdString(observed_->matched->value), identity_role)
+        : 0;
+    presets_->setCurrentIndex(std::max(index, 0));
+}
+
 void EqualizerPresetBrowser::refresh()
 {
     auto* player = player_.get();
-    if (!player)
+    if (!player) {
+        restore_selection();
         return;
+    }
     const auto queried = player->preset_catalog(app::preset_editor_scope(control_));
     const auto* catalog = std::get_if<app::PresetCatalog>(&queried);
-    if (!catalog)
+    if (!catalog) {
+        restore_selection();
         return;
+    }
     observed_ = catalog->state;
     const QSignalBlocker block{presets_};
     presets_->clear();
@@ -269,8 +282,10 @@ void EqualizerPresetBrowser::load(int index)
     const app::EqualizerPresetId id{
         presets_->itemData(index, identity_role).toString().toStdString()};
     auto* player = player_.get();
-    if (!player)
+    if (!player) {
+        restore_selection();
         return;
+    }
     if (const auto* library = control_.presets()) {
         if (const auto* saved = library->find(id)) {
             static_cast<void>(select_managed(saved->id));
@@ -282,6 +297,9 @@ void EqualizerPresetBrowser::load(int index)
     if (!alive)
         return;
     if (const auto* error = std::get_if<app::ControlError>(&result)) {
+        refresh();
+        if (!alive)
+            return;
         emit message(*error == app::ControlError::incompatible_mode
                 ? Text::tr(
                       "This preset is for a different channel layout. The current sound is kept."
@@ -295,7 +313,9 @@ void EqualizerPresetBrowser::load(int index)
     if (!alive)
         return;
     if (effect.durability == app::ControlDurability::failed)
-        emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
+        emit message(effect.changed
+                ? Text::tr("The sound changed but could not be saved. You can still use Undo.")
+                : Text::tr("Could not apply this preset. The current sound is kept."));
     if (alive)
         refresh();
 }

@@ -1700,3 +1700,34 @@ TEST_F(EqualizerUi, TwoNativeClientsObserveTheSameGuiPresetAndBypassEffects)
     EXPECT_EQ(left.back().matched, app::EqualizerPresetId{"builtin:jazz"});
     EXPECT_EQ(left.front().matched, app::EqualizerPresetId{"builtin:rock"});
 }
+
+TEST_F(EqualizerUi, RejectedOrRetiredPresetRequestsRestoreTheAcceptedSelection)
+{
+    app::VolumeControl listener{playback, writer};
+    auto player = std::make_unique<app::PlayerControl>(playback, listener);
+    player->bind_equalizer(control.handle());
+    ASSERT_TRUE(std::get<app::ControlEffect>(player->apply_preset({"builtin:rock"})).changed);
+    auto surround = std::make_shared<audio::EqualizerProgram>();
+    surround->independent = true;
+    ASSERT_TRUE(presets.save(
+        {.name = "Wrong mode", .mode = audio::EqualizerMode::surround, .program = surround}
+    ));
+    EqualizerPanel panel{control, player->handle(), nullptr};
+    panel.show();
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    const auto accepted = control.workspace();
+    const auto wrong = choice->findData("Wrong mode");
+    ASSERT_GE(wrong, 0);
+    choice->setCurrentIndex(wrong);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, wrong)));
+    EXPECT_EQ(control.workspace(), accepted);
+    EXPECT_EQ(choice->currentText(), "Rock");
+
+    player.reset();
+    const auto jazz = choice->findText("Jazz");
+    ASSERT_GE(jazz, 0);
+    choice->setCurrentIndex(jazz);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, jazz)));
+    EXPECT_EQ(control.workspace(), accepted);
+    EXPECT_EQ(choice->currentText(), "Rock");
+}

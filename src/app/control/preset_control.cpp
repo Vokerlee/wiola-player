@@ -109,14 +109,14 @@ ControlResult commit_preset(EqualizerControl::Handle alive, PresetScope scope,
     const auto before = equalizer->workspace()
                             .modes[static_cast<std::size_t>(scope.mode)]
                             .versions[scope.comparison];
-    if (candidate == *before)
-        return ControlEffect{};
-
+    const bool auditioning = equalizer->auditioning();
     equalizer->end_audition();
+    if (candidate == *before)
+        return ControlEffect{auditioning};
     try {
         equalizer->finish_edit();
     } catch (const std::exception&) {
-        return ControlEffect{false, ControlDurability::failed};
+        return ControlEffect{auditioning, ControlDurability::failed};
     }
     equalizer = alive.get();
     if (!equalizer)

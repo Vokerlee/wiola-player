@@ -197,3 +197,9 @@ With `WIOLA_BUILD_BENCHMARKS=ON`, `player_control_benchmark` reports repeatable 
 for a 100,000-entry catalog and idle delivery with an 8 KiB resource label. Compare the same
 release build and machine; reported timings are evidence, not test thresholds. Search matching
 still scans the existing index on the owner thread; result limits do not claim constant CPU time.
+
+Failed preset requests restore the frontend's accepted native identity; they do not leave a
+requested-but-rejected badge selected. Migration writes that return false or throw leave legacy
+sounds usable with non-durable session identities until a successful library commit. Semantic
+writers may retire the entire control composition; returned effects contain captured facts,
+and later mode changes cannot redirect an already captured preset intent.
