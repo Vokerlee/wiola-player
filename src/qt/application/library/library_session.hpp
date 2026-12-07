@@ -34,6 +34,7 @@
 #include <qt/queued_delivery.hpp>
 #include <qt/storage/library_store.hpp>
 #include <qt/storage/snapshot_writer.hpp>
+#include <wiola/app/control/catalog_control.hpp>
 #include <wiola/app/library/playlist_destination.hpp>
 #include <wiola/app/library/saved_playlist_commands.hpp>
 #include <wiola/app/metadata/metadata_edit_service.hpp>
@@ -79,6 +80,12 @@ public:
     /// Owned, owner-thread snapshot safe across repository transactions.
     [[nodiscard]] std::optional<library::TrackRecord> snapshot(const library::MediaId& id) const;
     [[nodiscard]] const SearchIndex& search() const;
+
+    [[nodiscard]] CatalogControl& catalog()
+    {
+        check_owner();
+        return catalog_;
+    }
 
     [[nodiscard]] media::ArtworkReference artwork(const library::MediaId& id) const
     {
@@ -138,6 +145,7 @@ private:
     MetadataEditService edits_;
     PlaylistDestination destination_;
     SearchIndex search_;
+    CatalogControl catalog_{repository_, search_};
     mutable ArtworkStore artwork_;
     std::map<library::MediaId, std::uint64_t> metadata_pending_;
     LocationIndex locations_;

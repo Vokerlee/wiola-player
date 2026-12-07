@@ -119,4 +119,7 @@ struct ControlCompletions {
 /// A completed synchronous command. Asynchronous loading has its own receipt/outcome contract.
 using ControlResult = std::variant<ControlEffect, ControlError>;
 
+template<typename Value>
+using ControlQuery = std::variant<Value, ControlError>;
+
 } // namespace wiola::app

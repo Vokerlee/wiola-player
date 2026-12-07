@@ -94,6 +94,7 @@ target_link_libraries(
         wiola::playlist_commands
         wiola_metadata_writes
         wiola_workspace_scans
+        wiola::player_control
 )
 
 wiola_add_library(

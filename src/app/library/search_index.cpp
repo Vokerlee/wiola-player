@@ -68,6 +68,17 @@ std::vector<library::MediaId> SearchIndex::query(const library::SearchQuery& que
     return query_normalized(library::normalized_search_query(query));
 }
 
+std::vector<library::MediaId> SearchIndex::page(const library::SearchQuery& normalized,
+    const std::optional<library::MediaId>& after, std::size_t limit) const
+{
+    std::vector<library::MediaId> result;
+    for (auto entry = after ? entries_.upper_bound(*after) : entries_.begin();
+        entry != entries_.end() && result.size() < limit; ++entry)
+        if (library::matches_search_fields(normalized, entry->second))
+            result.push_back(entry->first);
+    return result;
+}
+
 const std::vector<library::MediaId>&
 SearchIndex::query_normalized(const library::SearchQuery& query) const
 {

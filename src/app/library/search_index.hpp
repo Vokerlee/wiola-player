@@ -40,6 +40,10 @@ public:
     }
 
     [[nodiscard]] std::vector<library::MediaId> query(const library::SearchQuery& query) const;
+    /// Bounded results in MediaId order, without retaining a full match cache.
+    [[nodiscard]] std::vector<library::MediaId> page(const library::SearchQuery& normalized,
+        const std::optional<library::MediaId>& after, std::size_t limit) const;
+
     /// Caller normalizes the query. The borrowed result lasts until the next query or mutation.
     [[nodiscard]] const std::vector<library::MediaId>&
     query_normalized(const library::SearchQuery& query) const;

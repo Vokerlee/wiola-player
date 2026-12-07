@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "catalog_control.hpp"
 #include "completion_history.hpp"
 #include "control_observers.hpp"
 #include "control_types.hpp"
@@ -48,6 +49,11 @@ public:
     PlayerControl(PlayerControl&&) = delete;
     PlayerControl& operator=(PlayerControl&&) = delete;
 
+    void bind_catalog(CatalogControl::Handle catalog);
+    [[nodiscard]] ControlQuery<SearchPage> search(library::SearchQuery query,
+        std::size_t limit = CatalogControl::maximum_page_size,
+        std::optional<SearchCursor> cursor = {}) const;
+
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);
@@ -67,6 +73,7 @@ private:
     void check_owner() const noexcept;
     void collect_completions();
 
+    CatalogControl::Handle catalog_;
     PlaybackService& playback_;
     VolumeControl& volume_;
     CompletionHistory completions_;

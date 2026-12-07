@@ -78,3 +78,12 @@ the active callable, stops if the publisher dies, and notifies remaining clients
 rethrowing client exceptions. Values are owned snapshots; copy them to retain them. There are
 at most 64 subscribers and no unbounded notification queue. Commands do not invoke observers
 inline. The host retains its existing scheduling cadence and guards reentrant host disposal.
+
+The optional `CatalogControl` is structurally owned by the library runtime; the player holds
+its expiring owner-thread handle. Search reads the current maintained index without scanning
+disks or starting playback. Owned summaries contain resolved title/artist/album and media ID,
+not full records or artwork. Pages contain at most 128 matches in MediaId order; cursors bind
+the normalized query, index revision and catalog incarnation. A changed query/revision/catalog
+is rejected rather than reinterpreting a cursor. Terms and filter counts are bounded. The
+existing index matching and normalization are reused; the bounded path avoids the full-match
+cache used by existing GUI filtering.
