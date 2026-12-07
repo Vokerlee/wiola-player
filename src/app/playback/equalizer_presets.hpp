@@ -23,6 +23,7 @@
 #include <wiola/audio/equalizer_settings.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -50,6 +51,7 @@ enum class EqualizerGenre {
 /// Domain identity, independent of translated labels and presentation order.
 struct EqualizerPresetId {
     std::string value;
+    [[nodiscard]] bool saved() const noexcept;
     [[nodiscard]] bool operator==(const EqualizerPresetId&) const = default;
 };
 
@@ -80,6 +82,7 @@ struct EqualizerPreset {
     /// Linked presets are portable across modes; independent routes require their saved mode.
     std::optional<audio::EqualizerMode> mode{};
     std::shared_ptr<const audio::EqualizerProgram> program;
+    EqualizerPresetId id{};
 
     [[nodiscard]] bool valid(float gain_limit) const noexcept;
     [[nodiscard]] bool supports(audio::EqualizerMode current) const noexcept;
@@ -99,7 +102,13 @@ public:
     EqualizerPresets(EqualizerPresetStore& store, float gain_limit);
     [[nodiscard]] const std::vector<EqualizerPreset>& values() const noexcept;
     [[nodiscard]] const EqualizerPreset* find(std::string_view name) const noexcept;
+    /// Save always creates a new library identity, including copies and imported files.
     [[nodiscard]] bool save(EqualizerPreset preset);
+
+    [[nodiscard]] bool identities_persisted() const noexcept { return identities_persisted_; }
+
+    [[nodiscard]] std::uint64_t revision() const noexcept { return revision_; }
+
     [[nodiscard]] bool rename(std::string_view name, std::string replacement);
     [[nodiscard]] bool remove(std::string_view name);
     /// Move to a final zero-based library position; persistence failure retains the old order.
@@ -111,6 +120,8 @@ private:
     EqualizerPresetStore& store_;
     float gain_limit_;
     std::vector<EqualizerPreset> values_;
+    bool identities_persisted_{true};
+    std::uint64_t revision_{};
 };
 
 } // namespace wiola::app
