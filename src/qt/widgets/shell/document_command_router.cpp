@@ -319,13 +319,15 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
         if (!context.document.is_queue())
             return;
 
+        std::vector<engine::QueueEntryId> occurrences;
         for (const auto& selected : context.selection)
             if (const auto* id = std::get_if<engine::QueueEntryId>(&selected.occurrence))
-                if (const auto index = playback_.playlist().index_of(*id))
-                    static_cast<void>(playback_.remove(*index));
+                occurrences.push_back(*id);
+        if (occurrences.empty())
+            return;
 
-        queue_.save();
-        publish({{}, true});
+        publish(queue_command_outcome(control_.remove_queue(occurrences), {},
+            Text::tr("Could not remove the selected tracks")));
 
         return;
     }

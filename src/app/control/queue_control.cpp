@@ -86,6 +86,27 @@ ControlResult QueueControl::play(engine::QueueEntryId occurrence)
     return keep({true, ControlDurability::not_required, playback_.open_request(), 1});
 }
 
+ControlResult QueueControl::remove(std::span<const engine::QueueEntryId> occurrences)
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (occurrences.empty())
+        return ControlError::invalid_argument;
+
+    std::vector<engine::QueueEntryId> unique{occurrences.begin(), occurrences.end()};
+    std::ranges::sort(unique);
+    if (std::ranges::adjacent_find(unique) != unique.end() ||
+        std::ranges::any_of(unique, [](auto id) { return !id.valid(); }))
+        return ControlError::invalid_argument;
+    for (const auto id : occurrences)
+        if (!playback_.playlist().index_of(id))
+            return ControlError::not_found;
+
+    for (const auto id : occurrences)
+        static_cast<void>(playback_.remove(*playback_.playlist().index_of(id)));
+    return keep({true, ControlDurability::not_required, {}, occurrences.size()});
+}
+
 ControlResult QueueControl::append(std::vector<media::ResourceReference> resources)
 {
     if (!playback_.accepting())

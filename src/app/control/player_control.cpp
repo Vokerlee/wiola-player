@@ -122,6 +122,14 @@ ControlResult PlayerControl::play_queue(engine::QueueEntryId occurrence)
     return after_queue(std::move(alive), queue_.play(occurrence));
 }
 
+ControlResult PlayerControl::remove_queue(std::span<const engine::QueueEntryId> occurrences)
+{
+    check_owner();
+    collect_completions();
+    auto alive = handle();
+    return after_queue(std::move(alive), queue_.remove(occurrences));
+}
+
 ControlResult PlayerControl::append_resources(std::vector<media::ResourceReference> resources)
 {
     check_owner();

@@ -69,6 +69,7 @@ public:
     [[nodiscard]] ControlResult open_playlist(const library::PlaylistId& playlist,
         std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play_queue(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult remove_queue(std::span<const engine::QueueEntryId> occurrences);
     [[nodiscard]] ControlResult append_resources(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult append_media(std::span<const library::MediaId> media);
     [[nodiscard]] ControlResult open_resources(std::vector<media::ResourceReference> resources);

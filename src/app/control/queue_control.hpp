@@ -25,6 +25,8 @@
 #include <wiola/foundation/shared_callback.hpp>
 #include <wiola/library/identity.hpp>
 
+#include <span>
+
 namespace wiola::app {
 
 class PlaybackService;
@@ -66,6 +68,7 @@ public:
     [[nodiscard]] ControlResult replace_saved(const CatalogControl& catalog,
         const library::PlaylistId& playlist, std::optional<library::PlaylistEntryId> selected = {});
     [[nodiscard]] ControlResult play(engine::QueueEntryId occurrence);
+    [[nodiscard]] ControlResult remove(std::span<const engine::QueueEntryId> occurrences);
     [[nodiscard]] ControlResult append(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult replace(std::vector<media::ResourceReference> resources);
     QueueControl(const QueueControl&) = delete;

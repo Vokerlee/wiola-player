@@ -477,8 +477,8 @@ void DocumentHost::refresh_playback()
         const auto activity =
             snapshot.playing ? TrackPlayback::Activity::playing : TrackPlayback::Activity::paused;
 
-        if (const auto* entry = playback_.playlist().current())
-            queue_playback = TrackPlayback{entry->id(), activity};
+        if (snapshot.identity)
+            queue_playback = TrackPlayback{snapshot.identity->occurrence, activity};
 
         if (const auto path = media::local_path(snapshot.track)) {
             const auto media = library_.media_at(*path);
