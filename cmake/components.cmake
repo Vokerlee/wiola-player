@@ -17,6 +17,7 @@ set(WIOLA_PORTABLE_COMPONENTS
     metadata_edits
     workspace
     playback_service
+    player_control
 )
 
 set(WIOLA_COMPONENTS
@@ -47,6 +48,10 @@ if(NOT "${WIOLA_COMPONENTS}" STREQUAL "")
             )
         endif()
     endforeach()
+
+    if(player_control IN_LIST WIOLA_SELECTED_COMPONENTS)
+        list(APPEND WIOLA_SELECTED_COMPONENTS playback_service)
+    endif()
 
     if(playback_service IN_LIST WIOLA_SELECTED_COMPONENTS)
         list(APPEND WIOLA_SELECTED_COMPONENTS playback)
