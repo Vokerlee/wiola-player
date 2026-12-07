@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import unittest
 
+from scripts.coverage import merge_profiles
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ("cmake", "clang++-18", "llvm-profdata-18", "llvm-cov-18")
@@ -76,6 +78,8 @@ include("{ROOT / 'cmake/coverage.cmake'}")
             self.assertEqual(files["unlinked.cpp"]["lines"]["percent"], 0)
             self.assertTrue((build / "coverage/html/index.html").is_file())
             self.assertTrue((build / "coverage/coverage.lcov").is_file())
+            if shared == "ON" and hasattr(os, "sysconf"):
+                self._merge_beyond_argument_limit(build / "coverage")
             metrics = (build / "coverage/metrics.md").read_text()
             self.assertIn("Full coverage", metrics)
             self.assertIn("| Lines |", metrics)
@@ -98,3 +102,21 @@ include("{ROOT / 'cmake/coverage.cmake'}")
             focused_metrics = (focused / "metrics.md").read_text()
             self.assertIn("Focused coverage", focused_metrics)
             self.assertIn("| Lines | 2 / 2 | 100.00% |", focused_metrics)
+
+    def _merge_beyond_argument_limit(self, output):
+        original = next(output.glob("raw-*/*.profraw"))
+        directory = output / "many profiles with spaces"
+        directory.mkdir()
+        limit = os.sysconf("SC_ARG_MAX")
+        profiles, argument_bytes = [], 0
+
+        while argument_bytes <= limit:
+            profile = directory / (str(len(profiles)) + "-" + "p" * 180 + ".profraw")
+            profile.hardlink_to(original)
+            profiles.append(profile)
+            argument_bytes += len(os.fsencode(profile)) + 1
+
+        merged = output / "many.profdata"
+        merge_profiles(shutil.which("llvm-profdata-18"), profiles, merged)
+        self.assertGreater(merged.stat().st_size, 0)
+        self.assertGreater(argument_bytes, limit)
