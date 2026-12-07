@@ -86,6 +86,17 @@ ControlResult QueueControl::play(engine::QueueEntryId occurrence)
     return keep({true, ControlDurability::not_required, playback_.open_request(), 1});
 }
 
+ControlResult QueueControl::clear()
+{
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto before = playback_.snapshot();
+    const auto removed = playback_.playlist().tracks().size();
+    playback_.clear();
+    return keep({removed != 0 || before.state != playback_.state(), ControlDurability::not_required,
+        {}, removed});
+}
+
 ControlResult QueueControl::remove(std::span<const engine::QueueEntryId> occurrences)
 {
     if (!playback_.accepting())

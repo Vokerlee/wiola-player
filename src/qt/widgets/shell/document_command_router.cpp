@@ -44,12 +44,11 @@ DocumentCommandOutcome queue_command_outcome(const app::ControlResult& result, Q
 }
 
 DocumentCommandRouter::DocumentCommandRouter(app::LibrarySession& library,
-    app::PlaybackService& playback, app::QueueSettings& queue, app::PlayerControl& control,
-    PlayerDialogs& dialogs, Observer observer, QObject* parent)
+    app::PlaybackService& playback, app::PlayerControl& control, PlayerDialogs& dialogs,
+    Observer observer, QObject* parent)
     : QObject{parent}
     , library_{&library}
     , playback_{playback}
-    , queue_{queue}
     , control_{control}
     , dialogs_{dialogs}
     , observer_{std::move(observer)}
@@ -260,9 +259,8 @@ void DocumentCommandRouter::clear_queue()
     if (!library_)
         return;
 
-    playback_.clear();
-    queue_.save();
-    publish({{}, true});
+    publish(queue_command_outcome(control_.clear_queue(), {},
+        Text::tr("Could not clear the play queue")));
 }
 
 void DocumentCommandRouter::rescan(const library::WorkspaceId& id, bool recursive)

@@ -127,3 +127,8 @@ resolves each current index on the serialized owner thread. Stale/invalid batche
 partly remove unrelated entries. The original playing-item removal behavior is preserved;
 the installed occurrence can outlive its membership in the queue. Persistence and completion
 retirement use the same path as other queue edits.
+
+`clear_queue` always targets the temporary queue and retains the existing session-stop
+behavior. An empty clear is stable but can retry an earlier failed settings write. Closing
+admission rejects it before mutation or persistence. It never consults or clears a visible
+saved playlist.

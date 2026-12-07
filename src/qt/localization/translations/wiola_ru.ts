@@ -2543,5 +2543,9 @@
         <source>Could not remove the selected tracks</source>
         <translation>Не удалось удалить выбранные треки из очереди</translation>
     </message>
+    <message>
+        <source>Could not clear the play queue</source>
+        <translation>Не удалось очистить очередь воспроизведения</translation>
+    </message>
 </context>
 </TS>

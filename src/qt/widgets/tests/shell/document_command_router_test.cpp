@@ -83,7 +83,7 @@ protected:
 
     gui::DocumentCommandRouter router(wiola::testing::ScriptedPlayerDialogs& dialogs)
     {
-        return {*library, playback, preferences->queue(), preferences->control(), dialogs,
+        return {*library, playback, preferences->control(), dialogs,
             [this](const auto& outcome) { outcomes.push_back(outcome); }};
     }
 
@@ -277,8 +277,8 @@ TEST_F(DocumentCommandRouterTest,
         codec::ffmpeg::make_provider()};
     app::PlaybackPreferences consuming_preferences{consuming};
     wiola::testing::ScriptedPlayerDialogs dialogs;
-    gui::DocumentCommandRouter commands{*library, consuming, consuming_preferences.queue(),
-        consuming_preferences.control(), dialogs, {}};
+    gui::DocumentCommandRouter commands{*library, consuming, consuming_preferences.control(),
+        dialogs, {}};
     gui::DocumentCommands callbacks;
     callbacks.execute = [&](auto command, auto context) {
         commands.execute(command, std::move(context));
@@ -710,9 +710,8 @@ TEST_F(DocumentCommandRouterTest, DestroyingRouterWhileAChoiceIsPendingCannotIss
     wiola::testing::ScriptedPlayerDialogs dialogs;
     dialogs.chosen_path = std::filesystem::path{directory.path().toStdString()};
 
-    auto* commands = new gui::DocumentCommandRouter{*library, playback, preferences->queue(),
-        preferences->control(), dialogs,
-        [this](const auto& outcome) { outcomes.push_back(outcome); }};
+    auto* commands = new gui::DocumentCommandRouter{*library, playback, preferences->control(),
+        dialogs, [this](const auto& outcome) { outcomes.push_back(outcome); }};
     dialogs.prompted = [&] {
         delete commands;
         commands = nullptr;
@@ -1106,9 +1105,9 @@ TEST_F(DocumentCommandRouterTest, AddPickerCanCloseItsRouterOrLibraryDuringTheDi
     const auto saved = library->playlists().create("Saved").id;
     wiola::testing::ScriptedPlayerDialogs dialogs;
     dialogs.paths = {"one.wav"};
-    auto commands = std::make_unique<gui::DocumentCommandRouter>(*library, playback,
-        preferences->queue(), preferences->control(), dialogs,
-        [this](const auto& outcome) { outcomes.push_back(outcome); });
+    auto commands =
+        std::make_unique<gui::DocumentCommandRouter>(*library, playback, preferences->control(),
+            dialogs, [this](const auto& outcome) { outcomes.push_back(outcome); });
     dialogs.prompted = [&] {
         commands.reset();
     };

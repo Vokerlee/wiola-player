@@ -180,25 +180,24 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
 
     dialogs_ = std::make_unique<NativePlayerDialogs>(*this);
 
-    commands_ =
-        new DocumentCommandRouter{library_session_, playback_, playlist_, control_, *dialogs_,
-            [this](const DocumentCommandOutcome& outcome) {
-                if (outcome.open_result)
-                    said_ = *outcome.open_result;
+    commands_ = new DocumentCommandRouter{library_session_, playback_, control_, *dialogs_,
+        [this](const DocumentCommandOutcome& outcome) {
+            if (outcome.open_result)
+                said_ = *outcome.open_result;
 
-                if (outcome.open_playlist)
-                    static_cast<void>(document_host_->open_playlist(*outcome.open_playlist));
+            if (outcome.open_playlist)
+                static_cast<void>(document_host_->open_playlist(*outcome.open_playlist));
 
-                if (outcome.open_workspace)
-                    static_cast<void>(document_host_->open_workspace(*outcome.open_workspace));
+            if (outcome.open_workspace)
+                static_cast<void>(document_host_->open_workspace(*outcome.open_workspace));
 
-                if (!outcome.message.isEmpty())
-                    show_status(outcome.message);
+            if (!outcome.message.isEmpty())
+                show_status(outcome.message);
 
-                if (outcome.queue_changed)
-                    refresh();
-            },
-            this};
+            if (outcome.queue_changed)
+                refresh();
+        },
+        this};
 
     DocumentCommands document_commands;
     document_commands.selection_changed = [this] {
