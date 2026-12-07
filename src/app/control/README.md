@@ -121,3 +121,9 @@ loaded/playing occurrence and existing order while retaining the temporary-queue
 policy. A receipt appears only if append starts a new load for an empty queue. Saved playlists
 are untouched; accepted/unavailable counts and persistence come from the same native path
 used by file dialogs, context menus and workspace selections.
+
+`remove_queue` validates an explicit batch of distinct occurrence IDs before editing, then
+resolves each current index on the serialized owner thread. Stale/invalid batches cannot
+partly remove unrelated entries. The original playing-item removal behavior is preserved;
+the installed occurrence can outlive its membership in the queue. Persistence and completion
+retirement use the same path as other queue edits.

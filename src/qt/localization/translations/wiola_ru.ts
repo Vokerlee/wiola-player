@@ -2539,5 +2539,9 @@
         <source>The play queue could not be saved.</source>
         <translation>Не удалось сохранить очередь воспроизведения.</translation>
     </message>
+    <message>
+        <source>Could not remove the selected tracks</source>
+        <translation>Не удалось удалить выбранные треки из очереди</translation>
+    </message>
 </context>
 </TS>

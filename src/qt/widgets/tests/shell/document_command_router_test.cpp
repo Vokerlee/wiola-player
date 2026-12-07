@@ -18,10 +18,13 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <fakes/decoder.hpp>
 #include <fakes/output.hpp>
+#include <fakes/provider.hpp>
 #include <fixtures/wav.hpp>
 #include <qt/application/playback/playback_preferences.hpp>
 #include <qt/widgets/appearance/theme.hpp>
+#include <qt/widgets/documents/now_playing_document.hpp>
 #include <qt/widgets/documents/saved_playlist_document.hpp>
 #include <qt/widgets/metadata/track_inspector.hpp>
 #include <qt/widgets/shell/document_command_router.hpp>
@@ -588,6 +591,43 @@ TEST_F(DocumentCommandRouterTest,
     EXPECT_EQ(target->entries[0].media, library::MediaId{"one"});
     EXPECT_TRUE(library->repository().playlist(other)->entries.empty());
     EXPECT_EQ(dialogs.prompts, 1);
+}
+
+TEST_F(DocumentCommandRouterTest, RemovingTheInstalledOccurrenceDoesNotMarkItsDuplicateAsPlaying)
+{
+    app::PlaybackService active{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
+            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
+    app::PlaybackPreferences active_preferences{active};
+    active_preferences.bind_library(*library);
+    gui::DocumentHost host{*library, active, active_preferences.ui_session(), {}};
+    auto& control = active_preferences.control();
+    static_cast<void>(control.open_resources({media::local_resource("one.wav"),
+        media::local_resource("one.wav")}));
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        static_cast<void>(active.pump());
+        return active.loaded();
+    }));
+    static_cast<void>(control.set_playback(app::PlaybackIntent::playing));
+    const auto installed = active.snapshot().identity;
+    ASSERT_TRUE(installed);
+    auto& document = host.queue();
+    document.show_playlist(active.playlist());
+    host.refresh_playback();
+    auto* model = document.browser().table().model();
+    const auto title = gui::StandardTrackColumn::title;
+    ASSERT_TRUE(model->index(0, title).data(Qt::DecorationRole).isValid());
+    EXPECT_FALSE(model->index(1, title).data(Qt::DecorationRole).isValid());
+
+    const std::array selected{installed->occurrence};
+    ASSERT_TRUE(std::holds_alternative<app::ControlEffect>(control.remove_queue(selected)));
+    document.show_playlist(active.playlist());
+    host.refresh_playback();
+    ASSERT_EQ(model->rowCount(), 1);
+    EXPECT_FALSE(model->index(0, title).data(Qt::DecorationRole).isValid());
+    EXPECT_EQ(active.snapshot().identity, installed);
+    EXPECT_TRUE(active.playing());
 }
 
 TEST_F(DocumentCommandRouterTest, SavedPlaybackSharesSkippedCountsAndTheExactOccurrence)
