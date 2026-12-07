@@ -23,6 +23,9 @@
 #include <wiola/app/playback/playback_service.hpp>
 #include <wiola/app/playback/volume_control.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 namespace wiola::app {
 
 PlayerControl::PlayerControl(PlaybackService& playback, VolumeControl& volume)
@@ -108,6 +111,42 @@ ControlResult PlayerControl::skip(TrackDirection direction)
     if (!accepted)
         return ControlError::unavailable;
 
+    return ControlEffect{true};
+}
+
+ControlResult PlayerControl::seek(const SeekRequest& request)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    if (!request.target.valid() || !std::isfinite(request.position.seconds()))
+        return ControlError::invalid_argument;
+
+    const auto current = playback_.snapshot();
+    if (!current.identity || !current.seekable || !current.total_time ||
+        *current.total_time <= units::Time{})
+        return ControlError::unavailable;
+    if (*current.identity != request.target)
+        return ControlError::stale_target;
+
+    auto position = request.position;
+    switch (request.mode) {
+    case SeekMode::absolute:
+        if (position < units::Time{} || position > *current.total_time)
+            return ControlError::invalid_argument;
+        break;
+    case SeekMode::relative:
+        position = current.time_played + request.position;
+        position = std::clamp(position, units::Time{}, *current.total_time);
+        break;
+    default:
+        return ControlError::invalid_argument;
+    }
+
+    if (position == current.time_played)
+        return ControlEffect{};
+
+    playback_.seek(position);
     return ControlEffect{true};
 }
 

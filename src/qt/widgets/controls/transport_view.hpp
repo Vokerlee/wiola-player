@@ -22,6 +22,7 @@
 
 #ifndef Q_MOC_RUN
 #include <qt/widgets/shell/player_actions.hpp>
+#include <wiola/app/control/control_types.hpp>
 #include <wiola/app/playback/playback_presentation.hpp>
 #endif
 #include <QGroupBox>
@@ -29,7 +30,14 @@
 #include <QPointer>
 
 #include <array>
+#include <optional>
 class QPushButton;
+
+namespace wiola::app {
+
+struct SeekRequest;
+
+}
 
 namespace wiola::gui {
 
@@ -44,12 +52,13 @@ public:
     void register_views(ViewRegistry& registry);
     void present(const app::PlayerPresentation& state);
 signals:
-    void seek_requested(double fraction);
+    void seek_requested(const wiola::app::SeekRequest& request);
 
 private:
     void show_time();
     PlayerActions& actions_;
     app::PlayerPresentation state_;
+    std::optional<engine::PlaybackSnapshot> seek_origin_;
     QPointer<QLabel> title_, elapsed_, duration_;
     QPointer<SeekBar> seek_;
     std::array<QPointer<QPushButton>, static_cast<std::size_t>(PlayerAction::count)> buttons_;

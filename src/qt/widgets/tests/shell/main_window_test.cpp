@@ -339,6 +339,37 @@ TEST_F(MainWindowTest, SeeksThroughTheBarAndUpdatesTheDisplayedTime)
     EXPECT_NEAR(position->fraction(), fraction, 0.01);
 }
 
+TEST_F(MainWindowTest, ASeekGestureCannotRetargetTheTrackLoadedBeforeItsRelease)
+{
+    const auto first = track("wiola_seek_origin.wav");
+    const auto second = track("wiola_seek_replacement.wav");
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::codec::ffmpeg::make_provider()};
+    wiola::app::LibrarySession library{wiola::codec::ffmpeg::make_provider()};
+    wiola::app::PlaybackPreferences preferences{playback};
+    MainWindow window{playback, library, preferences};
+    window.open({first});
+    ASSERT_TRUE(loaded(window, playback, first));
+    window.show();
+    QCoreApplication::processEvents();
+    auto* bar = window.findChild<SeekBar*>();
+    ASSERT_NE(bar, nullptr);
+    const QPointF point{bar->width() * .75, bar->height() * .5};
+    const QPointF global{bar->mapToGlobal(point.toPoint())};
+    QMouseEvent press{QEvent::MouseButtonPress, point, global, Qt::LeftButton, Qt::LeftButton,
+        Qt::NoModifier};
+    QCoreApplication::sendEvent(bar, &press);
+    ASSERT_TRUE(bar->dragging());
+
+    window.open({second});
+    ASSERT_TRUE(loaded(window, playback, second));
+    QMouseEvent release{QEvent::MouseButtonRelease, point, global, Qt::LeftButton, Qt::NoButton,
+        Qt::NoModifier};
+    QCoreApplication::sendEvent(bar, &release);
+    EXPECT_EQ(playback.track(), wiola::media::local_resource(second));
+    EXPECT_EQ(playback.time_played(), wiola::units::Time{});
+}
+
 TEST_F(MainWindowTest, RestoresVolumeAndBoostFromThePreviousWindow)
 {
     {

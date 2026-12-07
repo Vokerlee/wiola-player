@@ -106,7 +106,14 @@ TransportView::TransportView(PlayerActions& actions, QWidget* parent)
 
     Text::on_change(*this, [this] { present(state_); });
 
-    connect(seek_, &SeekBar::seek_requested, this, &TransportView::seek_requested);
+    connect(seek_, &SeekBar::seek_started, this, [this] { seek_origin_ = state_.playback; });
+    connect(seek_, &SeekBar::seek_cancelled, this, [this] { seek_origin_.reset(); });
+    connect(seek_, &SeekBar::seek_requested, this, [this](double fraction) {
+        const auto origin = seek_origin_.value_or(state_.playback);
+        seek_origin_.reset();
+        if (origin.identity && origin.total_time)
+            emit seek_requested(app::SeekRequest{*origin.identity, *origin.total_time * fraction});
+    });
     connect(seek_, &SeekBar::dragged, this, &TransportView::show_time);
 }
 

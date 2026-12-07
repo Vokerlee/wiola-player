@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <limits>
 #include <thread>
 
 namespace {
@@ -112,11 +113,8 @@ TEST_F(PlayerControlTest, ClientHandlesObserveOneFacadeAndExpireBeforeCollaborat
     EXPECT_TRUE(playback.accepting());
 }
 
-bool load(app::PlaybackService& playback)
+bool complete_load(app::PlaybackService& playback)
 {
-    static_cast<void>(playback.open({
-        media::ResourceReference{"test", "track", "Track"}
-    }));
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
     while (playback.reading() && std::chrono::steady_clock::now() < deadline)
         std::this_thread::yield();
@@ -125,6 +123,14 @@ bool load(app::PlaybackService& playback)
 
     static_cast<void>(playback.pump());
     return playback.loaded();
+}
+
+bool load(app::PlaybackService& playback)
+{
+    static_cast<void>(playback.open({
+        media::ResourceReference{"test", "track", "Track"}
+    }));
+    return complete_load(playback);
 }
 
 TEST_F(PlayerControlTest, ExplicitPlaybackStatesAreStableAndShareTheExistingTransport)
@@ -248,6 +254,121 @@ TEST_F(PlayerControlTest, NavigationRejectsEmptyInvalidAndClosedRequests)
     EXPECT_EQ(std::get<app::ControlError>(control.skip(app::TrackDirection::previous)),
         app::ControlError::shutting_down);
     EXPECT_FALSE(control.state().occurrence);
+}
+
+TEST_F(PlayerControlTest, SeeksUseTheInstalledLoadIdentityAndBoundRelativeOffsets)
+{
+    app::PlayerControl control{playback, volume};
+    ASSERT_TRUE(load(playback));
+    const auto source = control.state().playback;
+    ASSERT_TRUE(source.identity);
+    ASSERT_TRUE(source.identity->valid());
+    ASSERT_TRUE(source.total_time);
+    const auto halfway = *source.total_time * .5;
+
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.seek({*source.identity, halfway})).changed);
+    EXPECT_NEAR(playback.time_played().seconds(), halfway.seconds(), 1e-4);
+    EXPECT_FALSE(
+        std::get<app::ControlEffect>(control.seek({*source.identity, playback.time_played()}))
+            .changed
+    );
+
+    playback.add({
+        media::ResourceReference{"test", "tail", "Tail"}
+    });
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.seek({*source.identity, -*source.total_time,
+                                                 app::SeekMode::relative}))
+            .changed);
+    EXPECT_EQ(playback.time_played(), units::Time{});
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.seek({*source.identity, *source.total_time * 2,
+                                                 app::SeekMode::relative}))
+            .changed);
+    EXPECT_NEAR(playback.time_played().seconds(), source.total_time->seconds(), 1e-4);
+    EXPECT_EQ(settings.writes, 0);
+}
+
+TEST_F(PlayerControlTest, RejectsInvalidAndStaleSeeksEvenWhenTheOccurrenceIsReplayed)
+{
+    app::PlayerControl control{playback, volume};
+    ASSERT_TRUE(load(playback));
+    const auto source = control.state().playback;
+    ASSERT_TRUE(source.identity);
+
+    for (const auto position : {units::Time{-1}, *source.total_time * 2,
+             units::Time{std::numeric_limits<double>::infinity()}})
+        EXPECT_EQ(std::get<app::ControlError>(control.seek({*source.identity, position})),
+            app::ControlError::invalid_argument);
+    EXPECT_EQ(std::get<app::ControlError>(control.seek({{}, units::Time{}})),
+        app::ControlError::invalid_argument);
+    EXPECT_EQ(std::get<app::ControlError>(control.seek({*source.identity, units::Time{},
+                  static_cast<app::SeekMode>(-1)})),
+        app::ControlError::invalid_argument);
+
+    ASSERT_TRUE(playback.play_track(0));
+    ASSERT_TRUE(complete_load(playback));
+    const auto reloaded = control.state().playback;
+    ASSERT_TRUE(reloaded.identity);
+    EXPECT_EQ(reloaded.identity->occurrence, source.identity->occurrence);
+    EXPECT_NE(reloaded.identity->generation, source.identity->generation);
+    EXPECT_EQ(std::get<app::ControlError>(control.seek({*source.identity, units::Time{}})),
+        app::ControlError::stale_target);
+
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<app::ControlError>(control.seek({*reloaded.identity, units::Time{}})),
+        app::ControlError::shutting_down);
+}
+
+TEST_F(PlayerControlTest, AnUnavailableReplacementKeepsTheLoadedSeekTargetDistinctFromSelection)
+{
+    app::PlaybackService player{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto& resource, const auto&) {
+            if (resource.key() == "bad")
+                return media::DecoderOpenResult{media::unexpected{media::Error{
+                    media::ErrorCategory::unreadable, "controlled unavailable replacement"}}};
+            return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
+    app::VolumeControl listener{player, settings};
+    app::PlayerControl control{player, listener};
+    ASSERT_TRUE(load(player));
+    const auto original = control.state().playback;
+    ASSERT_TRUE(original.identity);
+
+    player.add({
+        media::ResourceReference{"test", "bad", "Unavailable"}
+    });
+    ASSERT_TRUE(player.play_track(1));
+    ASSERT_TRUE(complete_load(player));
+    const auto state = control.state();
+    EXPECT_EQ(state.playback.identity, original.identity);
+    EXPECT_NE(state.occurrence, original.identity->occurrence);
+    EXPECT_TRUE(std::holds_alternative<app::ControlEffect>(control.seek({*original.identity,
+        *original.total_time * .5})));
+}
+
+TEST_F(PlayerControlTest, BoundedSeekingRejectsUnknownDurationsAndNonseekableStreams)
+{
+    for (const bool seekable : {false, true}) {
+        app::PlaybackService player{wiola::testing::passive_output,
+            wiola::testing::FakeMediaProvider::decoder_only([seekable](const auto&, const auto&) {
+                return media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>(
+                    media::DecoderStreamInfo{.spec = {},
+                        .length = std::nullopt,
+                        .seekable = seekable}
+                )};
+            })};
+        app::VolumeControl listener{player, settings};
+        app::PlayerControl control{player, listener};
+        EXPECT_EQ(std::get<app::ControlError>(control.seek({
+                      {engine::QueueEntryId{1}, 1},
+                      units::Time{}
+        })),
+            app::ControlError::unavailable);
+        ASSERT_TRUE(load(player));
+        const auto source = control.state().playback;
+        ASSERT_TRUE(source.identity);
+        EXPECT_EQ(std::get<app::ControlError>(control.seek({*source.identity, units::Time{}})),
+            app::ControlError::unavailable);
+    }
 }
 
 } // namespace

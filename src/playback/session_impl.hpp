@@ -114,7 +114,7 @@ private:
     std::deque<OperationOutcome> outcomes_;
     bool outcomes_overflowed_{false};
     media::ResourceReference track_;
-    QueueEntryId installed_entry_;
+    PlaybackIdentity installed_;
 
     struct Handoff {
         MediaReplacementState intent;

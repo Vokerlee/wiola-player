@@ -28,6 +28,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPointer>
 
 #include <algorithm>
 #include <cmath>
@@ -169,6 +170,7 @@ void SeekBar::request_seek(double value)
     if (!isEnabled() || !std::isfinite(value))
         return;
 
+    const bool was_dragging = dragging_;
     dragging_ = false;
 
     const auto previous = fraction_;
@@ -177,6 +179,8 @@ void SeekBar::request_seek(double value)
 
     if (fraction_ != previous)
         emit seek_requested(fraction_);
+    else if (was_dragging)
+        emit seek_cancelled();
 }
 
 bool SeekBar::event(QEvent* event)
@@ -239,13 +243,17 @@ void SeekBar::keyPressEvent(QKeyEvent* event)
     case Qt::Key_End:
         next = 1;
         break;
-    case Qt::Key_Escape:
-        if (dragging_) {
+    case Qt::Key_Escape: {
+        const bool cancelled = dragging_;
+        if (cancelled) {
             dragging_ = false;
             set_fraction(drag_origin_);
         }
         event->accept();
+        if (cancelled)
+            emit seek_cancelled();
         return;
+    }
     default:
         QWidget::keyPressEvent(event);
         return;
@@ -257,11 +265,14 @@ void SeekBar::keyPressEvent(QKeyEvent* event)
 
 void SeekBar::changeEvent(QEvent* event)
 {
-    if (event->type() == QEvent::EnabledChange && !isEnabled() && dragging_) {
+    const bool cancelled = event->type() == QEvent::EnabledChange && !isEnabled() && dragging_;
+    if (cancelled) {
         dragging_ = false;
         set_fraction(drag_origin_);
     }
     QWidget::changeEvent(event);
+    if (cancelled)
+        emit seek_cancelled();
 }
 
 void SeekBar::mousePressEvent(QMouseEvent* event)
@@ -277,7 +288,10 @@ void SeekBar::mousePressEvent(QMouseEvent* event)
     fraction_ = fraction_at(event->position().toPoint().x());
     update();
 
-    emit dragged();
+    const QPointer<SeekBar> alive{this};
+    emit seek_started();
+    if (alive)
+        emit dragged();
 }
 
 void SeekBar::mouseMoveEvent(QMouseEvent* event)

@@ -3,6 +3,8 @@
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
 #include <qt/widgets/controls/seek_bar.hpp>
+#include <qt/widgets/controls/transport_view.hpp>
+#include <qt/widgets/shell/player_actions.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #include <wiola/app/playback/playback_service.hpp>
@@ -28,6 +30,62 @@ namespace {
 
 using wiola::testing::GuiInteraction;
 
+TEST_F(GuiInteraction, AnUnchangedAccessibleValueCancelsDraggingWithoutCommittingASeek)
+{
+    wiola::gui::SeekBar bar;
+    watch(bar);
+    bar.resize(bar.fontMetrics().horizontalAdvance(bar.accessibleName()),
+        bar.fontMetrics().height());
+    QSignalSpy cancelled{&bar, &wiola::gui::SeekBar::seek_cancelled};
+    QSignalSpy requested{&bar, &wiola::gui::SeekBar::seek_requested};
+
+    QTest::mousePress(&bar, Qt::LeftButton, Qt::NoModifier, bar.rect().center());
+    ASSERT_TRUE(bar.dragging());
+    bar.request_seek(bar.fraction());
+    EXPECT_FALSE(bar.dragging());
+    EXPECT_EQ(cancelled.count(), 1);
+    EXPECT_EQ(requested.count(), 0);
+
+    QTest::mouseRelease(&bar, Qt::LeftButton, Qt::NoModifier, bar.rect().center());
+    EXPECT_EQ(requested.count(), 0);
+}
+
+TEST_F(GuiInteraction, CancellingASeekGestureUsesTheNewDisplayedTrackForTheNextRequest)
+{
+    QWidget styled;
+    wiola::gui::PlayerActions actions{styled};
+    wiola::gui::TransportView view{actions};
+    watch(view);
+    view.resize(view.sizeHint());
+    view.show();
+    wiola::app::PlayerPresentation first;
+    first.playback.loaded = first.playback.seekable = true;
+    first.playback.total_time = wiola::units::Time{100};
+    first.playback.identity = wiola::engine::PlaybackIdentity{{1}, 1};
+    view.present(first);
+    QCoreApplication::processEvents();
+    auto* bar = view.findChild<wiola::gui::SeekBar*>();
+    ASSERT_NE(bar, nullptr);
+    std::optional<wiola::app::SeekRequest> requested;
+    QObject::connect(&view, &wiola::gui::TransportView::seek_requested, &view,
+        [&](const auto& request) { requested = request; });
+
+    QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, bar->rect().center());
+    ASSERT_TRUE(bar->dragging());
+    auto second = first;
+    second.playback.identity = wiola::engine::PlaybackIdentity{{2}, 2};
+    second.playback.total_time = wiola::units::Time{200};
+    view.present(second);
+    QTest::keyClick(bar, Qt::Key_Escape);
+    EXPECT_FALSE(bar->dragging());
+    EXPECT_FALSE(requested);
+
+    bar->request_seek(.25);
+    ASSERT_TRUE(requested);
+    EXPECT_EQ(requested->target, *second.playback.identity);
+    EXPECT_EQ(requested->position, wiola::units::Time{50});
+}
+
 TEST_F(GuiInteraction, SeekKeyboardAccessibilityAndDragCancellationHaveDistinctOutcomes)
 {
     wiola::gui::SeekBar bar;
@@ -35,6 +93,8 @@ TEST_F(GuiInteraction, SeekKeyboardAccessibilityAndDragCancellationHaveDistinctO
     bar.resize(200, 12);
 
     QSignalSpy requested{&bar, &wiola::gui::SeekBar::seek_requested};
+    QSignalSpy started{&bar, &wiola::gui::SeekBar::seek_started};
+    QSignalSpy cancelled{&bar, &wiola::gui::SeekBar::seek_cancelled};
 
     bar.set_fraction(0.5);
     QTest::keyClick(&bar, Qt::Key_Right);
@@ -78,6 +138,8 @@ TEST_F(GuiInteraction, SeekKeyboardAccessibilityAndDragCancellationHaveDistinctO
     QTest::keyClick(&bar, Qt::Key_Escape);
     EXPECT_FALSE(bar.dragging());
     EXPECT_EQ(bar.fraction(), 0.25);
+    EXPECT_EQ(started.count(), 1);
+    EXPECT_EQ(cancelled.count(), 1);
 
     QTest::mouseRelease(&bar, Qt::LeftButton, Qt::NoModifier, QPoint{150, 6});
     EXPECT_EQ(requested.count(), before);
@@ -86,6 +148,8 @@ TEST_F(GuiInteraction, SeekKeyboardAccessibilityAndDragCancellationHaveDistinctO
     bar.setEnabled(false);
     EXPECT_FALSE(bar.dragging());
     EXPECT_EQ(bar.fraction(), 0.25);
+    EXPECT_EQ(started.count(), 2);
+    EXPECT_EQ(cancelled.count(), 2);
 
     value->setCurrentValue(80);
     QTest::keyClick(&bar, Qt::Key_End);

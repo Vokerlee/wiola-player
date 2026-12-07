@@ -43,3 +43,12 @@ write preferences. Loading and rendering remain with their existing owners.
 identity, repeat-track restart and repeat-all wrapping. A successful step can start a load;
 its result is not a decoder/output completion. The facade introduces no alternate ordering,
 repeat or immediate queue-persistence policy. The GUI navigation buttons use this handler.
+
+`seek` targets the installed occurrence and load generation reported by the playback snapshot.
+That identity differs from queue selection during an asynchronous replacement and changes even
+when a repeat/reload installs the same occurrence again. Absolute positions must be finite and
+inside the reported duration; relative offsets clamp to its boundaries. Unknown-duration or
+nonseekable streams are explicitly unavailable through this bounded listener interface.
+Acceptance queues the seek; it is not decoder acknowledgement. The GUI captures the displayed
+identity/duration at gesture start and submits the same request, preserving keyboard,
+accessibility and cancellation behavior without retargeting a delayed drag.

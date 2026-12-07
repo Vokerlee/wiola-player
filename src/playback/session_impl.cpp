@@ -379,7 +379,7 @@ bool Session::Impl::install_track(std::unique_ptr<media::AudioDecoder> source,
         pipeline_.swap(pipeline);
         static_assert(std::is_nothrow_move_assignable_v<media::ResourceReference>);
         track_ = std::move(resource);
-        installed_entry_ = entry;
+        installed_ = {entry, request};
         replacement_.reset();
         last_result_ = OpenResult::opened;
 
@@ -467,7 +467,7 @@ Session::Impl::release_media(const media::ResourceReference& resource)
     if (!loaded())
         return {};
 
-    MediaReplacementState state{installed_entry_, playing(), time_played(),
+    MediaReplacementState state{installed_.occurrence, playing(), time_played(),
         ++replacement_generation_};
 
     if (const auto pending{loads_.invalidate_resource(resource)}) {
@@ -553,7 +553,8 @@ PlaybackSnapshot Session::Impl::snapshot() const
         .total_time = total_time(),
         .loaded = loaded(),
         .playing = playing(),
-        .seekable = seekable()};
+        .seekable = seekable(),
+        .identity = loaded() ? std::optional{installed_} : std::nullopt};
 }
 
 OperationId Session::Impl::open_request_id() const noexcept
