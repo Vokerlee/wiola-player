@@ -61,3 +61,11 @@ value attempts the save again. Shutdown rejects the command before touching eith
 the queue. The original queue owner preserves occurrences and handles its permutation; the GUI
 only translates a repeat-cycle gesture. Queue options retain their existing session-flush
 persistence policy rather than introducing a second immediate settings writer.
+
+Load-producing effects carry the engine's original receipt. The host calls `synchronize()`
+after its playback pump; it alone drains engine outcomes. `completions(after)` returns owned
+results independently to each client. The history retains 64 results. An expired/future cursor
+or engine history overflow explicitly requests resynchronization from `state()` and a fresh
+cursor. Retired logical loads are distinguished from decoder failure and successful install;
+physical driver cancellation may still be in progress. Installation does not acknowledge
+audible output. Metadata outcomes remain outside the basic control vocabulary.

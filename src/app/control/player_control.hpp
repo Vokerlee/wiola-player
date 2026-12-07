@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "completion_history.hpp"
 #include "control_types.hpp"
 
 #include <wiola/foundation/owner_thread_lifetime.hpp>
@@ -65,6 +66,10 @@ public:
     [[nodiscard]] ControlResult set_volume(int position);
     [[nodiscard]] ControlResult seek(const SeekRequest& request);
 
+    /// Host calls after the existing playback pump. Clients never drain engine outcomes.
+    void synchronize();
+    [[nodiscard]] ControlCompletions completions(std::uint64_t after = 0) const;
+
     [[nodiscard]] Handle handle() const noexcept { return lifetime_.observe(); }
 
 private:
@@ -72,6 +77,7 @@ private:
 
     PlaybackService& playback_;
     VolumeControl& volume_;
+    CompletionHistory completions_;
     core::OwnerThreadLifetime<PlayerControl> lifetime_{*this};
 };
 

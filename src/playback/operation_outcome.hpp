@@ -45,6 +45,8 @@ struct OperationReceipt {
     OperationId id{0};
     OperationKind operation{OperationKind::open};
     CommandResult acceptance{CommandResult::unavailable};
+
+    bool operator==(const OperationReceipt&) const = default;
 };
 
 struct OperationOutcome {

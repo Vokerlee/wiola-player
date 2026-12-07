@@ -61,6 +61,7 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
     );
     connect(&pump_timer_, &QTimer::timeout, this, [this] {
         static_cast<void>(playback_.pump());
+        control().synchronize();
         emit pumped(present_playback(playback_));
     });
 

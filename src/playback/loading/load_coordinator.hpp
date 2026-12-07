@@ -21,6 +21,7 @@
 #pragma once
 
 #include <loading/load_request.hpp>
+#include <wiola/playback/operation_outcome.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -75,6 +76,11 @@ public:
     }
 
     [[nodiscard]] bool pending() const noexcept { return active_.has_value(); }
+
+    [[nodiscard]] std::optional<OperationId> pending_id() const noexcept
+    {
+        return active_ ? std::optional{active_->generation} : std::nullopt;
+    }
 
     /// Accepts a completion at most once, and only for the exact active request.
     [[nodiscard]] bool accept(const LoadCompletion& completion) noexcept
