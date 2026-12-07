@@ -213,6 +213,18 @@ ControlResult PresetControl::apply(const EqualizerPresetId& id,
     return commit_preset(alive, scope, std::move(candidate));
 }
 
+ControlResult PresetControl::set_enabled(bool enabled)
+{
+    const auto alive = equalizer_;
+    const auto* equalizer = alive.get();
+    if (!equalizer)
+        return ControlError::unavailable;
+    const PresetScope scope{.mode = equalizer->mode(), .comparison = equalizer->comparison_slot()};
+    auto program = equalizer->workspace().modes[static_cast<std::size_t>(scope.mode)].program();
+    program.enabled = enabled;
+    return commit_preset(alive, scope, std::move(program));
+}
+
 void PresetControl::bind(EqualizerControl::Handle equalizer)
 {
     equalizer_ = std::move(equalizer);

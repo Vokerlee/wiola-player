@@ -77,6 +77,7 @@ private:
     void poll();
 
     app::EqualizerControl& equalizer_;
+    app::PlayerControl::Handle player_;
     audio::EqualizerProgram program_;
     pcm::StreamSpec spec_{};
     audio::EqualizerBandId selected_{};
