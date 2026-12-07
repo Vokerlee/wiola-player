@@ -37,6 +37,7 @@ QueueSettings::QueueSettings(app::PlaybackService& playback, QueueSettingsStore&
 {
     if (!available_)
         throw std::invalid_argument{"queue restoration requires a track availability check"};
+    saved_state_ = state();
 }
 
 std::size_t QueueSettings::restore()
@@ -92,6 +93,22 @@ std::size_t QueueSettings::restore()
     return gone;
 }
 
+QueueSettings::State QueueSettings::state() const noexcept
+{
+    const auto& queue = playback_.playlist();
+    return {.structure = queue.structural_revision(),
+        .metadata = queue.metadata_revision(),
+        .selected = queue.current() ? std::optional{queue.current()->id()} : std::nullopt,
+        .repeat = playback_.repeat(),
+        .shuffled = playback_.shuffled()};
+}
+
+void QueueSettings::synchronize()
+{
+    if (state() != saved_state_)
+        save();
+}
+
 void QueueSettings::save()
 {
     const app::PlayerPresentation presentation{app::present_playback(playback_)};
@@ -115,6 +132,9 @@ void QueueSettings::save()
         }
     }
 
+    // Record the attempt before the external writer. Explicit save/flush retries failures;
+    // a host pump must not hammer a failed store or touch an owner retired by that writer.
+    saved_state_ = state();
     settings_.write_queue(settings);
 }
 

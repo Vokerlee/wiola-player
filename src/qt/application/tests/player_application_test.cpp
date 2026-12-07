@@ -668,3 +668,31 @@ TEST_F(PlayerApplication, FinalControlObservationMayDisposeTheHostAfterRequiredW
     EXPECT_EQ(restored.preferences().volume().position(), 37);
     EXPECT_TRUE(restored.shutdown());
 }
+
+TEST_F(PlayerApplication, AutomaticQueuePersistenceDoesNotRequireAWindow)
+{
+    wiola::app::PlayerApplication player{runtime()};
+    const auto first = track("queue-host-first.wav");
+    const auto second = track("queue-host-second.wav");
+    ASSERT_TRUE(std::get<wiola::app::ControlEffect>(
+        player.control().open_resources({wiola::media::local_resource(first),
+            wiola::media::local_resource(second)})
+    )
+            .changed);
+    ASSERT_TRUE(pump_until([&] { return player.playback().loaded(); }));
+    ASSERT_TRUE(
+        std::get<wiola::app::ControlEffect>(player.control().skip(wiola::app::TrackDirection::next))
+            .changed
+    );
+    ASSERT_TRUE(pump_until([&] {
+        return player.playback().loaded() &&
+            player.playback().track() == wiola::media::local_resource(second);
+    }));
+
+    QSettings stored{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"};
+    wiola::platform::qt::QtSettingsAdapter adapter{stored};
+    const auto snapshot = adapter.read_queue();
+    EXPECT_EQ(snapshot.selected, second);
+    EXPECT_EQ(snapshot.selected_occurrence, player.playback().playlist().current()->id().value);
+    EXPECT_TRUE(player.shutdown());
+}

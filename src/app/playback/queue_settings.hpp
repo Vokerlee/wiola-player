@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 
 namespace wiola::app {
 
@@ -50,6 +51,8 @@ public:
 
     /// Keeps what is queued now, and how it is being played through.
     void save();
+    /// Host pump keeps automatic navigation without requiring a window or repeating writes.
+    void synchronize();
 
     [[nodiscard]] const std::map<engine::QueueEntryId, engine::QueueEntryId>&
     restore_mapping() const
@@ -58,10 +61,21 @@ public:
     }
 
 private:
+    struct State {
+        std::size_t structure{}, metadata{};
+        std::optional<engine::QueueEntryId> selected{};
+        engine::RepeatMode repeat{engine::RepeatMode::none};
+        bool shuffled{};
+        bool operator==(const State&) const = default;
+    };
+
+    [[nodiscard]] State state() const noexcept;
+
     app::PlaybackService& playback_;
     QueueSettingsStore& settings_;
     Available available_;
     std::map<engine::QueueEntryId, engine::QueueEntryId> restored_;
+    State saved_state_{};
 };
 
 } // namespace wiola::app

@@ -30,7 +30,6 @@
 
 #include <app/metadata/custom_tag_commands.hpp>
 #include <app/playback/playback_queue.hpp>
-#include <app/playback/queue_settings.hpp>
 #include <qt/application/library/library_session.hpp>
 #include <qt/application/library/m3u_playlist.hpp>
 #include <qt/application/metadata/media_revision_publisher.hpp>
@@ -148,7 +147,6 @@ MainWindow::MainWindow(app::PlaybackService& playback_service, app::LibrarySessi
     , actions_{*this}
     , settings_{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"}
     , ui_preferences_{preferences.ui_session()}
-    , playlist_{preferences.queue()}
     , volume_{preferences.volume()}
     , equalizer_{preferences.equalizer()}
     , sound_tools_{preferences.sound_tools()}
@@ -822,9 +820,6 @@ void MainWindow::update_after_pump(const app::PlayerPresentation& presentation)
 
         setWindowTitle(named_.empty() ? QString{"Wiola Player"} : name);
         said_fault_ = false;
-
-        // Where the queue stands has moved, which is worth keeping even if nothing was added.
-        playlist_.save();
     }
 
     // A device that goes away is not a listener pressing stop, and is the one thing about

@@ -34,6 +34,7 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 
 namespace {
@@ -426,4 +427,49 @@ TEST_F(QueueSettings, LegacySelectionIsRestoredAmongTheAppendedOccurrences)
     EXPECT_EQ(presenter.playlist().position(), 2U);
     ASSERT_NE(presenter.playlist().current(), nullptr);
     EXPECT_EQ(presenter.playlist().current()->resource(), wiola::media::local_resource(selected));
+}
+
+TEST_F(QueueSettings, HostSynchronizationPersistsChangesOnceAndExplicitSaveRetriesFailure)
+{
+    struct Store final : wiola::app::QueueSettingsStore {
+        wiola::app::QueueSnapshot accepted;
+        int writes{};
+        bool fail{};
+
+        wiola::app::QueueSnapshot read_queue() const override { return accepted; }
+
+        void write_queue(const wiola::app::QueueSnapshot& value) override
+        {
+            ++writes;
+            if (fail)
+                throw std::runtime_error{"store unavailable"};
+            accepted = value;
+        }
+    } memory;
+
+    Presenter presenter{wiola::testing::passive_output, wiola::codec::ffmpeg::make_provider()};
+    Control control{presenter, memory, [](const auto&) { return true; }};
+    control.synchronize();
+    EXPECT_EQ(memory.writes, 0);
+    presenter.add({wiola::media::local_resource("first.wav")});
+    control.synchronize();
+    EXPECT_EQ(memory.writes, 1);
+    EXPECT_EQ(memory.accepted.tracks.size(), 1);
+    control.synchronize();
+    EXPECT_EQ(memory.writes, 1);
+    presenter.set_repeat(Repeat::all);
+    control.synchronize();
+    EXPECT_EQ(memory.writes, 2);
+    EXPECT_EQ(memory.accepted.repeat, Repeat::all);
+
+    memory.fail = true;
+    presenter.add({wiola::media::local_resource("second.wav")});
+    EXPECT_THROW(control.synchronize(), std::runtime_error);
+    EXPECT_EQ(memory.writes, 3);
+    control.synchronize();
+    EXPECT_EQ(memory.writes, 3);
+    memory.fail = false;
+    control.save();
+    EXPECT_EQ(memory.writes, 4);
+    EXPECT_EQ(memory.accepted.tracks.size(), 2);
 }

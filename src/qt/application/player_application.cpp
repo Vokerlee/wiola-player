@@ -63,6 +63,9 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
     connect(&pump_timer_, &QTimer::timeout, this, [this] {
         static_cast<void>(playback_.pump());
         const QPointer<PlayerApplication> alive{this};
+        preferences_.queue().synchronize();
+        if (!alive)
+            return;
         control().synchronize();
         if (alive)
             emit pumped(present_playback(playback_));
