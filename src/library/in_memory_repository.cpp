@@ -208,6 +208,19 @@ const PlaylistRecord* InMemoryRepository::playlist(const PlaylistId& id) const
     return found == data_.playlists_.end() ? nullptr : &found->second;
 }
 
+std::vector<PlaylistSummary> InMemoryRepository::playlist_summaries(std::optional<PlaylistId> after,
+    std::size_t limit) const
+{
+    std::vector<PlaylistSummary> result;
+    result.reserve(std::min(limit, data_.playlists_.size()));
+    auto found = after ? data_.playlists_.upper_bound(*after) : data_.playlists_.begin();
+    for (; found != data_.playlists_.end() && result.size() < limit; ++found) {
+        const auto& record = found->second;
+        result.push_back({record.id, record.name, record.entries.size()});
+    }
+    return result;
+}
+
 std::vector<PlaylistRecord> InMemoryRepository::playlists() const
 {
     std::vector<PlaylistRecord> result;

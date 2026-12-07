@@ -274,14 +274,15 @@ PlayerControlState PlayerControl::state() const
 void PlayerControl::collect_completions()
 {
     check_owner();
-    completions_.ingest(playback_.open_request(), playback_.snapshot().pending_open,
+    completions_.ingest(playback_.open_request(), playback_.pending_open(),
         playback_.take_outcomes());
 }
 
 void PlayerControl::synchronize()
 {
     collect_completions();
-    observers_.publish({state(), completions_.sequence()});
+    if (observers_.has_observers())
+        observers_.publish({state(), completions_.sequence()});
 }
 
 ControlObservers::Subscription PlayerControl::observe(ControlObservers::Observer observer)

@@ -11,6 +11,7 @@ add_library(
     metadata.cpp
     metadata_patch.cpp
     relocation.cpp
+    repository.cpp
     repository_transaction.cpp
     search.cpp
     tags.cpp

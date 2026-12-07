@@ -43,6 +43,10 @@ public:
     virtual bool delete_playlist(const PlaylistId& id) = 0;
     [[nodiscard]] virtual const PlaylistRecord* playlist(const PlaylistId& id) const = 0;
     [[nodiscard]] virtual std::vector<PlaylistRecord> playlists() const = 0;
+    /// Owned ID-ordered page. Older adapters may use the compatible default; indexed stores
+    /// override it to avoid materializing entries that the caller did not request.
+    [[nodiscard]] virtual std::vector<PlaylistSummary>
+    playlist_summaries(std::optional<PlaylistId> after, std::size_t limit) const;
     virtual std::optional<PlaylistEntryId> append_track(const PlaylistId& playlist,
         const MediaId& media) = 0;
     virtual bool remove_entry(const PlaylistId& playlist, const PlaylistEntryId& entry) = 0;

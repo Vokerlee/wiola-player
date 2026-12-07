@@ -186,3 +186,14 @@ a repository and preference stores. Configure with `-DWIOLA_COMPONENTS=player_co
 `-DENABLE_UNIT_TESTS=OFF`, build target `player_control_consumer_test`, then run CTest case
 `PlayerControl.Consumer`. It needs no Qt, concrete codec/device factory or GTest. The consumer
 is a test artifact; it does not add a shipped command-line client or transport.
+
+Resource costs: pages retain at most 128 requested values plus one internal continuation probe.
+Playlist summaries use the repository's bounded owned read and do not materialize entry lists
+in the indexed native adapter. Existing adapters retain a compatible default read. Idle control
+synchronization still collects completion outcomes, but obtains only the pending request ID
+and builds no owned state when no subscribers remain. Subscriber admission stays bounded at 64.
+
+With `WIOLA_BUILD_BENCHMARKS=ON`, `player_control_benchmark` reports repeatable native workloads
+for a 100,000-entry catalog and idle delivery with an 8 KiB resource label. Compare the same
+release build and machine; reported timings are evidence, not test thresholds. Search matching
+still scans the existing index on the owner thread; result limits do not claim constant CPU time.

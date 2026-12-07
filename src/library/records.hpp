@@ -23,6 +23,7 @@
 #include <wiola/library/identity.hpp>
 #include <wiola/media/metadata.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -93,6 +94,14 @@ struct PlaylistEntryRecord {
     PlaylistEntryId id;
     MediaId media;
     bool operator==(const PlaylistEntryRecord&) const = default;
+};
+
+struct PlaylistSummary {
+    PlaylistId id;
+    std::string name;
+    /// Number of entries; the summary owns no entry list.
+    std::size_t entries{};
+    bool operator==(const PlaylistSummary&) const = default;
 };
 
 struct PlaylistRecord {

@@ -112,17 +112,13 @@ ControlQuery<PlaylistPage> CatalogControl::playlists(std::size_t limit,
     if (cursor && (cursor->version != version || !cursor->after.valid()))
         return ControlError::stale_target;
 
-    auto records = repository_.playlists();
-    std::ranges::sort(records, {}, &library::PlaylistRecord::id);
     PlaylistPage result{.version = version};
-    for (const auto& record : records) {
-        if (cursor && record.id <= cursor->after)
-            continue;
-        if (result.playlists.size() == limit) {
-            result.next = PlaylistCursor{version, result.playlists.back().id};
-            break;
-        }
-        result.playlists.push_back({record.id, record.name, record.entries.size()});
+    result.playlists =
+        repository_.playlist_summaries(cursor ? std::optional{cursor->after} : std::nullopt,
+            limit + 1);
+    if (result.playlists.size() > limit) {
+        result.playlists.resize(limit);
+        result.next = PlaylistCursor{version, result.playlists.back().id};
     }
     return result;
 }

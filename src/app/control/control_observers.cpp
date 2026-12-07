@@ -22,6 +22,7 @@
 
 #include <wiola/foundation/shared_callback.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <exception>
 #include <map>
@@ -97,6 +98,13 @@ ControlObservers::Subscription ControlObservers::observe(Observer observer)
         std::move(observer)});
     state_->observers.emplace(++state_->next, slot);
     return Subscription{std::move(slot)};
+}
+
+bool ControlObservers::has_observers() const noexcept
+{
+    assert(state_->thread == std::this_thread::get_id());
+    return std::ranges::any_of(state_->observers,
+        [](const auto& entry) { return !entry.second.expired(); });
 }
 
 void ControlObservers::publish(ControlObservation value)
