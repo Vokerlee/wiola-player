@@ -44,7 +44,7 @@ public:
     CommitReceipt(CommitReceipt&&) = delete;
     CommitReceipt& operator=(CommitReceipt&&) = delete;
 
-    void observe(Observer observer);
+    void observe(Observer observer) const;
     /// Deliver to every eligible observer, then rethrow the first callback exception.
     /// Success is terminal; failed attempts retain observers for a later retry.
     void notify(bool durable);

@@ -24,9 +24,16 @@
 #include <wiola/playback/snapshot.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <variant>
 #include <vector>
+
+namespace wiola::library {
+
+class CommitReceipt;
+
+}
 
 namespace wiola::app {
 
@@ -96,6 +103,8 @@ struct ControlEffect {
     std::optional<engine::OperationReceipt> operation{};
     std::size_t accepted_count{};
     std::size_t unavailable_count{};
+    std::uint64_t persistence_revision{};
+    std::shared_ptr<const library::CommitReceipt> persistence{};
 
     bool operator==(const ControlEffect&) const = default;
 };

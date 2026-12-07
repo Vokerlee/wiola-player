@@ -29,6 +29,17 @@
 
 namespace {
 
+TEST(PlaylistTransfer, ExplicitTargetsDoNotRequireAnActiveDestination)
+{
+    wiola::library::InMemoryRepository repository;
+    const auto playlist = repository.create_playlist("Explicit");
+    wiola::app::PlaylistTransfer transfer{repository, [](const auto&) { return true; }};
+    const wiola::app::MediaTransfer item{{"one"}, {}};
+    const auto absent = transfer.add_to_destination({item});
+    EXPECT_FALSE(absent.commit);
+    EXPECT_TRUE(transfer.add_to(playlist, {item}).succeeded());
+}
+
 TEST(PlaylistTransfer, AddsSelectedMediaToTheDestinationWithDuplicateOccurrences)
 {
     wiola::library::InMemoryRepository repository;
@@ -145,18 +156,18 @@ TEST(PlaylistTransfer, EachTransferOwnsItsAcceptedCommitAndDurabilityReceipt)
 
     ASSERT_TRUE(first.succeeded());
     ASSERT_TRUE(second.succeeded());
-    ASSERT_TRUE(first.commit.receipt);
-    ASSERT_TRUE(second.commit.receipt);
-    EXPECT_NE(first.commit.revision, second.commit.revision);
-    EXPECT_NE(first.commit.receipt, second.commit.receipt);
-    EXPECT_FALSE(first.commit.durable());
+    ASSERT_TRUE(first.commit->receipt);
+    ASSERT_TRUE(second.commit->receipt);
+    EXPECT_NE(first.commit->revision, second.commit->revision);
+    EXPECT_NE(first.commit->receipt, second.commit->receipt);
+    EXPECT_FALSE(first.commit->durable());
 
-    second.commit.receipt->notify(true);
-    EXPECT_TRUE(second.commit.receipt->durable());
-    EXPECT_FALSE(first.commit.receipt->durable());
+    second.commit->receipt->notify(true);
+    EXPECT_TRUE(second.commit->receipt->durable());
+    EXPECT_FALSE(first.commit->receipt->durable());
 
-    first.commit.receipt->notify(true);
-    EXPECT_TRUE(first.commit.receipt->durable());
+    first.commit->receipt->notify(true);
+    EXPECT_TRUE(first.commit->receipt->durable());
 }
 
 TEST(PlaylistTransfer, AnAdmittedTransferMayOutliveItsCommandFacade)
@@ -328,11 +339,11 @@ TEST(PlaylistTransfer, AnAcceptedMoveKeepsItsReceiptAfterDisposingTheCommandFaca
 
     EXPECT_FALSE(transfer);
     EXPECT_TRUE(result.succeeded());
-    ASSERT_TRUE(result.commit.receipt);
-    EXPECT_FALSE(result.commit.receipt->durable());
+    ASSERT_TRUE(result.commit->receipt);
+    EXPECT_FALSE(result.commit->receipt->durable());
 
-    result.commit.receipt->notify(true);
-    EXPECT_TRUE(result.commit.receipt->durable());
+    result.commit->receipt->notify(true);
+    EXPECT_TRUE(result.commit->receipt->durable());
     EXPECT_TRUE(repository.playlist(source)->entries.empty());
     EXPECT_EQ(repository.playlist(target)->entries.size(), 1U);
 }

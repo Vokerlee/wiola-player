@@ -22,6 +22,7 @@
 
 #include "control_types.hpp"
 
+#include <wiola/app/library/playlist_transfer.hpp>
 #include <wiola/app/library/search_index.hpp>
 #include <wiola/app/playback/playback_queue.hpp>
 #include <wiola/foundation/owner_thread_lifetime.hpp>
@@ -104,7 +105,7 @@ public:
     using Handle = core::OwnerThreadLifetime<CatalogControl>::Observation;
 
     CatalogControl(library::TransactionalRepository& repository, const SearchIndex& search,
-        PlaybackQueue::Resolve resolve = {});
+        PlaybackQueue::Resolve resolve = {}, library::RepositoryTransaction::Persist persist = {});
     CatalogControl(const CatalogControl&) = delete;
     CatalogControl& operator=(const CatalogControl&) = delete;
 
@@ -126,12 +127,18 @@ public:
         const library::PlaylistId& playlist,
         std::optional<library::PlaylistEntryId> selected = {}) const;
 
+    [[nodiscard]] ControlResult append_playlist(const library::PlaylistId& playlist,
+        const std::vector<MediaTransfer>& media);
+    [[nodiscard]] ControlResult remove_entries(const library::PlaylistId& playlist,
+        std::span<const library::PlaylistEntryId> entries);
+
 private:
     void check_owner() const noexcept;
 
     library::TransactionalRepository& repository_;
     const SearchIndex& search_;
     PlaybackQueue::Resolve resolve_;
+    library::RepositoryTransaction::Persist persist_;
     const std::uint64_t identity_;
     core::OwnerThreadLifetime<CatalogControl> lifetime_{*this};
 };

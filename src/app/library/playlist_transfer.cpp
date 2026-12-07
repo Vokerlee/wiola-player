@@ -28,14 +28,19 @@
 
 namespace wiola::app {
 
-PlaylistTransfer::PlaylistTransfer(library::TransactionalRepository& repository,
-    const PlaylistDestination& destination, Persist persist)
+PlaylistTransfer::PlaylistTransfer(library::TransactionalRepository& repository, Persist persist)
     : repository_{repository}
-    , destination_{destination}
     , persist_{std::make_shared<Persist>(std::move(persist))}
 {
     if (!*persist_)
         throw std::invalid_argument{"playlist transfers require an explicit persistence policy"};
+}
+
+PlaylistTransfer::PlaylistTransfer(library::TransactionalRepository& repository,
+    const PlaylistDestination& destination, Persist persist)
+    : PlaylistTransfer{repository, std::move(persist)}
+{
+    destination_ = &destination;
 }
 
 PlaylistTransfer::Persist PlaylistTransfer::persistence() const
@@ -47,7 +52,7 @@ PlaylistTransfer::Persist PlaylistTransfer::persistence() const
 
 PlaylistTransferResult PlaylistTransfer::add_to_destination(const std::vector<MediaTransfer>& media)
 {
-    const auto destination = destination_.id();
+    const auto destination = destination_ ? destination_->id() : std::nullopt;
     return destination ? add_to(*destination, media) : PlaylistTransferResult{};
 }
 

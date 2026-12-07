@@ -76,6 +76,11 @@ public:
     [[nodiscard]] ControlResult open_resources(std::vector<media::ResourceReference> resources);
     [[nodiscard]] ControlResult open_media(std::span<const library::MediaId> media);
 
+    [[nodiscard]] ControlResult append_playlist(const library::PlaylistId& playlist,
+        const std::vector<MediaTransfer>& media);
+    [[nodiscard]] ControlResult remove_playlist_entries(const library::PlaylistId& playlist,
+        std::span<const library::PlaylistEntryId> entries);
+
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);
