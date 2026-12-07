@@ -21,6 +21,7 @@
 #pragma once
 
 #ifndef Q_MOC_RUN
+#include <wiola/app/control/player_control.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 #endif
 
@@ -41,7 +42,8 @@ namespace wiola::gui {
 class EqualizerPresetBrowser final : public QWidget {
     Q_OBJECT
 public:
-    EqualizerPresetBrowser(app::EqualizerControl& control, QWidget* parent);
+    EqualizerPresetBrowser(app::EqualizerControl& control, app::PlayerControl::Handle player,
+        QWidget* parent);
     void refresh();
 
 signals:
@@ -71,6 +73,7 @@ private:
     void report(bool accepted);
 
     app::EqualizerControl& control_;
+    app::PlayerControl::Handle player_;
     QDialog* details_;
     QComboBox* presets_;
     QLineEdit* name_;

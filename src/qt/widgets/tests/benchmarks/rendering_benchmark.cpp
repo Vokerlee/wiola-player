@@ -19,6 +19,7 @@
  */
 
 #include <fakes/output.hpp>
+#include <fakes/player_control.hpp>
 #include <fakes/provider.hpp>
 #include <qt/widgets/appearance/artwork_presentation.hpp>
 #include <qt/widgets/appearance/theme.hpp>
@@ -137,7 +138,8 @@ void measure_equalizer()
         if (!control.apply_program(audio::EqualizerProgram::graphic(layout)))
             throw std::runtime_error{"Cannot apply EQ fixture"};
 
-        gui::EqualizerPanel panel{control, nullptr};
+        wiola::testing::PlayerControls commands{playback, writer, control};
+        gui::EqualizerPanel panel{control, commands.player.handle(), nullptr};
         panel.resize(1100, 850);
         panel.show();
         panel.findChild<QCheckBox*>("equalizerSpectrumEnabled")->setChecked(false);

@@ -19,12 +19,14 @@
  */
 
 #include <fakes/output.hpp>
+#include <fakes/player_control.hpp>
 #include <fakes/provider.hpp>
 #include <qt/localization/localization.hpp>
 #include <qt/widgets/appearance/theme.hpp>
 #include <qt/widgets/controls/dj/panel.hpp>
 #include <qt/widgets/controls/equalizer/band_editor.hpp>
 #include <qt/widgets/controls/equalizer/panel.hpp>
+#include <qt/widgets/controls/equalizer/preset_browser.hpp>
 #include <qt/widgets/controls/equalizer/response_graph.hpp>
 #include <qt/widgets/tests/support/gui_interaction.hpp>
 #include <qt/widgets/tests/support/modal_answer.hpp>
@@ -162,13 +164,14 @@ protected:
     platform::qt::QtSettingsAdapter writer{settings};
     app::EqualizerPresets presets{writer, 12};
     app::EqualizerControl control{playback, writer, &presets};
+    wiola::testing::PlayerControls commands{playback, writer, control};
     platform::qt::QtSoundToolsStore filter_store{settings};
     app::SoundToolsControl filters{playback.sound_tools(), filter_store};
 };
 
 TEST_F(EqualizerUi, NumericEditingAddsRemovesAndPersistsEveryFilterType)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* list = find<QListWidget>(panel, "equalizerBands");
@@ -213,7 +216,7 @@ TEST_F(EqualizerUi, NumericEditingAddsRemovesAndPersistsEveryFilterType)
 
 TEST_F(EqualizerUi, GraphSelectionDoesNotEditAndDraggingChangesTheSelectedBand)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
@@ -255,7 +258,7 @@ TEST_F(EqualizerUi, GraphSelectionDoesNotEditAndDraggingChangesTheSelectedBand)
 TEST_F(EqualizerUi, DoubleClickAddsABandAndEmptyProgramsRemainEditable)
 {
     ASSERT_TRUE(control.apply_program({}));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
@@ -298,7 +301,7 @@ TEST_F(EqualizerUi, BandCapacityIsReportedAndARejectedEditRestoresAcceptedValues
         program.bands[index] = {.id = {index + 1},
             .frequency = units::Frequency{1000.0 + index * 10.0}};
     ASSERT_TRUE(control.apply_program(program));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     EXPECT_FALSE(find<QPushButton>(panel, "equalizerAddBand")->isEnabled());
@@ -320,7 +323,7 @@ TEST_F(EqualizerUi, BandCapacityIsReportedAndARejectedEditRestoresAcceptedValues
 
 TEST_F(EqualizerUi, InactiveBandsKeepTheirFrequencyAndFollowStreamChanges)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto program = control.program();
@@ -338,7 +341,7 @@ TEST_F(EqualizerUi, InactiveBandsKeepTheirFrequencyAndFollowStreamChanges)
 
 TEST_F(EqualizerUi, LiveSpectrumCanFreezeResumeExpireAndUnsubscribeWithoutChangingPlayback)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     open_tone(playback);
@@ -376,7 +379,7 @@ TEST_F(EqualizerUi, LiveSpectrumCanFreezeResumeExpireAndUnsubscribeWithoutChangi
 
 TEST_F(EqualizerUi, ClearingSpectrumAlsoClearsFreezeAndCanResumeFreshMeasurements)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     open_tone(playback);
@@ -415,7 +418,8 @@ TEST_F(EqualizerUi, LowRateSpectrumWaitsForItsHopCadenceBeforeExpiring)
     platform::qt::QtSettingsAdapter storage{stored};
     app::EqualizerControl equalizer{low, storage};
     open_tone(low);
-    EqualizerPanel panel{equalizer, nullptr};
+    wiola::testing::PlayerControls client{low, storage, equalizer};
+    EqualizerPanel panel{equalizer, client.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* status = find<QLabel>(panel, "equalizerStatus");
@@ -450,7 +454,8 @@ TEST_F(EqualizerUi, SpectrumBackendFailureIsVisibleAndCanBeDisabled)
             throw std::runtime_error{"controlled spectrum failure"};
         }};
     app::EqualizerControl failing_control{failing, writer};
-    EqualizerPanel panel{failing_control, nullptr};
+    wiola::testing::PlayerControls client{failing, writer, failing_control};
+    EqualizerPanel panel{failing_control, client.player.handle(), nullptr};
     watch(panel);
     panel.show();
     open_tone(failing);
@@ -557,7 +562,7 @@ TEST_F(EqualizerUi, LanguageChangesKeepSelectionParameterPrecisionAndNumericDraf
 {
     QSettings language_settings{data_.filePath("language.ini"), QSettings::IniFormat};
     Localization language{language_settings, {"en"}};
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* list = find<QListWidget>(panel, "equalizerBands");
@@ -578,7 +583,7 @@ TEST_F(EqualizerUi, LanguageChangesKeepSelectionParameterPrecisionAndNumericDraf
 
 TEST_F(EqualizerUi, LargeFontsKeepPlotLabelsAndBandCommandsAccessibleByScrolling)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     auto large = panel.font();
     large.setPointSize(24);
@@ -621,7 +626,8 @@ TEST_F(EqualizerUi, ANewSampleRateRefreshesActivityWithoutDiscardingAuthoredBand
     program.bands[0].frequency = units::Frequency{16000.0};
     program.bands[0].gain_db = 3.0F;
     ASSERT_TRUE(changed_control.apply_program(program));
-    EqualizerPanel panel{changed_control, nullptr};
+    wiola::testing::PlayerControls client{changed, writer, changed_control};
+    EqualizerPanel panel{changed_control, client.player.handle(), nullptr};
     watch(panel);
     panel.show();
     open_tone(changed);
@@ -658,7 +664,7 @@ int main(int argc, char** argv)
 
 TEST_F(EqualizerUi, ResetUndoAndComparisonControlsRecoverTheSound)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     control.set_band_gain(0, 3);
     ASSERT_TRUE(await_gui([&] { return find<QPushButton>(panel, "equalizerUndo")->isEnabled(); }));
@@ -680,7 +686,7 @@ TEST_F(EqualizerUi, ResetUndoAndComparisonControlsRecoverTheSound)
 
 TEST_F(EqualizerUi, AdvancedChannelViewEditsOnlyItsSelectedSpeaker)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* separate = find<QCheckBox>(panel, "equalizerSeparateChannels");
     auto* channel = find<QComboBox>(panel, "equalizerChannel");
@@ -706,7 +712,7 @@ TEST_F(EqualizerUi, AdvancedChannelViewEditsOnlyItsSelectedSpeaker)
 
 TEST_F(EqualizerUi, OneGraphDragIsOneUndoStep)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
     const auto id = control.program().bands[2].id;
@@ -735,7 +741,8 @@ TEST_F(EqualizerUi, DetectedLayoutsShowHonestSpeakerNamesAndKeepResetAvailable)
         ManualDevice output;
         app::PlaybackService service{output.factory(), tones(spec)};
         app::EqualizerControl editing{service, writer};
-        EqualizerPanel panel{editing, nullptr};
+        wiola::testing::PlayerControls client{service, writer, editing};
+        EqualizerPanel panel{editing, client.player.handle(), nullptr};
         panel.show();
         open_tone(service);
         ASSERT_TRUE(await_gui([&] {
@@ -783,7 +790,8 @@ TEST_F(EqualizerUi, SavingFailuresLeaveAudibleEditsRecoverable)
     } unavailable;
 
     app::EqualizerControl editing{playback, unavailable, &presets};
-    EqualizerPanel panel{editing, nullptr};
+    wiola::testing::PlayerControls client{playback, unavailable, editing};
+    EqualizerPanel panel{editing, client.player.handle(), nullptr};
     panel.show();
     find<QPushButton>(panel, "equalizerCompareB")->click();
     EXPECT_TRUE(find<QLabel>(panel, "equalizerStatus")->text().contains("Undo"));
@@ -821,7 +829,7 @@ TEST_F(EqualizerUi, GenrePickerIsOptInUndoableAndKeepsToneChannelsAndListeningOp
     const auto initial = control.workspace();
     const auto other_channel = playback.equalizer_program();
     const auto initial_filters = filters.settings();
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* picker = find<QComboBox>(panel, "equalizerPresets");
     EXPECT_EQ(control.workspace(), initial);
@@ -869,7 +877,7 @@ TEST_F(EqualizerUi, GenrePickerIsOptInUndoableAndKeepsToneChannelsAndListeningOp
 TEST_F(EqualizerUi, GenreNamesTranslateAndUserCopiesRemainIndependentlyEditable)
 {
     Localization language{settings, {"en"}};
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* picker = find<QComboBox>(panel, "equalizerPresets");
     picker->setCurrentIndex(picker->findText("Rock"));
@@ -900,7 +908,7 @@ TEST_F(EqualizerUi, SavedPresetManagerReordersRenamesAndDeletesWithoutLoadingThe
         ASSERT_TRUE(presets.save({.name = name,
             .program = std::make_shared<const audio::EqualizerProgram>(control.program())}));
     const auto before = control.workspace();
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     find<QPushButton>(panel, "equalizerManagePresets")->click();
     auto* list = find<QListWidget>(panel, "equalizerSavedPresetList");
@@ -935,7 +943,7 @@ TEST_F(EqualizerUi, PickerContextActionsManageSavedEntriesButNeverBuiltInCurves)
     for (const auto* name : {"A", "B"})
         ASSERT_TRUE(presets.save({.name = name,
             .program = std::make_shared<const audio::EqualizerProgram>(control.program())}));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* picker = find<QComboBox>(panel, "equalizerPresets");
     const auto before = control.workspace();
@@ -988,7 +996,7 @@ TEST_F(EqualizerUi, PickerContextActionsManageSavedEntriesButNeverBuiltInCurves)
 
 TEST_F(EqualizerUi, PresetPickerSavesCopiesRenamesLoadsAndDeletesWithoutTouchingOtherSounds)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
     auto* name = find<QLineEdit>(panel, "equalizerPresetName");
@@ -1036,7 +1044,7 @@ TEST_F(EqualizerUi, AWrongLayoutPresetCannotReplaceTheCurrentSound)
     ASSERT_TRUE(presets.save(
         {.name = "Surround", .mode = audio::EqualizerMode::surround, .program = surround}
     ));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     const auto before = control.workspace();
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
@@ -1060,7 +1068,7 @@ TEST_F(EqualizerUi, PresetFileDialogsExportAndImportWithoutChangingPlayback)
 #endif
     const auto program = std::make_shared<const audio::EqualizerProgram>(control.program());
     ASSERT_TRUE(presets.save({.name = "Original", .program = program}));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     find<QPushButton>(panel, "equalizerManagePresets")->click();
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
@@ -1099,7 +1107,7 @@ TEST_F(EqualizerUi, PresetFileDialogsExportAndImportWithoutChangingPlayback)
 
 TEST_F(EqualizerUi, HoldingListenNeverPersistsAndReleaseRestoresAuthoredSettings)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     QCoreApplication::processEvents();
     const auto before = control.workspace();
@@ -1122,7 +1130,7 @@ TEST_F(EqualizerUi, HoldingListenNeverPersistsAndReleaseRestoresAuthoredSettings
 
 TEST_F(EqualizerUi, ListeningCannotRemainLatchedAfterFocusLossHideOrReset)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     QCoreApplication::processEvents();
     auto* listen = find<QPushButton>(panel, "equalizerAudition");
@@ -1159,7 +1167,7 @@ TEST_F(EqualizerUi, ListeningCannotRemainLatchedAfterFocusLossHideOrReset)
 
 TEST_F(EqualizerUi, StreamReplacementEndsListeningAndUnavailableBandsCannotBeAuditioned)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     QCoreApplication::processEvents();
     auto* listen = find<QPushButton>(panel, "equalizerAudition");
@@ -1178,7 +1186,7 @@ TEST_F(EqualizerUi, RussianRecoveryLabelsUpdateWithoutChangingTheSoundOrDrafts)
 {
     QSettings language_settings{data_.filePath("language.ini"), QSettings::IniFormat};
     Localization language{language_settings, {"en"}};
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     control.set_band_gain(0, 3);
     const auto before = control.workspace();
@@ -1199,7 +1207,7 @@ TEST_F(EqualizerUi, ChangedSoundsAreClearlyCustomAndOtherModePresetsCanStillBeMa
 {
     auto saved = std::make_shared<const audio::EqualizerProgram>(control.program());
     ASSERT_TRUE(presets.save({.name = "Original", .program = saved}));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
     choice->setCurrentIndex(choice->findData("Original"));
@@ -1226,7 +1234,7 @@ TEST_F(EqualizerUi, ChangedSoundsAreClearlyCustomAndOtherModePresetsCanStillBeMa
 
 TEST_F(EqualizerUi, BandComparisonChannelAndMeterControlsAreDirectlyVisible)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     QCoreApplication::processEvents();
@@ -1245,7 +1253,7 @@ TEST_F(EqualizerUi, BandComparisonChannelAndMeterControlsAreDirectlyVisible)
 
 TEST_F(EqualizerUi, SavedPresetManagementHasOneDirectReusableDialog)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* manage = find<QPushButton>(panel, "equalizerManagePresets");
     EXPECT_FALSE(manage->isCheckable());
@@ -1267,7 +1275,7 @@ TEST_F(EqualizerUi, SavedPresetManagementHasOneDirectReusableDialog)
 
 TEST_F(EqualizerUi, AnImmediateBandEditPreservesToneChangesFromTheDjWindow)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     DjPanel dj{control, filters, nullptr};
     find<QSlider>(dj, "djBass")->setValue(35);
@@ -1279,7 +1287,7 @@ TEST_F(EqualizerUi, AnImmediateBandEditPreservesToneChangesFromTheDjWindow)
 
 TEST_F(EqualizerUi, VisibleBandControlsAndDjFadersShareUndoWithoutReplacingOtherSettings)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     EXPECT_TRUE(find<QListWidget>(panel, "equalizerBands")->isVisible());
@@ -1307,7 +1315,7 @@ TEST_F(EqualizerUi, WidthHandlesAndSelectedBandResetAreUndoableAndKeepOtherBands
     program.bands[0].frequency = units::Frequency{1000};
     program.bands[0].gain_db = 6;
     ASSERT_TRUE(control.apply_program(program));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     auto* graph = find<EqualizerGraph>(panel, "equalizerGraph");
@@ -1343,7 +1351,7 @@ TEST_F(EqualizerUi, PlaybackMetersAndMeasuredComparisonWorkWithoutLiveSpectrum)
     ASSERT_TRUE(control.select_comparison(1));
     route.tones.warmth = 6;
     ASSERT_TRUE(control.apply_program(route));
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     find<QCheckBox>(panel, "equalizerSpectrumEnabled")->setChecked(false);
@@ -1423,7 +1431,7 @@ TEST_F(EqualizerUi, SpectrumPeakHoldIsOptionalAndClearsWhenDisabled)
 TEST_F(EqualizerUi, RussianListeningLabelsSwitchWithoutEditingAudio)
 {
     Localization language{settings, {"en"}};
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     watch(panel);
     panel.show();
     const auto before = control.workspace();
@@ -1464,7 +1472,8 @@ TEST_F(EqualizerUi, FailedPresetOrderingRestoresBothListAndPickerWithoutAudioEdi
             .program = std::make_shared<const audio::EqualizerProgram>(control.program())});
     app::EqualizerPresets library{store, 12};
     app::EqualizerControl editing{playback, writer, &library};
-    EqualizerPanel panel{editing, nullptr};
+    wiola::testing::PlayerControls client{playback, writer, editing};
+    EqualizerPanel panel{editing, client.player.handle(), nullptr};
     panel.show();
     find<QPushButton>(panel, "equalizerManagePresets")->click();
     auto* list = find<QListWidget>(panel, "equalizerSavedPresetList");
@@ -1486,7 +1495,8 @@ TEST_F(EqualizerUi, PresetPersistenceExceptionsKeepThePreviousLibraryAndSound)
     };
     app::EqualizerPresets library{store, control.max_band_gain()};
     app::EqualizerControl editing{playback, writer, &library};
-    EqualizerPanel panel{editing, nullptr};
+    wiola::testing::PlayerControls client{playback, writer, editing};
+    EqualizerPanel panel{editing, client.player.handle(), nullptr};
     panel.show();
     const auto before = editing.workspace();
     find<QPushButton>(panel, "equalizerManagePresets")->click();
@@ -1509,7 +1519,7 @@ TEST_F(EqualizerUi, PresetPersistenceExceptionsKeepThePreviousLibraryAndSound)
 
 TEST_F(EqualizerUi, RejectedPresetAndToneCommandsRestoreTheAcceptedControls)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     const auto before = control.workspace();
     playback.stop_accepting();
@@ -1532,7 +1542,7 @@ TEST_F(EqualizerUi, RejectedPresetAndToneCommandsRestoreTheAcceptedControls)
 
 TEST_F(EqualizerUi, StaleSelectedBandCannotLatchAudition)
 {
-    EqualizerPanel panel{control, nullptr};
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
     panel.show();
     auto* listen = find<QPushButton>(panel, "equalizerAudition");
     ASSERT_TRUE(listen->isEnabled());
@@ -1559,7 +1569,8 @@ TEST_F(EqualizerUi, InvalidPresetImportsAndCancelledExportsKeepTheWorkingSound)
     store.values = {original};
     app::EqualizerPresets library{store, control.max_band_gain()};
     app::EqualizerControl editing{playback, writer, &library};
-    EqualizerPanel panel{editing, nullptr};
+    wiola::testing::PlayerControls client{playback, writer, editing};
+    EqualizerPanel panel{editing, client.player.handle(), nullptr};
     panel.show();
     find<QPushButton>(panel, "equalizerManagePresets")->click();
     auto* choice = find<QComboBox>(panel, "equalizerPresets");
@@ -1612,4 +1623,20 @@ TEST_F(EqualizerUi, InvalidPresetImportsAndCancelledExportsKeepTheWorkingSound)
     EXPECT_TRUE(status->text().contains("Could not export"));
     EXPECT_EQ(editing.workspace(), before);
     EXPECT_EQ(library.values().size(), 1);
+}
+
+TEST_F(EqualizerUi, PresetFeedbackMayCloseItsEditorWithoutRetargetingTheAcceptedSound)
+{
+    auto panel = std::make_unique<EqualizerPanel>(control, commands.player.handle(), nullptr);
+    auto* browser = panel->findChild<EqualizerPresetBrowser*>();
+    ASSERT_NE(browser, nullptr);
+    QObject::connect(browser, &EqualizerPresetBrowser::changed, [&] { panel.reset(); });
+    auto* picker = find<QComboBox>(*panel, "equalizerPresets");
+    const auto flat = picker->findText("Flat");
+    ASSERT_GE(flat, 0);
+    picker->setCurrentIndex(flat);
+    ASSERT_TRUE(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, flat)));
+
+    EXPECT_EQ(panel, nullptr);
+    EXPECT_EQ(control.program().count, 0);
 }

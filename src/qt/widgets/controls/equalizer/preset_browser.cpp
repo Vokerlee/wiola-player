@@ -35,6 +35,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTimer>
@@ -83,23 +84,13 @@ QString genre_name(app::EqualizerGenre genre)
     return {};
 }
 
-const app::GenreEqualizerPreset* selected_genre(const QComboBox& picker)
-{
-    const auto value = picker.currentData(genre_role);
-    if (!value.isValid())
-        return nullptr;
-
-    const auto genres = app::genre_equalizer_presets();
-    const auto found = std::ranges::find(genres, static_cast<app::EqualizerGenre>(value.toInt()),
-        &app::GenreEqualizerPreset::genre);
-    return found == genres.end() ? nullptr : &*found;
-}
-
 } // namespace
 
-EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control, QWidget* parent)
+EqualizerPresetBrowser::EqualizerPresetBrowser(app::EqualizerControl& control,
+    app::PlayerControl::Handle player, QWidget* parent)
     : QWidget{parent}
     , control_{control}
+    , player_{std::move(player)}
     , details_{new QDialog{this}}
     , presets_{new QComboBox{this}}
     , name_{new QLineEdit{this}}
@@ -236,12 +227,17 @@ void EqualizerPresetBrowser::refresh()
     presets_->clear();
     presets_->addItem(Text::tr("Custom sound"));
     presets_->addItem(Text::tr("Flat"));
+    presets_->setItemData(1, QStringLiteral("builtin:flat"), identity_role);
     const auto route = control_.program();
     int current_index = route.count == 0 ? 1 : 0;
     for (const auto& genre : app::genre_equalizer_presets()) {
         presets_->addItem(genre_name(genre.genre));
         const auto index = presets_->count() - 1;
         presets_->setItemData(index, static_cast<int>(genre.genre), genre_role);
+        const auto catalog = app::builtin_equalizer_presets();
+        const auto builtin = std::ranges::find(catalog, std::optional{genre.genre},
+            &app::BuiltinEqualizerPreset::genre);
+        presets_->setItemData(index, QString::fromStdString(builtin->id.value), identity_role);
         if (genre.matches(route))
             current_index = index;
     }
@@ -269,6 +265,7 @@ void EqualizerPresetBrowser::load(int index)
 {
     if (index == 0)
         return;
+    const QPointer<EqualizerPresetBrowser> alive{this};
     try {
         const auto* library = control_.presets();
         const auto* preset = library ? library->find(selected_name()) : nullptr;
@@ -283,21 +280,42 @@ void EqualizerPresetBrowser::load(int index)
             return;
         }
         bool accepted;
-        if (const auto* genre = selected_genre(*presets_)) {
-            control_.finish_edit();
-            accepted = control_.apply_program(genre->apply_to(control_.program()));
+        const app::EqualizerPresetId builtin{
+            presets_->itemData(index, identity_role).toString().toStdString()};
+        if (!builtin.value.empty()) {
+            auto* player = player_.get();
+            const auto result = player
+                ? player->apply_preset(builtin, app::preset_editor_scope(control_))
+                : app::ControlResult{app::ControlError::unavailable};
+            if (!alive)
+                return;
+            const auto* effect = std::get_if<app::ControlEffect>(&result);
+            accepted = effect != nullptr;
+            if (effect && effect->durability == app::ControlDurability::failed) {
+                emit changed();
+                if (!alive)
+                    return;
+                emit message(
+                    Text::tr("The sound changed but could not be saved. You can still use Undo.")
+                );
+                return;
+            }
         } else {
-            const audio::EqualizerProgram flat;
-            accepted = control_.load_preset(preset ? *preset->program : flat);
+            accepted = preset && control_.load_preset(*preset->program);
         }
         if (!accepted) {
             emit message(Text::tr("Could not apply this preset. The current sound is kept."));
             return;
         }
         emit changed();
-        refresh();
+        if (alive)
+            refresh();
     } catch (const std::exception&) {
+        if (!alive)
+            return;
         emit changed();
+        if (!alive)
+            return;
         emit message(Text::tr("The sound changed but could not be saved. You can still use Undo."));
     }
 }
