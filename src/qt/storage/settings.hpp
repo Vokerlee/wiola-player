@@ -42,6 +42,8 @@ class QtSettingsAdapter final : public app::PlaybackSettingsWriter,
 public:
     explicit QtSettingsAdapter(QSettings& settings) noexcept;
 
+    [[nodiscard]] bool writes_are_durable() const noexcept override { return false; }
+
     /// Reads slider positions, switches, and per-band decibel gains for the supplied policies.
     [[nodiscard]] app::PlayerSettings read(const app::VolumeScale& volume,
         const audio::EqualizerConfig& equalizer) const;

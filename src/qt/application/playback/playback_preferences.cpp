@@ -64,9 +64,11 @@ bool PlaybackPreferences::flush()
     queue_.save();
     settings_.sync();
 
+    const bool settings_saved = settings_.status() == QSettings::NoError;
     const auto ui_saved = ui_session_.flush();
 
-    return settings_.status() == QSettings::NoError && ui_saved == SessionStateError::none;
+    // Session failure observers may dispose the owning runtime during this final callback.
+    return settings_saved && ui_saved == SessionStateError::none;
 }
 
 } // namespace wiola::app

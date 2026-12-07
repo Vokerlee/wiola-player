@@ -169,3 +169,9 @@ preset state. Editors only translate the resulting catalog and identity into lab
 EQ bypass is an explicit idempotent basic command. It changes only the enabled flag of the
 current output mode and active comparison; preset identity describes the authored sound and
 remains meaningful while bypassed. Selecting another preset preserves bypass.
+
+Native synchronous preference stores report saved writes. Buffered Qt preference writes report
+pending; the runtime owns final flush diagnostics. Result facts are captured before semantic
+writers that may dispose a client. Explicit host shutdown closes admission, persists preferences
+and drains required library work before final native observation delivery. Destruction omits
+optional control delivery; retryable shutdown failures and callback exceptions remain explicit.

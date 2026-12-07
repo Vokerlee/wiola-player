@@ -128,6 +128,8 @@ ControlResult commit_preset(EqualizerControl::Handle alive, PresetScope scope,
             .versions[scope.comparison] != before)
         return ControlError::stale_target;
 
+    const auto durability =
+        equalizer->writes_are_durable() ? ControlDurability::saved : ControlDurability::pending;
     try {
         if (!equalizer->load_preset(candidate))
             return ControlError::unavailable;
@@ -140,7 +142,7 @@ ControlResult commit_preset(EqualizerControl::Handle alive, PresetScope scope,
                     .versions[scope.comparison] != before;
         return ControlEffect{changed, ControlDurability::failed};
     }
-    return ControlEffect{true, ControlDurability::saved};
+    return ControlEffect{true, durability};
 }
 
 } // namespace

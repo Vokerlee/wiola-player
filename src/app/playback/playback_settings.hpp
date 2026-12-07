@@ -46,6 +46,10 @@ struct PlayerSettings {
 class PlaybackSettingsWriter {
 public:
     virtual ~PlaybackSettingsWriter() = default;
+
+    /// Buffered adapters override this; their host owns the final flush and its diagnostics.
+    [[nodiscard]] virtual bool writes_are_durable() const noexcept { return true; }
+
     virtual void write_volume_position(int position) = 0;
     virtual void write_boosted(bool boosted) = 0;
     virtual void write_equalizer_program(const audio::EqualizerProgram& program) = 0;
