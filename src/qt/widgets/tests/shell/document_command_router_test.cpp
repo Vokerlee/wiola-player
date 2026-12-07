@@ -208,6 +208,97 @@ TEST_F(DocumentCommandRouterTest, QueuePersistenceMayDisposeItsDocumentAdapter)
     }
 }
 
+TEST_F(DocumentCommandRouterTest, TwoNativeClientsAndTheDocumentAdapterShareOccurrenceEffects)
+{
+    const auto path = wiola::testing::write_wav("control-parity.wav", wiola::testing::source_rate,
+        platform::qt::QtPathAdapter::from_qt(directory.path()));
+    const auto resource = media::local_resource(path);
+    const auto first = preferences->control().handle();
+    const auto second = preferences->control().handle();
+    std::vector<app::ControlObservation> seen_first, seen_second;
+    auto first_subscription =
+        first.get()->observe([&](const auto& value) { seen_first.push_back(value); });
+    auto second_subscription =
+        second.get()->observe([&](const auto& value) { seen_second.push_back(value); });
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {path};
+    auto commands = router(dialogs);
+    commands.choose_tracks(false);
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        static_cast<void>(playback.pump());
+        first.get()->synchronize();
+        return playback.loaded();
+    }));
+    const auto initial = std::get<app::QueuePage>(first.get()->queue());
+    ASSERT_EQ(initial.tracks.size(), 1);
+    ASSERT_TRUE(
+        std::holds_alternative<app::ControlEffect>(second.get()->append_resources({resource}))
+    );
+    const auto duplicated = std::get<app::QueuePage>(first.get()->queue());
+    ASSERT_EQ(duplicated.tracks.size(), 2);
+    EXPECT_NE(duplicated.tracks[0].id, duplicated.tracks[1].id);
+
+    gui::DocumentCommandContext captured{.document = gui::DocumentId::queue(),
+        .capabilities = gui::TrackCapabilities::queue()};
+    captured.selection = {
+        {library->media_at(path), duplicated.tracks[1].id, path}
+    };
+    commands.execute(gui::TrackCommand::play, captured);
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        static_cast<void>(playback.pump());
+        second.get()->synchronize();
+        return playback.loaded() && playback.snapshot().identity &&
+            playback.snapshot().identity->occurrence == duplicated.tracks[1].id;
+    }));
+    ASSERT_FALSE(seen_first.empty());
+    ASSERT_FALSE(seen_second.empty());
+    EXPECT_EQ(seen_first.back().player.playback.identity,
+        seen_second.back().player.playback.identity);
+    EXPECT_EQ(seen_first.back().player.playback.identity->occurrence, duplicated.tracks[1].id);
+
+    captured.selection = {
+        {library->media_at(path), duplicated.tracks[0].id, path}
+    };
+    commands.execute(gui::TrackCommand::remove, std::move(captured));
+    const auto remaining = std::get<app::QueuePage>(second.get()->queue());
+    ASSERT_EQ(remaining.tracks.size(), 1);
+    EXPECT_EQ(remaining.tracks[0].id, duplicated.tracks[1].id);
+    EXPECT_EQ(remaining.installed->occurrence, duplicated.tracks[1].id);
+    EXPECT_EQ(std::get<app::ControlError>(first.get()->play_queue(duplicated.tracks[0].id)),
+        app::ControlError::not_found);
+}
+
+TEST_F(DocumentCommandRouterTest, AcceptedGuiOpenFailureHasIndependentNativeCompletionReaders)
+{
+    wiola::testing::ScriptedPlayerDialogs dialogs;
+    dialogs.paths = {platform::qt::QtPathAdapter::from_qt(directory.filePath("missing.wav"))};
+    auto commands = router(dialogs);
+    const auto first = preferences->control().handle();
+    const auto second = preferences->control().handle();
+    commands.choose_tracks(false);
+    const auto request = playback.open_request();
+    ASSERT_FALSE(outcomes.empty());
+    EXPECT_TRUE(outcomes.back().queue_changed);
+    EXPECT_EQ(outcomes.back().open_result, engine::OpenResult::loading);
+    ASSERT_TRUE(wiola::testing::await_gui([&] {
+        static_cast<void>(playback.pump());
+        first.get()->synchronize();
+        return playback.open_result() != engine::OpenResult::loading;
+    }));
+
+    const auto left = first.get()->completions();
+    const auto right = second.get()->completions();
+    ASSERT_EQ(left.values.size(), 1);
+    ASSERT_EQ(right.values.size(), 1);
+    EXPECT_EQ(left.values[0].request.id, request.id);
+    EXPECT_EQ(right.values[0].request.id, request.id);
+    EXPECT_EQ(left.values[0].status, app::ControlCompletionStatus::failed);
+    EXPECT_EQ(right.values[0].status, app::ControlCompletionStatus::failed);
+    EXPECT_TRUE(left.values[0].error);
+    EXPECT_TRUE(first.get()->completions(left.next).values.empty());
+    EXPECT_EQ(second.get()->completions().values.size(), 1);
+}
+
 TEST_F(DocumentCommandRouterTest, MediaOpeningUsesTheRuntimeAdapterAndCountsLocationlessRecords)
 {
     library::RepositoryTransaction seed{library->repository(), library->persistence()};
