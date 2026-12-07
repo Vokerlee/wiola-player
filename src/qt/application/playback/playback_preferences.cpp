@@ -48,6 +48,7 @@ PlaybackPreferences::PlaybackPreferences(PlaybackService& playback)
         playback.equalizer_config());
     volume_.apply_restored(restored.volume_position, restored.boosted);
     equalizer_.apply_restored(restored);
+    control_.bind_equalizer(equalizer_.handle());
     missing_ = queue_.restore();
     ui_session_.remap_queue(queue_.restore_mapping());
 }

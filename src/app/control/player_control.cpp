@@ -42,6 +42,20 @@ void PlayerControl::check_owner() const noexcept
     static_cast<void>(lifetime_.observe().get());
 }
 
+void PlayerControl::bind_equalizer(EqualizerControl::Handle equalizer)
+{
+    check_owner();
+    presets_.bind(std::move(equalizer));
+}
+
+ControlQuery<PresetCatalog> PlayerControl::preset_catalog() const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    return presets_.catalog();
+}
+
 void PlayerControl::bind_catalog(CatalogControl::Handle catalog)
 {
     check_owner();

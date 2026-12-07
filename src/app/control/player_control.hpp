@@ -24,6 +24,7 @@
 #include "completion_history.hpp"
 #include "control_observers.hpp"
 #include "control_types.hpp"
+#include "preset_control.hpp"
 #include "queue_control.hpp"
 
 #include <wiola/foundation/owner_thread_lifetime.hpp>
@@ -50,6 +51,9 @@ public:
     PlayerControl& operator=(const PlayerControl&) = delete;
     PlayerControl(PlayerControl&&) = delete;
     PlayerControl& operator=(PlayerControl&&) = delete;
+
+    void bind_equalizer(EqualizerControl::Handle equalizer);
+    [[nodiscard]] ControlQuery<PresetCatalog> preset_catalog() const;
 
     void bind_catalog(CatalogControl::Handle catalog);
     [[nodiscard]] ControlQuery<SearchPage> search(library::SearchQuery query,
@@ -110,6 +114,7 @@ private:
     PlaybackService& playback_;
     VolumeControl& volume_;
     QueueControl queue_;
+    PresetControl presets_;
     CompletionHistory completions_;
     ControlObservers observers_;
     core::OwnerThreadLifetime<PlayerControl> lifetime_{*this};
