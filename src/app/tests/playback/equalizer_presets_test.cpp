@@ -29,6 +29,25 @@ app::EqualizerPreset preset(std::string name)
     return {.name = std::move(name), .program = std::make_shared<const audio::EqualizerProgram>()};
 }
 
+TEST(EqualizerPresets, BuiltinIdentitiesHaveNoPresentationOrEnumOrderDependency)
+{
+    const auto catalog = app::builtin_equalizer_presets();
+    ASSERT_EQ(catalog.size(), 13);
+    const auto* flat = app::builtin_equalizer_preset({"builtin:flat"});
+    ASSERT_NE(flat, nullptr);
+    EXPECT_FALSE(flat->genre);
+    EXPECT_EQ(app::builtin_equalizer_preset({"builtin:rock"})->genre, app::EqualizerGenre::rock);
+    EXPECT_EQ(app::builtin_equalizer_preset({"Custom sound"}), nullptr);
+
+    for (const auto& preset : catalog) {
+        EXPECT_EQ(std::ranges::count(catalog, preset.id, &app::BuiltinEqualizerPreset::id), 1);
+        if (preset.genre)
+            EXPECT_EQ(std::ranges::count(app::genre_equalizer_presets(), *preset.genre,
+                          &app::GenreEqualizerPreset::genre),
+                1);
+    }
+}
+
 TEST(EqualizerPresets, GenreCurvesAreDistinctBoundedAndOnlyReplaceTheRequestedBands)
 {
     const auto genres = app::genre_equalizer_presets();

@@ -47,6 +47,22 @@ enum class EqualizerGenre {
     ambient,
 };
 
+/// Domain identity, independent of translated labels and presentation order.
+struct EqualizerPresetId {
+    std::string value;
+    [[nodiscard]] bool operator==(const EqualizerPresetId&) const = default;
+};
+
+struct BuiltinEqualizerPreset {
+    EqualizerPresetId id;
+    /// Absence denotes Flat. Custom sound is never an actionable preset.
+    std::optional<EqualizerGenre> genre;
+};
+
+[[nodiscard]] std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets() noexcept;
+[[nodiscard]] const BuiltinEqualizerPreset*
+builtin_equalizer_preset(const EqualizerPresetId& id) noexcept;
+
 /// Read-only starting curves. Applying one replaces manual bands in the displayed route only.
 struct GenreEqualizerPreset {
     static constexpr std::size_t band_count{15};

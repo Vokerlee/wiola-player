@@ -93,6 +93,33 @@ std::span<const GenreEqualizerPreset> genre_equalizer_presets() noexcept
     return curves;
 }
 
+std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets() noexcept
+{
+    static const std::array catalog{
+        BuiltinEqualizerPreset{{"builtin:flat"},       std::nullopt              },
+        BuiltinEqualizerPreset{{"builtin:pop"},        EqualizerGenre::pop       },
+        BuiltinEqualizerPreset{{"builtin:rock"},       EqualizerGenre::rock      },
+        BuiltinEqualizerPreset{{"builtin:metal"},      EqualizerGenre::metal     },
+        BuiltinEqualizerPreset{{"builtin:hip-hop"},    EqualizerGenre::hip_hop   },
+        BuiltinEqualizerPreset{{"builtin:electronic"}, EqualizerGenre::electronic},
+        BuiltinEqualizerPreset{{"builtin:dance"},      EqualizerGenre::dance     },
+        BuiltinEqualizerPreset{{"builtin:jazz"},       EqualizerGenre::jazz      },
+        BuiltinEqualizerPreset{{"builtin:classical"},  EqualizerGenre::classical },
+        BuiltinEqualizerPreset{{"builtin:acoustic"},   EqualizerGenre::acoustic  },
+        BuiltinEqualizerPreset{{"builtin:soul"},       EqualizerGenre::soul      },
+        BuiltinEqualizerPreset{{"builtin:reggae"},     EqualizerGenre::reggae    },
+        BuiltinEqualizerPreset{{"builtin:ambient"},    EqualizerGenre::ambient   },
+    };
+    return catalog;
+}
+
+const BuiltinEqualizerPreset* builtin_equalizer_preset(const EqualizerPresetId& id) noexcept
+{
+    const auto catalog = builtin_equalizer_presets();
+    const auto found = std::ranges::find(catalog, id, &BuiltinEqualizerPreset::id);
+    return found == catalog.end() ? nullptr : &*found;
+}
+
 audio::EqualizerProgram GenreEqualizerPreset::apply_to(audio::EqualizerProgram route) const noexcept
 {
     route.bands = {};
