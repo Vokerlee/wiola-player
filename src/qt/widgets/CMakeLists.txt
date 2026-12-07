@@ -37,6 +37,7 @@ wiola_add_library(
         shell/document_host.cpp
         shell/main_window.cpp
         shell/window_panels.cpp
+        shell/document_command_context.cpp
         shell/document_command_router.cpp
         shell/player_dialogs.cpp
         shell/player_menu.cpp

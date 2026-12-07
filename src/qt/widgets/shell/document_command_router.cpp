@@ -72,14 +72,17 @@ void DocumentCommandRouter::open(std::vector<std::filesystem::path> paths, bool 
     for (const auto& path : paths)
         library_->request_metadata(path);
 
+    const QPointer<DocumentCommandRouter> alive{this};
     const auto result = append ? control_.append_resources(media::local_resources(paths))
                                : control_.open_resources(media::local_resources(paths));
     const auto* effect = std::get_if<app::ControlEffect>(&result);
     const auto message = append ? Text::tr("%n track(s) added to play queue", nullptr,
                                       static_cast<int>(effect ? effect->accepted_count : 0))
                                 : Text::tr("Opening %1…").arg(first);
-    publish(queue_command_outcome(result, message, Text::tr("Could not open the selected tracks"),
-        append ? std::nullopt : std::optional{playback_.open_result()}));
+    if (alive)
+        publish(queue_command_outcome(result, message,
+            Text::tr("Could not open the selected tracks"),
+            append ? std::nullopt : std::optional{playback_.open_result()}));
 }
 
 void DocumentCommandRouter::choose_tracks(bool append)
@@ -242,15 +245,17 @@ void DocumentCommandRouter::play_saved(const library::PlaylistId& id,
     if (!library_)
         return;
 
+    const QPointer<DocumentCommandRouter> alive{this};
     const auto result = control_.open_playlist(id, entry);
     const auto* effect = std::get_if<app::ControlEffect>(&result);
     const auto message = effect && effect->unavailable_count
         ? Text::tr("%n unavailable track(s) skipped", nullptr,
               static_cast<int>(effect->unavailable_count))
         : QString{Text::tr("opening saved playlist...")};
-    publish(queue_command_outcome(result, message,
-        Text::tr("The saved playlist has no playable tracks for this command"),
-        playback_.open_result()));
+    if (alive)
+        publish(queue_command_outcome(result, message,
+            Text::tr("The saved playlist has no playable tracks for this command"),
+            playback_.open_result()));
 }
 
 void DocumentCommandRouter::clear_queue()
@@ -258,8 +263,10 @@ void DocumentCommandRouter::clear_queue()
     if (!library_)
         return;
 
-    publish(queue_command_outcome(control_.clear_queue(), {},
-        Text::tr("Could not clear the play queue")));
+    const QPointer<DocumentCommandRouter> alive{this};
+    const auto result = control_.clear_queue();
+    if (alive)
+        publish(queue_command_outcome(result, {}, Text::tr("Could not clear the play queue")));
 }
 
 void DocumentCommandRouter::rescan(const library::WorkspaceId& id, bool recursive)
@@ -296,11 +303,7 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
 
     if (command == TrackCommand::remove) {
         if (const auto* playlist = context.document.playlist()) {
-            std::vector<library::PlaylistEntryId> entries;
-
-            for (const auto& selected : context.selection)
-                if (const auto* entry = std::get_if<library::PlaylistEntryId>(&selected.occurrence))
-                    entries.push_back(*entry);
+            const auto entries = context.playlist_entries();
 
             if (entries.empty())
                 return;
@@ -321,15 +324,15 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
         if (!context.document.is_queue())
             return;
 
-        std::vector<engine::QueueEntryId> occurrences;
-        for (const auto& selected : context.selection)
-            if (const auto* id = std::get_if<engine::QueueEntryId>(&selected.occurrence))
-                occurrences.push_back(*id);
+        const auto occurrences = context.queue_occurrences();
         if (occurrences.empty())
             return;
 
-        publish(queue_command_outcome(control_.remove_queue(occurrences), {},
-            Text::tr("Could not remove the selected tracks")));
+        const QPointer<DocumentCommandRouter> alive{this};
+        const auto result = control_.remove_queue(occurrences);
+        if (alive)
+            publish(queue_command_outcome(result, {},
+                Text::tr("Could not remove the selected tracks")));
 
         return;
     }
@@ -340,9 +343,11 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
 
         if (const auto* id =
                 std::get_if<engine::QueueEntryId>(&context.selection.front().occurrence)) {
+            const QPointer<DocumentCommandRouter> alive{this};
             const auto result = control_.play_queue(*id);
-            publish(queue_command_outcome(result, {},
-                Text::tr("Could not open the selected tracks"), playback_.open_result()));
+            if (alive)
+                publish(queue_command_outcome(result, {},
+                    Text::tr("Could not open the selected tracks"), playback_.open_result()));
         }
 
         return;
@@ -350,14 +355,8 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
 
     if (command == TrackCommand::play || command == TrackCommand::append ||
         command == TrackCommand::apply_order) {
-        std::vector<std::filesystem::path> paths;
-
-        if (command == TrackCommand::apply_order)
-            paths = std::move(context.displayed_paths);
-        else
-            for (const auto& selected : context.selection)
-                if (!selected.location.empty())
-                    paths.push_back(selected.location);
+        auto paths = command == TrackCommand::apply_order ? std::move(context.displayed_paths)
+                                                          : context.selected_paths();
 
         if (paths.empty()) {
             publish({Text::tr("Select playable tracks for this command")});
@@ -407,10 +406,7 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
 
     const QPointer<DocumentCommandRouter> alive{this};
     if (moving) {
-        std::vector<library::PlaylistEntryId> entries;
-        for (const auto& selected : context.selection)
-            if (const auto* id = std::get_if<library::PlaylistEntryId>(&selected.occurrence))
-                entries.push_back(*id);
+        const auto entries = context.playlist_entries();
         app::PlaylistTransfer transfer{library_->repository(), library_->playlist_destination(),
             library_->persistence()};
         const auto result = transfer.move_to(*source, *destination, entries);
@@ -421,9 +417,7 @@ void DocumentCommandRouter::execute(TrackCommand command, DocumentCommandContext
         return;
     }
 
-    std::vector<app::MediaTransfer> media;
-    for (const auto& selected : context.selection)
-        media.push_back({selected.media, selected.location});
+    const auto media = context.transfers();
     const auto result = control_.append_playlist(*destination, media);
     if (!alive)
         return;

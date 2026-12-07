@@ -886,9 +886,7 @@ void MainWindow::show_dj()
 void MainWindow::set_volume(int percent)
 {
     const auto result = control_.set_volume(percent);
-    if (const auto* effect = std::get_if<app::ControlEffect>(&result);
-        effect && effect->durability == app::ControlDurability::failed)
-        show_status(Text::tr("Could not save the volume setting."));
+    status_->show_save_result(result, Text::tr("Could not save the volume setting."));
 
     show_volume();
 }

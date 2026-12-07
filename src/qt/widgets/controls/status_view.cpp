@@ -57,6 +57,13 @@ StatusView::StatusView(QWidget* parent)
         [] { return Text::tr("Transfer destination"); });
 }
 
+void StatusView::show_save_result(const app::ControlResult& result, const QString& failure)
+{
+    const auto* effect = std::get_if<app::ControlEffect>(&result);
+    if (effect && effect->durability == app::ControlDurability::failed)
+        show_message(failure);
+}
+
 void StatusView::show_message(const QString& text)
 {
     message_->setText(text);
