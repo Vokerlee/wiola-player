@@ -4,6 +4,13 @@ add_subdirectory(playback)
 
 if(
     NOT WIOLA_COMPONENT_BUILD
+    OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
+)
+    add_subdirectory(control)
+endif()
+
+if(
+    NOT WIOLA_COMPONENT_BUILD
     OR library_persistence IN_LIST WIOLA_SELECTED_COMPONENTS
 )
     find_package(Threads REQUIRED)

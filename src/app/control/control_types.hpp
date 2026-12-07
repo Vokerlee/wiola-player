@@ -1,0 +1,61 @@
+/**
+ * @file
+ * @brief Typed listener commands and truthful application control outcomes.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include <variant>
+
+namespace wiola::app {
+
+/// A desired state, independent of a play/pause button's current presentation.
+enum class PlaybackIntent {
+    playing,
+    paused,
+    stopped,
+};
+
+/// Rejection before a requested operation can be applied.
+enum class ControlError {
+    unavailable,
+    shutting_down,
+    invalid_argument,
+    stale_target,
+    not_found,
+    incompatible_mode,
+};
+
+/// Persistence is independent of whether the audible/application effect took place.
+enum class ControlDurability {
+    not_required,
+    saved,
+    failed,
+};
+
+struct ControlEffect {
+    bool changed{false};
+    ControlDurability durability{ControlDurability::not_required};
+
+    bool operator==(const ControlEffect&) const = default;
+};
+
+/// A completed synchronous command. Asynchronous loading has its own receipt/outcome contract.
+using ControlResult = std::variant<ControlEffect, ControlError>;
+
+} // namespace wiola::app
