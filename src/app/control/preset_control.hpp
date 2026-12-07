@@ -51,6 +51,7 @@ struct PresetCatalog {
 class PresetControl final {
 public:
     void bind(EqualizerControl::Handle equalizer);
+    [[nodiscard]] ControlResult set_enabled(bool enabled);
     [[nodiscard]] ControlQuery<PresetCatalog> catalog(std::optional<PresetScope> scope = {}) const;
     [[nodiscard]] ControlQuery<PresetState> state(std::optional<PresetScope> scope = {}) const;
     [[nodiscard]] ControlResult apply(const EqualizerPresetId& id,

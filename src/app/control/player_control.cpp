@@ -42,6 +42,14 @@ void PlayerControl::check_owner() const noexcept
     static_cast<void>(lifetime_.observe().get());
 }
 
+ControlResult PlayerControl::set_equalizer_enabled(bool enabled)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    return presets_.set_enabled(enabled);
+}
+
 void PlayerControl::bind_equalizer(EqualizerControl::Handle equalizer)
 {
     check_owner();

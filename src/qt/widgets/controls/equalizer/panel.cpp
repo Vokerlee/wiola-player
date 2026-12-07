@@ -36,6 +36,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
+#include <QPointer>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -65,8 +66,9 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, app::PlayerCont
     QWidget* parent)
     : QWidget(parent, Qt::Window)
     , equalizer_(equalizer)
+    , player_{std::move(player)}
     , listening_(new EqualizerListeningTools{equalizer, this})
-    , presets_(new EqualizerPresetBrowser{equalizer, std::move(player), this})
+    , presets_(new EqualizerPresetBrowser{equalizer, player_, this})
     , session_tools_(new EqualizerSessionTools{equalizer, this})
     , graph_(new EqualizerGraph{this})
     , editor_(new EqualizerBandEditor{this})
@@ -244,9 +246,21 @@ EqualizerPanel::EqualizerPanel(app::EqualizerControl& equalizer, app::PlayerCont
     layout->addWidget(status_);
 
     connect(enabled_, &QCheckBox::toggled, this, [this](bool enabled) {
-        auto proposed = equalizer_.program();
-        proposed.enabled = enabled;
-        apply(std::move(proposed));
+        auto* player = player_.get();
+        if (!player)
+            return;
+        const QPointer<EqualizerPanel> alive{this};
+        const auto result = player->set_equalizer_enabled(enabled);
+        if (!alive)
+            return;
+        synchronize();
+        const auto* effect = std::get_if<app::ControlEffect>(&result);
+        if (!effect)
+            status_->setText(Text::tr("Could not apply these filter settings."));
+        else if (effect->durability == app::ControlDurability::failed)
+            status_->setText(
+                Text::tr("The sound changed but could not be saved. You can still use Undo.")
+            );
     });
     connect(add_, &QPushButton::clicked, this, [this] { add_band(1000.0, 0.0F); });
     connect(remove_, &QPushButton::clicked, this, [this] { remove_band(selected_); });

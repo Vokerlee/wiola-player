@@ -396,4 +396,29 @@ TEST_F(PlayerControlTest, PresetStateQueriesValidateCapturedScopesAndOwnTheirCac
     EXPECT_EQ(first.matched, EqualizerPresetId{"builtin:rock"});
 }
 
+TEST_F(PlayerControlTest, EqualizerBypassIsExplicitIdempotentAndIndependentOfSoundIdentity)
+{
+    PlayerControl control{playback, volume};
+    EXPECT_EQ(std::get<ControlError>(control.set_equalizer_enabled(false)),
+        ControlError::unavailable);
+    EqualizerControl editor{playback, settings};
+    control.bind_equalizer(editor.handle());
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:jazz"})).changed);
+    const auto sound = editor.program();
+    EXPECT_TRUE(std::get<ControlEffect>(control.set_equalizer_enabled(false)).changed);
+    const auto writes = settings.writes;
+    EXPECT_FALSE(std::get<ControlEffect>(control.set_equalizer_enabled(false)).changed);
+    EXPECT_EQ(settings.writes, writes);
+    EXPECT_EQ(control.state().equalizer->matched, EqualizerPresetId{"builtin:jazz"});
+    EXPECT_FALSE(control.state().equalizer->enabled);
+    ASSERT_TRUE(std::get<ControlEffect>(control.apply_preset({"builtin:rock"})).changed);
+    EXPECT_FALSE(editor.enabled());
+    EXPECT_TRUE(std::get<ControlEffect>(control.set_equalizer_enabled(true)).changed);
+    EXPECT_NE(editor.program(), sound);
+    EXPECT_EQ(control.state().equalizer->matched, EqualizerPresetId{"builtin:rock"});
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<ControlError>(control.set_equalizer_enabled(false)),
+        ControlError::shutting_down);
+}
+
 } // namespace wiola::app::test

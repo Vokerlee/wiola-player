@@ -165,3 +165,7 @@ cache by immutable program version, captured scope, channel count and saved-libr
 Manual edits, undo, A/B changes and library commits invalidate the relevant match; repeated
 state delivery does not copy or compare full programs. Control subscriptions include owned
 preset state. Editors only translate the resulting catalog and identity into labels.
+
+EQ bypass is an explicit idempotent basic command. It changes only the enabled flag of the
+current output mode and active comparison; preset identity describes the authored sound and
+remains meaningful while bypassed. Selecting another preset preserves bypass.

@@ -52,6 +52,8 @@ public:
     PlayerControl(PlayerControl&&) = delete;
     PlayerControl& operator=(PlayerControl&&) = delete;
 
+    [[nodiscard]] ControlResult set_equalizer_enabled(bool enabled);
+
     void bind_equalizer(EqualizerControl::Handle equalizer);
     [[nodiscard]] ControlQuery<PresetState>
     preset_state(std::optional<PresetScope> scope = {}) const;
