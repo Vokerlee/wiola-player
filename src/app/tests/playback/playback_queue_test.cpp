@@ -19,12 +19,17 @@
  */
 
 #include <app/playback/playback_queue.hpp>
+#include <fakes/decoder.hpp>
 #include <fakes/output.hpp>
+#include <fakes/provider.hpp>
 #include <wiola/library/in_memory_repository.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
 #include <wiola/media/local/resource.hpp>
 
 #include <gtest/gtest.h>
+
+#include <chrono>
+#include <thread>
 
 namespace {
 
@@ -143,6 +148,84 @@ TEST(PlaybackQueue, SelectsTheRequestedDuplicateOccurrenceAndNeverFallsBackForUn
             .requested);
     EXPECT_EQ(playback.playlist().tracks()[1].id(), before);
     EXPECT_EQ(playback.playlist().position(), 1);
+}
+
+TEST(PlaybackQueue, SkippedUnavailableEntriesDoNotRetargetTheRequestedPlaylistOccurrence)
+{
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::unavailable()};
+    wiola::library::InMemoryRepository repository;
+    wiola::library::TrackRecord first, second, unavailable;
+    first.id = {"first"};
+    first.locations = {"first.wav"};
+    second.id = {"second"};
+    second.locations = {"second.wav"};
+    unavailable.id = {"unavailable"};
+    ASSERT_TRUE(repository.put_track(first));
+    ASSERT_TRUE(repository.put_track(second));
+    ASSERT_TRUE(repository.put_track(unavailable));
+
+    const auto playlist = repository.create_playlist("Mixed availability");
+    const auto missing = repository.append_track(playlist, unavailable.id);
+    ASSERT_TRUE(missing);
+    ASSERT_TRUE(repository.append_track(playlist, first.id));
+    ASSERT_TRUE(repository.append_track(playlist, unavailable.id));
+    ASSERT_TRUE(repository.append_track(playlist, second.id));
+    const auto duplicate = repository.append_track(playlist, first.id);
+    ASSERT_TRUE(duplicate);
+
+    const auto result = wiola::app::PlaybackQueue{}.replace_with_saved_playlist(playback,
+        repository, playlist, *duplicate);
+    ASSERT_TRUE(result.requested);
+    EXPECT_EQ(result.queued, 3);
+    EXPECT_EQ(result.unavailable, 2);
+    ASSERT_EQ(playback.playlist().position(), 2);
+    const auto selected = playback.playlist().current()->id();
+    EXPECT_EQ(playback.playlist().current()->resource(), wiola::media::local_resource("first.wav"));
+
+    const auto rejected = wiola::app::PlaybackQueue{}.replace_with_saved_playlist(playback,
+        repository, playlist, *missing);
+    EXPECT_FALSE(rejected.requested);
+    EXPECT_EQ(rejected.unavailable, 2);
+    EXPECT_EQ(playback.playlist().tracks().size(), 3);
+    EXPECT_EQ(playback.playlist().position(), 2);
+    EXPECT_EQ(playback.playlist().current()->id(), selected);
+}
+
+TEST(PlaybackQueue, AppendingDuplicateMediaKeepsThePlayingOccurrenceAndTransportState)
+{
+    wiola::app::PlaybackService playback{wiola::testing::passive_output,
+        wiola::testing::FakeMediaProvider::decoder_only([](const auto&, const auto&) {
+            return wiola::media::DecoderOpenResult{std::make_unique<wiola::testing::FakeDecoder>()};
+        })};
+    wiola::app::PlaybackQueue queue;
+    ASSERT_TRUE(
+        queue.replace_with_paths(playback, {"same.wav", "other.wav", "same.wav"}).requested
+    );
+    ASSERT_TRUE(playback.play_track(2));
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+    while (playback.reading() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    ASSERT_FALSE(playback.reading());
+    static_cast<void>(playback.pump());
+    ASSERT_TRUE(playback.loaded());
+    ASSERT_EQ(playback.play(), wiola::engine::CommandResult::accepted);
+    const auto before = playback.snapshot();
+    ASSERT_TRUE(before.playing);
+    const auto occurrence = playback.playlist().current()->id();
+    playback.set_repeat(wiola::engine::RepeatMode::all);
+
+    const auto result = queue.append_paths(playback, {"same.wav", "tail.wav"});
+    EXPECT_TRUE(result.requested);
+    EXPECT_EQ(result.queued, 2);
+    EXPECT_EQ(playback.playlist().tracks().size(), 5);
+    EXPECT_EQ(playback.playlist().current()->id(), occurrence);
+    EXPECT_EQ(playback.playlist().position(), before.queue_position);
+    EXPECT_EQ(playback.track(), before.track);
+    EXPECT_EQ(playback.state(), before.state);
+    EXPECT_EQ(playback.repeat(), wiola::engine::RepeatMode::all);
+    EXPECT_EQ(playback.time_played(), before.time_played);
 }
 
 } // namespace
