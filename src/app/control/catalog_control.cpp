@@ -85,4 +85,66 @@ ControlQuery<SearchPage> CatalogControl::search(library::SearchQuery query, std:
     return result;
 }
 
+ControlQuery<PlaylistPage> CatalogControl::playlists(std::size_t limit,
+    std::optional<PlaylistCursor> cursor) const
+{
+    check_owner();
+    if (!limit || limit > maximum_page_size)
+        return ControlError::invalid_argument;
+
+    const CatalogVersion version{identity_, repository_.change_revision()};
+    if (cursor && (cursor->version != version || !cursor->after.valid()))
+        return ControlError::stale_target;
+
+    auto records = repository_.playlists();
+    std::ranges::sort(records, {}, &library::PlaylistRecord::id);
+    PlaylistPage result{.version = version};
+    for (const auto& record : records) {
+        if (cursor && record.id <= cursor->after)
+            continue;
+        if (result.playlists.size() == limit) {
+            result.next = PlaylistCursor{version, result.playlists.back().id};
+            break;
+        }
+        result.playlists.push_back({record.id, record.name, record.entries.size()});
+    }
+    return result;
+}
+
+ControlQuery<PlaylistEntriesPage> CatalogControl::entries(const library::PlaylistId& playlist,
+    std::size_t limit, std::optional<PlaylistEntryCursor> cursor) const
+{
+    check_owner();
+    if (!playlist.valid() || !limit || limit > maximum_page_size)
+        return ControlError::invalid_argument;
+
+    const CatalogVersion version{identity_, repository_.change_revision()};
+    if (cursor && (cursor->version != version || cursor->playlist != playlist))
+        return ControlError::stale_target;
+    const auto* record = repository_.playlist(playlist);
+    if (!record)
+        return ControlError::not_found;
+    const auto offset = cursor ? cursor->offset : 0;
+    if (offset > record->entries.size())
+        return ControlError::stale_target;
+
+    PlaylistEntriesPage result{
+        .playlist = {record->id, record->name, record->entries.size()},
+        .version = version
+    };
+    const auto end = offset + std::min(limit, record->entries.size() - offset);
+    result.entries.reserve(end - offset);
+    for (auto index = offset; index < end; ++index) {
+        const auto& entry = record->entries[index];
+        PlaylistEntrySummary summary{entry.id, entry.media, {}};
+        if (const auto* track = repository_.track(entry.media))
+            summary.track = CatalogTrack{track->id, track->display_title(), track->display_artist(),
+                track->display_album()};
+        result.entries.push_back(std::move(summary));
+    }
+    if (end < record->entries.size())
+        result.next = PlaylistEntryCursor{version, playlist, end};
+    return result;
+}
+
 } // namespace wiola::app

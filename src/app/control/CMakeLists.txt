@@ -52,6 +52,7 @@ if(WIOLA_BUILD_TESTS)
         tests/completion_test.cpp
         tests/observers_test.cpp
         tests/catalog_test.cpp
+        tests/playlist_query_test.cpp
     )
 
     target_link_libraries(
