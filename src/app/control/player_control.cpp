@@ -48,12 +48,20 @@ void PlayerControl::bind_equalizer(EqualizerControl::Handle equalizer)
     presets_.bind(std::move(equalizer));
 }
 
-ControlQuery<PresetCatalog> PlayerControl::preset_catalog() const
+ControlQuery<PresetState> PlayerControl::preset_state(std::optional<PresetScope> scope) const
 {
     check_owner();
     if (!playback_.accepting())
         return ControlError::shutting_down;
-    return presets_.catalog();
+    return presets_.state(scope);
+}
+
+ControlQuery<PresetCatalog> PlayerControl::preset_catalog(std::optional<PresetScope> scope) const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    return presets_.catalog(scope);
 }
 
 ControlResult PlayerControl::apply_preset(const EqualizerPresetId& id,
@@ -241,6 +249,8 @@ PlayerControlState PlayerControl::state() const
 {
     check_owner();
     const auto* current = playback_.playlist().current();
+    const auto preset = presets_.state();
+    const auto* equalizer = std::get_if<PresetState>(&preset);
 
     return {.playback = playback_.snapshot(),
         .occurrence = current ? std::optional{current->id()} : std::nullopt,
@@ -249,7 +259,8 @@ PlayerControlState PlayerControl::state() const
         .volume_maximum = volume_.max_position(),
         .shuffled = playback_.shuffled(),
         .boosted = volume_.boosted(),
-        .accepting = playback_.accepting()};
+        .accepting = playback_.accepting(),
+        .equalizer = equalizer ? std::optional{*equalizer} : std::nullopt};
 }
 
 void PlayerControl::collect_completions()

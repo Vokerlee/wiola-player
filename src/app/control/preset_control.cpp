@@ -32,27 +32,51 @@ bool same_sound(const audio::EqualizerProgram& left, const audio::EqualizerProgr
         std::ranges::equal(left.view(), right.view());
 }
 
-std::optional<EqualizerPresetId> matching_preset(const EqualizerControl& equalizer)
+bool matching_route(const audio::EqualizerProgram& program, std::optional<std::size_t> channel,
+    const GenreEqualizerPreset* curve)
 {
-    const auto& comparison =
-        equalizer.workspace().modes[static_cast<std::size_t>(equalizer.mode())];
+    std::size_t index{};
+    for (auto band : program.view()) {
+        if (band.channel != channel)
+            continue;
+        if (!curve || index == curve->bands.size())
+            return false;
+        band.channel.reset();
+        if (band != curve->bands[index++])
+            return false;
+    }
+    return index == (curve ? curve->bands.size() : 0);
+}
+
+std::optional<EqualizerPresetId> matching_preset(const EqualizerControl& equalizer,
+    const PresetScope& scope)
+{
+    const auto& comparison = equalizer.workspace().modes[static_cast<std::size_t>(scope.mode)];
     const auto& program = comparison.program();
     if (const auto* saved = equalizer.presets())
         for (const auto& preset : saved->values())
-            if (preset.supports(equalizer.mode()) && same_sound(*preset.program, program))
+            if (preset.supports(scope.mode) && same_sound(*preset.program, program))
                 return preset.id;
 
-    // Saved library order wins identical sounds, then the stable builtin catalog order.
-    if (!program.independent) {
-        if (program.count == 0)
-            return EqualizerPresetId{"builtin:flat"};
-        for (const auto& builtin : builtin_equalizer_presets()) {
-            if (!builtin.genre)
-                continue;
+    for (const auto& builtin : builtin_equalizer_presets()) {
+        const GenreEqualizerPreset* curve{};
+        if (builtin.genre) {
             const auto curves = genre_equalizer_presets();
-            const auto found =
-                std::ranges::find(curves, *builtin.genre, &GenreEqualizerPreset::genre);
-            if (found->matches(program))
+            curve = &*std::ranges::find(curves, *builtin.genre, &GenreEqualizerPreset::genre);
+        }
+        if (const auto* route = std::get_if<EqualizerRoute>(&scope.target)) {
+            if (matching_route(program, route->channel, curve))
+                return builtin.id;
+        } else if (!program.independent) {
+            if (matching_route(program, std::nullopt, curve))
+                return builtin.id;
+        } else {
+            bool matches = true;
+            for (std::size_t channel = 0; channel < std::min(equalizer.stream_spec().num_channels,
+                                                        audio::EqualizerProgram::max_channels);
+                ++channel)
+                matches = matches && matching_route(program, channel, curve);
+            if (matches)
                 return builtin.id;
         }
     }
@@ -192,24 +216,42 @@ ControlResult PresetControl::apply(const EqualizerPresetId& id,
 void PresetControl::bind(EqualizerControl::Handle equalizer)
 {
     equalizer_ = std::move(equalizer);
+    matches_ = {};
 }
 
-ControlQuery<PresetState> PresetControl::state() const
+ControlQuery<PresetState> PresetControl::state(std::optional<PresetScope> requested) const
 {
     const auto* equalizer = equalizer_.get();
     if (!equalizer)
         return ControlError::unavailable;
+    const PresetScope scope = requested.value_or(PresetScope{.mode = equalizer->mode(),
+        .comparison = equalizer->comparison_slot()});
+    if (const auto error = validate_scope(*equalizer, scope))
+        return *error;
     const auto* saved = equalizer->presets();
-    return PresetState{.mode = equalizer->mode(),
-        .enabled = equalizer->enabled(),
-        .matched = matching_preset(*equalizer),
-        .library_revision = saved ? saved->revision() : 0,
+    const auto revision = saved ? saved->revision() : 0;
+    const auto channels = equalizer->stream_spec().num_channels;
+    const auto& comparison = equalizer->workspace().modes[static_cast<std::size_t>(scope.mode)];
+    const auto& program = comparison.versions[scope.comparison];
+    auto& cache = matches_[std::holds_alternative<WholeOutput>(scope.target) ? 0 : 1];
+    if (cache.program != program || cache.scope != scope || cache.revision != revision ||
+        cache.channels != channels) {
+        cache = {.program = program,
+            .scope = scope,
+            .channels = channels,
+            .revision = revision,
+            .matched = matching_preset(*equalizer, scope)};
+    }
+    return PresetState{.mode = scope.mode,
+        .enabled = program->enabled,
+        .matched = cache.matched,
+        .library_revision = revision,
         .identities_persisted = !saved || saved->identities_persisted()};
 }
 
-ControlQuery<PresetCatalog> PresetControl::catalog() const
+ControlQuery<PresetCatalog> PresetControl::catalog(std::optional<PresetScope> scope) const
 {
-    auto observed = state();
+    auto observed = state(scope);
     if (const auto* error = std::get_if<ControlError>(&observed))
         return *error;
     PresetCatalog result{.state = std::get<PresetState>(std::move(observed))};

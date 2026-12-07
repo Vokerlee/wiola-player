@@ -159,3 +159,9 @@ All route changes form one candidate and one undo edit; no channel-selector clic
 Saved preset selection resolves only its opaque ID, checks the captured output mode and applies
 the authored full program (including linked/independent routing). It preserves current bypass.
 Deleting/recreating a name cannot retarget an outstanding request to a different library entry.
+
+Preset matching belongs to the native workflow. Whole-output and editor-route observations
+cache by immutable program version, captured scope, channel count and saved-library revision.
+Manual edits, undo, A/B changes and library commits invalidate the relevant match; repeated
+state delivery does not copy or compare full programs. Control subscriptions include owned
+preset state. Editors only translate the resulting catalog and identity into labels.

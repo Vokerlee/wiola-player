@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <wiola/app/playback/equalizer_presets.hpp>
 #include <wiola/playback/repeat_mode.hpp>
 #include <wiola/playback/snapshot.hpp>
 
@@ -37,6 +38,32 @@ class CommitReceipt;
 
 namespace wiola::app {
 
+struct PresetState {
+    audio::EqualizerMode mode{audio::EqualizerMode::other};
+    bool enabled{false};
+    std::optional<EqualizerPresetId> matched{};
+    std::uint64_t library_revision{};
+    bool identities_persisted{true};
+    bool operator==(const PresetState&) const = default;
+};
+
+struct WholeOutput {
+    bool operator==(const WholeOutput&) const = default;
+};
+
+struct EqualizerRoute {
+    std::optional<std::size_t> channel{};
+    bool operator==(const EqualizerRoute&) const = default;
+};
+
+/// Mode and comparison are captured when the intent is formed, before any nested GUI event loop.
+struct PresetScope {
+    audio::EqualizerMode mode{audio::EqualizerMode::other};
+    std::size_t comparison{};
+    std::variant<WholeOutput, EqualizerRoute> target{WholeOutput{}};
+    bool operator==(const PresetScope&) const = default;
+};
+
 struct PlayerControlState {
     engine::PlaybackSnapshot playback;
     std::optional<engine::QueueEntryId> occurrence;
@@ -46,6 +73,7 @@ struct PlayerControlState {
     bool shuffled{false};
     bool boosted{false};
     bool accepting{false};
+    std::optional<PresetState> equalizer{};
 };
 
 struct ControlObservation {

@@ -40,35 +40,9 @@ struct PresetSummary {
     bool compatible{true};
 };
 
-struct PresetState {
-    audio::EqualizerMode mode{audio::EqualizerMode::other};
-    bool enabled{false};
-    std::optional<EqualizerPresetId> matched{};
-    std::uint64_t library_revision{};
-    bool identities_persisted{true};
-    bool operator==(const PresetState&) const = default;
-};
-
 struct PresetCatalog {
     std::vector<PresetSummary> presets{};
     PresetState state;
-};
-
-struct WholeOutput {
-    bool operator==(const WholeOutput&) const = default;
-};
-
-struct EqualizerRoute {
-    std::optional<std::size_t> channel{};
-    bool operator==(const EqualizerRoute&) const = default;
-};
-
-/// Mode and comparison are captured when the intent is formed, before any nested GUI event loop.
-struct PresetScope {
-    audio::EqualizerMode mode{audio::EqualizerMode::other};
-    std::size_t comparison{};
-    std::variant<WholeOutput, EqualizerRoute> target{WholeOutput{}};
-    bool operator==(const PresetScope&) const = default;
 };
 
 [[nodiscard]] PresetScope preset_editor_scope(const EqualizerControl& equalizer);
@@ -77,13 +51,22 @@ struct PresetScope {
 class PresetControl final {
 public:
     void bind(EqualizerControl::Handle equalizer);
-    [[nodiscard]] ControlQuery<PresetCatalog> catalog() const;
-    [[nodiscard]] ControlQuery<PresetState> state() const;
+    [[nodiscard]] ControlQuery<PresetCatalog> catalog(std::optional<PresetScope> scope = {}) const;
+    [[nodiscard]] ControlQuery<PresetState> state(std::optional<PresetScope> scope = {}) const;
     [[nodiscard]] ControlResult apply(const EqualizerPresetId& id,
         std::optional<PresetScope> scope = {});
 
 private:
+    struct CachedMatch {
+        std::shared_ptr<const audio::EqualizerProgram> program{};
+        PresetScope scope;
+        std::size_t channels{};
+        std::uint64_t revision{};
+        std::optional<EqualizerPresetId> matched{};
+    };
+
     EqualizerControl::Handle equalizer_;
+    mutable std::array<CachedMatch, 2> matches_{};
 };
 
 } // namespace wiola::app
