@@ -635,16 +635,40 @@ TEST(EqualizerWorkspaceCodec, MalformedToneOptionsAndVersionsAreRejectedAtomical
     EXPECT_FALSE(platform::qt::decode_equalizer_workspace(stored, 12));
 }
 
-TEST(EqualizerPresetIdentity, VersionTwoPreservesIdsAndRejectsMalformedIdentity)
+TEST(EqualizerPresetIdentity, OptionalIdentityPreservesLegacyEnvelopeAndReadsVersionTwo)
 {
     using namespace wiola;
     app::EqualizerPreset preset{.name = "Saved",
         .program = std::make_shared<const audio::EqualizerProgram>(),
         .id = {"saved:0123456789abcdef0123456789abcdef"}};
+
     auto encoded = platform::qt::encode_equalizer_preset(preset);
+    EXPECT_EQ(encoded.value("version").toInt(), 1);
     const auto restored = platform::qt::decode_equalizer_preset(encoded, 12);
     ASSERT_TRUE(restored);
     EXPECT_EQ(restored->id, preset.id);
+
+    auto version_two = encoded;
+    version_two["version"] = 2;
+    ASSERT_TRUE(platform::qt::decode_equalizer_preset(version_two, 12));
+    EXPECT_EQ(platform::qt::decode_equalizer_preset(version_two, 12)->id, preset.id);
+    version_two.remove("id");
+    EXPECT_FALSE(platform::qt::decode_equalizer_preset(version_two, 12));
+
+    auto legacy = encoded;
+    legacy.remove("id");
+    const auto legacy_sound = platform::qt::decode_equalizer_preset(legacy, 12);
+    ASSERT_TRUE(legacy_sound);
+    EXPECT_TRUE(legacy_sound->id.value.empty());
+    EXPECT_EQ(*legacy_sound->program, *preset.program);
+
+    auto malformed = encoded;
+    malformed["id"] = 12;
+    EXPECT_FALSE(platform::qt::decode_equalizer_preset(malformed, 12));
+
+    malformed["id"] = QStringLiteral("saved:0123456789abcdef0123456789abcdeg");
+    EXPECT_FALSE(platform::qt::decode_equalizer_preset(malformed, 12));
+
     encoded["id"] = "builtin:flat";
     EXPECT_FALSE(platform::qt::decode_equalizer_preset(encoded, 12));
 }

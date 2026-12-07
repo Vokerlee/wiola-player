@@ -277,8 +277,10 @@ void EqualizerPresetBrowser::refresh()
 
 void EqualizerPresetBrowser::load(int index)
 {
-    if (index == 0)
+    if (index == 0) {
+        restore_selection();
         return;
+    }
     const app::EqualizerPresetId id{
         presets_->itemData(index, identity_role).toString().toStdString()};
     auto* player = player_.get();

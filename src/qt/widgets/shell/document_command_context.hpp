@@ -34,10 +34,10 @@ namespace wiola::gui {
 struct DocumentCommandContext {
     DocumentId document;
     TrackCapabilities capabilities;
-    std::vector<SelectedTrack> selection;
-    std::vector<std::filesystem::path> displayed_paths;
-    std::optional<library::PlaylistId> active_playlist;
-    std::optional<library::PlaylistId> target_playlist;
+    std::vector<SelectedTrack> selection{};
+    std::vector<std::filesystem::path> displayed_paths{};
+    std::optional<library::PlaylistId> active_playlist{};
+    std::optional<library::PlaylistId> target_playlist{};
 
     [[nodiscard]] std::vector<engine::QueueEntryId> queue_occurrences() const;
     [[nodiscard]] std::vector<library::PlaylistEntryId> playlist_entries() const;

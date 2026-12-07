@@ -1,205 +1,161 @@
 # Player control
 
-Portable listener commands and application outcomes live here. The current contract separates
-rejection from completed effects and persistence: an audible change whose settings could not
-be saved is an effect with failed durability, not an unchanged/rejected command. Loading is
-asynchronous and retains the playback owner's separate receipt/outcome contract.
+`wiola::player_control` is the portable application interface used by basic GUI commands and
+native clients. It owns command orchestration and observations; playback, persistence and DSP
+retain their existing authorities. Detailed DSP editors use their specialized services.
+
+## Owners and dependencies
 
 ```mermaid
-flowchart LR
-    Client[GUI or native client] --> Contract[Typed intent and result]
-    Contract --> Owner[Existing application workflow]
-    Owner --> Result[Effect and persistence facts]
-    Result --> Client
+flowchart TD
+    Clients[GUI and native clients] --> Control[PlayerControl]
+    Control --> Playback[PlaybackService]
+    Control --> Volume[VolumeControl]
+    Control --> Queue[QueueControl]
+    Queue --> Workflow[PlaybackQueue workflow]
+    Workflow --> Playback
+    Control --> Catalog[CatalogControl: optional weak binding]
+    Catalog --> Index[SearchIndex]
+    Catalog --> Repository[TransactionalRepository]
+    Control --> Presets[PresetControl]
+    Presets --> Equalizer[EqualizerControl: optional weak binding]
+    Equalizer --> Library[EqualizerPresets]
 ```
 
-`wiola::player_control` supplies the qualified headers. The ordinary consumer builds without
-Qt, concrete media/device backends, AI or networking libraries. The component adds operations
-as their actual application handlers are implemented; it does not enumerate widgets or
-advertise unimplemented capabilities. Detailed DSP editing remains with its existing owner.
+The runtime constructs collaborators before its nonmoving `PlayerControl` member. Playback
+and volume therefore outlive the facade. Catalog and equalizer bindings use expiring handles;
+a client can use the remaining capabilities after either optional owner retires.
 
-The discriminated result uses `std::variant` so the supported Clang/libstdc++ and Windows
-toolchains expose the same contract without another expected-compatibility library.
+All access is serialized on the owner thread. Retain `handle()` rather than a facade reference
+in a view or deferred callback; `get()` returns null after retirement. Reacquire after a
+reentrant callback. A handle is not a worker-thread lease or permission to retain a raw borrow
+across asynchronous work. Query values, command results and resource references are owned.
 
-`PlayerControl` is a nonmoving member of the application's preferences aggregate. Its
-playback/volume collaborators are structurally owned by that runtime and outlive it. This is
-an explicit short-call borrowing contract, not independent shared ownership. Clients that
-outlive a view retain `handle()`; acquiring it on its owner thread returns null after facade
-retirement. It must not be dereferenced on a worker or across a reentrant callback.
+`observe` returns a move-only subscription, destroyed or reset on the owner thread before its
+client state dies. At most 64 subscribers are admitted. Commands never invoke observers inline.
+The host pumps playback and then calls `synchronize()` to collect completions and deliver state.
+Callbacks may disconnect, subscribe or retire the facade. Delivery retains the current callable,
+stops after publisher disposal, and notifies remaining subscribers before rethrowing a callback
+exception. New subscribers and nested synchronization are deferred to the next tick.
 
-`state()` copies current facts from the same existing playback/volume controls and exposes
-queue occurrence separately from the playback snapshot. It performs no pump, settings write
-or mutation. Admission is read from the playback service, not mirrored in a second flag.
+## Commands and outcomes
 
-`set_playback` receives an explicit playing/paused/stopped intent. Repeated accepted states
-are unchanged effects, never inverse toggles. A closed runtime or unavailable transport is
-rejected. The synchronous result describes the control-state change, not acknowledgement
-that audio reached a device. An accepted start can fail asynchronously; clients continue
-observing playback state and receive the fault. The GUI's play/pause and stop
-commands use this same handler. Transport mutations preserve occurrence identity and do not
-write preferences. Loading and rendering remain with their existing owners.
+`ControlResult` is `std::variant<ControlEffect, ControlError>`, supported consistently by the
+project's toolchains. Rejection, application effect and durability are separate facts:
 
-`skip` delegates next/previous to the existing playback order. It retains duplicate occurrence
-identity, repeat-track restart and repeat-all wrapping. A successful step can start a load;
-its result is not a decoder/output completion. The facade introduces no alternate ordering,
-repeat or immediate queue-persistence policy. The GUI navigation buttons use this handler.
+- An audible change followed by a failed preference write remains a changed effect with
+  `failed` durability. It is not described as an unchanged operation or rolled back implicitly.
+- `saved` means a synchronous store accepted persistence. `pending` means a buffered adapter
+  accepted a semantic write; the runtime still owns final flush. `not_required` means no write
+  was needed for that operation.
+- A load-producing effect carries the engine's original receipt. Admission, installation and
+  audible output are distinct. Accepted loading can later fail without replacing installed audio.
+- Saved-playlist edits return accepted/unavailable counts, revision and an owned read-only commit
+  receipt. Only the persistence owner can publish or cancel that receipt.
 
-`seek` targets the installed occurrence and load generation reported by the playback snapshot.
-That identity differs from queue selection during an asynchronous replacement and changes even
-when a repeat/reload installs the same occurrence again. Absolute positions must be finite and
-inside the reported duration; relative offsets clamp to its boundaries. Unknown-duration or
-nonseekable streams are explicitly unavailable through this bounded listener interface.
-Acceptance queues the seek; it is not decoder acknowledgement. The GUI captures the displayed
-identity/duration at gesture start and submits the same request, preserving keyboard,
-accessibility and cancellation behavior without retargeting a delayed drag.
+| Operation | Target and policy |
+| --- | --- |
+| `set_playback`, `skip` | Explicit desired state or next/previous step; existing repeat and duplicate-occurrence behavior. |
+| `seek` | Installed occurrence plus load generation, captured at gesture start. Finite absolute positions must fit known duration; relative offsets clamp. |
+| `set_volume` | Existing listener scale, clamp and boost. Failed persistence retains audible volume; a repeated request can retry saving. |
+| `set_repeat`, `set_shuffled` | Explicit states. Repeating shuffle does not reshuffle; existing session persistence remains authoritative. |
+| `open_resources`, `open_media` | Owned resources or catalog IDs resolved through the host's cached, nonmutating adapter. No file dialog or disk scan. |
+| `open_playlist`, `play_queue` | Explicit playlist/entry or queue occurrence; duplicate media never become interchangeable targets. |
+| `append_resources`, `append_media` | Temporary queue; preserve current playback and order, retain its repeat-none policy. |
+| `remove_queue`, `clear_queue` | Temporary queue only. Removal validates the entire occurrence batch before editing; clear retains existing stop behavior. |
+| `append_playlist`, `remove_playlist_entries` | Explicit saved IDs through the existing transaction/transfer owners; no focused-tab inference or playback mutation. |
+| `apply_preset`, `set_equalizer_enabled` | Stable preset identity or explicit bypass state; same native workflow for GUI and other clients. |
 
-`set_volume` uses the existing listener scale, clamp and boost policy. It reports accepted
-state separately from persistence. A failed write keeps the audible value; retrying the same
-value attempts the save again. Shutdown rejects the command before touching either owner.
+Queue selection and installed playback identity are independent. An installed occurrence can
+outlive its removal from the queue, including when a replacement is pending or fails. Unavailable
+saved entries cannot silently redirect a requested entry to another song. Owned accepted resources
+remain valid if the source playlist is later deleted. A visible sort/filter does not rewrite a
+saved-playlist playback request.
 
-`set_repeat` and `set_shuffled` accept explicit states. Repeating shuffle does not reshuffle
-the queue. The original queue owner preserves occurrences and handles its permutation; the GUI
-only translates a repeat-cycle gesture. Queue options retain their existing session-flush
-persistence policy rather than introducing a second immediate settings writer.
+Saved edits distinguish no applicable edit from a rejected save. Unexpected programming exceptions
+propagate rather than inventing rollback facts. Hosts publish repository edits through transactions
+and keep the supplied search index maintained. Resolver callbacks are short cached conversions;
+they must not perform I/O or publish mutations.
 
-Load-producing effects carry the engine's original receipt. The host calls `synchronize()`
-after its playback pump; it alone drains engine outcomes. `completions(after)` returns owned
-results independently to each client. The history retains 64 results. An expired/future cursor
-or engine history overflow explicitly requests resynchronization from `state()` and a fresh
-cursor. Retired logical loads are distinguished from decoder failure and successful install;
-physical driver cancellation may still be in progress. Installation does not acknowledge
-audible output. Metadata outcomes remain outside the basic control vocabulary.
+## Queries and completion delivery
 
-`observe` returns a move-only subscription. Destroy/reset it on the owner thread before its
-client state dies. Delivery happens at `synchronize`, after command completion collection.
-Callbacks may disconnect themselves/others, subscribe new clients or retire the facade. New
-subscribers start next tick; nested synchronization is deferred to that tick. Delivery retains
-the active callable, stops if the publisher dies, and notifies remaining clients before
-rethrowing client exceptions. Values are owned snapshots; copy them to retain them. There are
-at most 64 subscribers and no unbounded notification queue. Commands do not invoke observers
-inline. The host retains its existing scheduling cadence and guards reentrant host disposal.
+`state()` reads current facts without pumping or writing. Admission comes from playback itself.
+Clients retain owned observations and copy callback values when needed beyond the call.
 
-The optional `CatalogControl` is structurally owned by the library runtime; the player holds
-its expiring owner-thread handle. Search reads the current maintained index without scanning
-disks or starting playback. Owned summaries contain resolved title/artist/album and media ID,
-not full records or artwork. Pages contain at most 128 matches in MediaId order; cursors bind
-the normalized query, index revision and catalog incarnation. A changed query/revision/catalog
-is rejected rather than reinterpreting a cursor. Terms and filter counts are bounded. The
-existing index matching and normalization are reused; the bounded path avoids the full-match
-cache used by existing GUI filtering.
+| Query | Bounds and continuation |
+| --- | --- |
+| `search` | At most 128 owned title/artist/album summaries, in MediaId order. Terms and filter counts are bounded; cursor binds normalized query, index revision and catalog incarnation. |
+| `playlists`, `entries` | At most 128 summaries/ordered entries. Cursors bind repository revision and catalog incarnation; entry cursors also bind playlist. Duplicates retain entry IDs. |
+| `queue` | At most 128 occurrence summaries in actual playback order. Cursor binds queue incarnation, structural/metadata revisions and continuation occurrence. |
+| `preset_catalog`, `preset_state` | At most thirteen builtins and 128 saved sounds. Owned labels, opaque IDs and compatibility; no artwork or DSP-program export. |
+| `completions(after)` | Independently readable history of 64 load outcomes. Expired/future cursors and upstream overflow explicitly request resynchronization. |
 
-`playlists` returns saved playlist summaries and `entries` returns an explicit playlist's
-ordered occurrences, preserving duplicate media entries. Both are bounded to 128 results
-and bind cursors to repository revision and catalog incarnation; entry cursors also bind
-the playlist. Queries never create/activate document tabs. Deleted targets, changed pages
-and absent/retired catalog capabilities have distinct outcomes.
+Changed queries, revisions or owner incarnations reject stale cursors. Queries do not activate
+GUI tabs. Each completion reader has its own cursor; readers never steal another client's events.
+Logical retirement differs from driver cancellation, failure and successful installation. Metadata
+outcomes are outside the basic control vocabulary.
 
-`queue` returns at most 128 owned occurrence summaries in actual playback order. Cursors
-are bound to this queue incarnation and its structural/metadata revisions; their continuation
-is an occurrence ID, never a public row index. Queue selection, installed load identity and
-actual playing state remain separate, including while a replacement is pending or fails.
-No artwork buffers or full catalog records are copied into these pages.
+Playlist summary reads avoid materializing entry lists in the indexed repository, while existing
+repository adapters retain a compatible default implementation. Pages keep at most the requested
+limit plus one internal continuation probe. Idle synchronization collects completions without
+constructing full state when no subscribers remain. Search still scans the existing index on the
+owner thread: bounded result memory does not imply constant CPU time.
 
-`open_resources` accepts owned resolved references; `open_media` resolves explicit catalog IDs
-through the host's nonmutating cached resource adapter. Neither consults the focused tab or
-chooses files. Both use `PlaybackQueue` and return its engine receipt, accepted/unavailable
-counts and separate save state. `pending` means a buffered adapter accepted the write; it is
-not a claim that disk persistence completed. Queue save callbacks are retained through their
-call; the facade is rechecked before collecting completions after reentrant persistence.
-The GUI captures file-dialog results and schedules metadata display work outside this service.
+## Preset identity and scope
 
-`open_playlist` captures a saved playlist and optional entry ID, reusing the existing queue
-resolution/selection workflow. Repeated media entries stay distinct and unavailable entries
-do not shift a requested occurrence to another song. The result carries accepted/skipped
-counts, the final selected load receipt and persistence facts. Accepted resource references
-remain owned if the saved source is later deleted. A visible browser sort/filter never
-changes this saved-playlist request. The GUI uses the same operation. Resource resolvers
-are short, nonmutating cached conversions; they must not perform I/O or publish mutations.
+IDs are independent of translated names. Builtin IDs have stable explicit keys. Saved sounds have
+opaque IDs preserved across rename/reorder; save/import/copy creates a fresh identity. A deleted
+and recreated name cannot retarget an outstanding request. `Custom sound` is an observation of an
+unmatched program, not an action that relabels unchanged audio. Flat remains an explicit action.
 
-`append_resources` and `append_media` target the temporary play queue. They preserve the
-loaded/playing occurrence and existing order while retaining the temporary-queue repeat-none
-policy. A receipt appears only if append starts a new load for an empty queue. Saved playlists
-are untouched; accepted/unavailable counts and persistence come from the same native path
-used by file dialogs, context menus and workspace selections.
+A request captures output mode and A/B slot. A basic caller defaults to all routes of that output;
+the editor supplies a typed linked/channel route. Stale mode, comparison or routing rejects before
+mutation. Builtin/Flat selection replaces manual bands while preserving bypass, tone, listening
+options, other modes and inactive comparison. All affected routes form one candidate and undo
+edit. Saved presets apply the authored full program, including routing, while preserving bypass.
 
-`remove_queue` validates an explicit batch of distinct occurrence IDs before editing, then
-resolves each current index on the serialized owner thread. Stale/invalid batches cannot
-partly remove unrelated entries. The original playing-item removal behavior is preserved;
-the installed occurrence can outlive its membership in the queue. Persistence and completion
-retirement use the same path as other queue edits.
+Matching belongs to the native workflow. Saved sounds in persisted order win identical-program
+matches, followed by builtin catalog order. Bypass does not change preset identity. Whole-output
+and editor-route observations cache by immutable program, captured scope, channel count and
+library revision; manual edits, undo, A/B changes and library commits invalidate the match.
 
-`clear_queue` always targets the temporary queue and retains the existing session-stop
-behavior. An empty clear is stable but can retry an earlier failed settings write. Closing
-admission rejects it before mutation or persistence. It never consults or clears a visible
-saved playlist.
+Preset application finishes temporary band audition even for an otherwise idempotent request.
+That audible cleanup does not create another history edit or write. Semantic writers may retire
+the entire composition; returned effects contain captured facts rather than later owner reads.
 
-Saved-playlist append/removal use explicit playlist/entry/media IDs through the existing
-transaction and transfer owners. They never use the focused tab or change playback. Duplicate
-media remain distinct occurrences; stale removal batches reject before commit. An absent
-transfer commit means no applicable edit, whereas a rejected commit reports an unchanged
-effect with failed persistence. Accepted asynchronous writes expose their owned revision and
-read-only commit receipt independently of the facade lifetime. Only the persistence owner
-retains completion publication/cancellation authority. Receipt observation remains owner-thread
-work; retain owned results and capture weak client state in callbacks. Unexpected programming
-exceptions propagate rather than inventing rollback facts. Hosts must publish catalog edits
-through repository transactions and keep the supplied search index maintained.
+Preset files retain the version-one envelope with an optional identity field so older readers
+still recognize names and sounds. Version-two files are also accepted. Legacy sounds receive IDs
+when loaded; a migration write returning false or throwing leaves sounds usable with non-durable
+session identities until a successful library commit. Invalid or duplicate identities are rejected
+without rewriting the stored library.
 
-Preset catalogs contain at most thirteen builtins and 128 saved sounds. IDs are independent of
-localized labels. Catalogs own names and report current-mode compatibility without exporting
-DSP programs. Saved sounds in persisted library order win identical-program matches, followed
-by builtin catalog order. Bypass does not change sound identity. The optional EQ binding expires
-when its owner retires; opening an editor window is unnecessary for queries.
+## Host adapters and shutdown
 
-Preset application captures the current output mode and A/B slot. A basic caller defaults to
-all routes of that output; the editor supplies a typed linked/channel route instead. Stale
-mode, slot or routing contexts reject before mutation. Builtin/Flat application replaces only
-manual bands, preserving bypass, tone, listening options, other modes and inactive comparison.
-All route changes form one candidate and one undo edit; no channel-selector clicks are simulated.
+Basic Qt widgets translate user gestures into native commands and present outcomes. They do not
+supply alternate matching, playback or queue-write policy. Captured document requests own their
+IDs/resources across modal prompts. Advanced DSP, reorder and other specialized editors retain
+their existing services.
 
-Saved preset selection resolves only its opaque ID, checks the captured output mode and applies
-the authored full program (including linked/independent routing). It preserves current bypass.
-Deleting/recreating a name cannot retarget an outstanding request to a different library entry.
+`QueueSettings` owns automatic session persistence, independently of any window. Its revision,
+selection and options key suppresses unchanged writes; explicit save/flush retries failed writes.
+Qt preference stores report buffered durability. Explicit shutdown closes admission, persists
+preferences and drains required library work before optional final native observation delivery.
+Destruction skips optional delivery. Callback disposal, retryable failures and exceptions remain
+explicit at these boundaries.
 
-Preset matching belongs to the native workflow. Whole-output and editor-route observations
-cache by immutable program version, captured scope, channel count and saved-library revision.
-Manual edits, undo, A/B changes and library commits invalidate the relevant match; repeated
-state delivery does not copy or compare full programs. Control subscriptions include owned
-preset state. Editors only translate the resulting catalog and identity into labels.
+## Build and verification
 
-EQ bypass is an explicit idempotent basic command. It changes only the enabled flag of the
-current output mode and active comparison; preset identity describes the authored sound and
-remains meaningful while bypassed. Selecting another preset preserves bypass.
+The standalone consumer supplies passive drivers, repository and preference stores. It exercises
+the full native contract without Qt, concrete codec/device factories or GTest:
 
-Native synchronous preference stores report saved writes. Buffered Qt preference writes report
-pending; the runtime owns final flush diagnostics. Result facts are captured before semantic
-writers that may dispose a client. Explicit host shutdown closes admission, persists preferences
-and drains required library work before final native observation delivery. Destruction omits
-optional control delivery; retryable shutdown failures and callback exceptions remain explicit.
+```sh
+cmake -S . -B build-control -DWIOLA_COMPONENTS=player_control -DENABLE_UNIT_TESTS=OFF
+cmake --build build-control --target player_control_consumer_test
+ctest --test-dir build-control -R '^PlayerControl.Consumer$' --output-on-failure
+```
 
-Basic Qt widgets submit native commands and present outcomes. Automatic queue persistence is
-owned by QueueSettings and pumped by the application host, independent of any window title or
-selection repaint. Its revision/selection/options key suppresses unchanged writes; explicit
-save/flush remains the retry authority. Detailed editors retain specialized services.
-
-The standalone consumer exercises the complete native surface with supplied passive drivers,
-a repository and preference stores. Configure with `-DWIOLA_COMPONENTS=player_control` and
-`-DENABLE_UNIT_TESTS=OFF`, build target `player_control_consumer_test`, then run CTest case
-`PlayerControl.Consumer`. It needs no Qt, concrete codec/device factory or GTest. The consumer
-is a test artifact; it does not add a shipped command-line client or transport.
-
-Resource costs: pages retain at most 128 requested values plus one internal continuation probe.
-Playlist summaries use the repository's bounded owned read and do not materialize entry lists
-in the indexed native adapter. Existing adapters retain a compatible default read. Idle control
-synchronization still collects completion outcomes, but obtains only the pending request ID
-and builds no owned state when no subscribers remain. Subscriber admission stays bounded at 64.
-
-With `WIOLA_BUILD_BENCHMARKS=ON`, `player_control_benchmark` reports repeatable native workloads
-for a 100,000-entry catalog and idle delivery with an 8 KiB resource label. Compare the same
-release build and machine; reported timings are evidence, not test thresholds. Search matching
-still scans the existing index on the owner thread; result limits do not claim constant CPU time.
-
-Failed preset requests restore the frontend's accepted native identity; they do not leave a
-requested-but-rejected badge selected. Migration writes that return false or throw leave legacy
-sounds usable with non-durable session identities until a successful library commit. Semantic
-writers may retire the entire control composition; returned effects contain captured facts,
-and later mode changes cannot redirect an already captured preset intent.
+See [the consumer](tests/consumer.cpp) and the operation-specific tests in [tests](tests).
+This is a test artifact rather than a shipped CLI or transport. With
+`WIOLA_BUILD_BENCHMARKS=ON`, `player_control_benchmark` reports bounded query and idle-delivery
+workloads. Compare equivalent Release builds on the same machine; timings are evidence, not
+flaky test thresholds. Coverage and sanitizer qualification use the ordinary repository tools.

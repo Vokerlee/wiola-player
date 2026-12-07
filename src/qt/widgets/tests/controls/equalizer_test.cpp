@@ -1731,3 +1731,40 @@ TEST_F(EqualizerUi, RejectedOrRetiredPresetRequestsRestoreTheAcceptedSelection)
     EXPECT_EQ(control.workspace(), accepted);
     EXPECT_EQ(choice->currentText(), "Rock");
 }
+
+TEST_F(EqualizerUi, ObservationOnlyCustomEntryCannotRelabelAnAcceptedPreset)
+{
+    ASSERT_TRUE(
+        std::get<app::ControlEffect>(commands.player.apply_preset({"builtin:rock"})).changed
+    );
+
+    EqualizerPanel panel{control, commands.player.handle(), nullptr};
+    auto* choice = find<QComboBox>(panel, "equalizerPresets");
+    const auto accepted = control.workspace();
+
+    choice->setCurrentIndex(0);
+    ASSERT_TRUE(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 0)));
+
+    EXPECT_EQ(choice->currentText(), "Rock");
+    EXPECT_EQ(control.workspace(), accepted);
+    EXPECT_EQ(std::get<app::PresetState>(commands.player.preset_state()).matched,
+        app::EqualizerPresetId{"builtin:rock"});
+}
+
+TEST_F(EqualizerUi, RetiredBasicClientCannotLeaveAnUnacceptedBypassFlagDisplayed)
+{
+    app::VolumeControl listener{playback, writer};
+    auto player = std::make_unique<app::PlayerControl>(playback, listener);
+    player->bind_equalizer(control.handle());
+
+    EqualizerPanel panel{control, player->handle(), nullptr};
+    auto* enabled = find<QCheckBox>(panel, "equalizerEnabled");
+    ASSERT_TRUE(enabled->isChecked());
+    const auto accepted = control.workspace();
+
+    player.reset();
+    enabled->setChecked(false);
+
+    EXPECT_TRUE(enabled->isChecked());
+    EXPECT_EQ(control.workspace(), accepted);
+}

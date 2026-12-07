@@ -113,7 +113,7 @@ std::span<const GenreEqualizerPreset> genre_equalizer_presets() noexcept
     return curves;
 }
 
-std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets() noexcept
+std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets()
 {
     static const std::array catalog{
         BuiltinEqualizerPreset{{"builtin:flat"},       std::nullopt              },
@@ -133,7 +133,7 @@ std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets() noexcept
     return catalog;
 }
 
-const BuiltinEqualizerPreset* builtin_equalizer_preset(const EqualizerPresetId& id) noexcept
+const BuiltinEqualizerPreset* builtin_equalizer_preset(const EqualizerPresetId& id)
 {
     const auto catalog = builtin_equalizer_presets();
     const auto found = std::ranges::find(catalog, id, &BuiltinEqualizerPreset::id);

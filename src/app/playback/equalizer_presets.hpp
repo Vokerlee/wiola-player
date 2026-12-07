@@ -61,9 +61,8 @@ struct BuiltinEqualizerPreset {
     std::optional<EqualizerGenre> genre;
 };
 
-[[nodiscard]] std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets() noexcept;
-[[nodiscard]] const BuiltinEqualizerPreset*
-builtin_equalizer_preset(const EqualizerPresetId& id) noexcept;
+[[nodiscard]] std::span<const BuiltinEqualizerPreset> builtin_equalizer_presets();
+[[nodiscard]] const BuiltinEqualizerPreset* builtin_equalizer_preset(const EqualizerPresetId& id);
 
 /// Read-only starting curves. Applying one replaces manual bands in the displayed route only.
 struct GenreEqualizerPreset {
