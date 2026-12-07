@@ -87,3 +87,9 @@ the normalized query, index revision and catalog incarnation. A changed query/re
 is rejected rather than reinterpreting a cursor. Terms and filter counts are bounded. The
 existing index matching and normalization are reused; the bounded path avoids the full-match
 cache used by existing GUI filtering.
+
+`playlists` returns saved playlist summaries and `entries` returns an explicit playlist's
+ordered occurrences, preserving duplicate media entries. Both are bounded to 128 results
+and bind cursors to repository revision and catalog incarnation; entry cursors also bind
+the playlist. Queries never create/activate document tabs. Deleted targets, changed pages
+and absent/retired catalog capabilities have distinct outcomes.

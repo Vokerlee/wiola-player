@@ -54,6 +54,13 @@ public:
         std::size_t limit = CatalogControl::maximum_page_size,
         std::optional<SearchCursor> cursor = {}) const;
 
+    [[nodiscard]] ControlQuery<PlaylistPage>
+    playlists(std::size_t limit = CatalogControl::maximum_page_size,
+        std::optional<PlaylistCursor> cursor = {}) const;
+    [[nodiscard]] ControlQuery<PlaylistEntriesPage> entries(const library::PlaylistId& playlist,
+        std::size_t limit = CatalogControl::maximum_page_size,
+        std::optional<PlaylistEntryCursor> cursor = {}) const;
+
     [[nodiscard]] PlayerControlState state() const;
     [[nodiscard]] ControlResult set_playback(PlaybackIntent intent);
     [[nodiscard]] ControlResult skip(TrackDirection direction);

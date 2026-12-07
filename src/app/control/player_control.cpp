@@ -58,6 +58,30 @@ ControlQuery<SearchPage> PlayerControl::search(library::SearchQuery query, std::
     return catalog->search(std::move(query), limit, std::move(cursor));
 }
 
+ControlQuery<PlaylistPage> PlayerControl::playlists(std::size_t limit,
+    std::optional<PlaylistCursor> cursor) const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    return catalog->playlists(limit, std::move(cursor));
+}
+
+ControlQuery<PlaylistEntriesPage> PlayerControl::entries(const library::PlaylistId& playlist,
+    std::size_t limit, std::optional<PlaylistEntryCursor> cursor) const
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+    const auto* catalog = catalog_.get();
+    if (!catalog)
+        return ControlError::unavailable;
+    return catalog->entries(playlist, limit, std::move(cursor));
+}
+
 PlayerControlState PlayerControl::state() const
 {
     check_owner();

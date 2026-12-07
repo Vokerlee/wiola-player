@@ -51,6 +51,42 @@ struct SearchPage {
     std::optional<SearchCursor> next;
 };
 
+struct PlaylistSummary {
+    library::PlaylistId id;
+    std::string name;
+    std::size_t entries{};
+};
+
+struct PlaylistCursor {
+    CatalogVersion version;
+    library::PlaylistId after;
+};
+
+struct PlaylistPage {
+    std::vector<PlaylistSummary> playlists;
+    CatalogVersion version;
+    std::optional<PlaylistCursor> next;
+};
+
+struct PlaylistEntrySummary {
+    library::PlaylistEntryId id;
+    library::MediaId media;
+    std::optional<CatalogTrack> track;
+};
+
+struct PlaylistEntryCursor {
+    CatalogVersion version;
+    library::PlaylistId playlist;
+    std::size_t offset{};
+};
+
+struct PlaylistEntriesPage {
+    PlaylistSummary playlist;
+    std::vector<PlaylistEntrySummary> entries;
+    CatalogVersion version;
+    std::optional<PlaylistEntryCursor> next;
+};
+
 /// One owner-thread catalog view. The nonmoving host owns repository and index before it.
 class CatalogControl final {
 public:
@@ -67,6 +103,12 @@ public:
 
     [[nodiscard]] ControlQuery<SearchPage> search(library::SearchQuery query,
         std::size_t limit = maximum_page_size, std::optional<SearchCursor> cursor = {}) const;
+
+    [[nodiscard]] ControlQuery<PlaylistPage> playlists(std::size_t limit = maximum_page_size,
+        std::optional<PlaylistCursor> cursor = {}) const;
+    [[nodiscard]] ControlQuery<PlaylistEntriesPage> entries(const library::PlaylistId& playlist,
+        std::size_t limit = maximum_page_size,
+        std::optional<PlaylistEntryCursor> cursor = {}) const;
 
 private:
     void check_owner() const noexcept;
