@@ -279,7 +279,9 @@ void DocumentHost::dispatch(TrackCommand command, const DocumentId& id)
 
 DocumentCommandContext DocumentHost::selection_context(const DocumentId& id) const
 {
-    DocumentCommandContext context{id, registry_.capabilities(id), registry_.selection(id), {}};
+    DocumentCommandContext context{.document = id,
+        .capabilities = registry_.capabilities(id),
+        .selection = registry_.selection(id)};
     context.active_playlist = active_playlist();
 
     return context;

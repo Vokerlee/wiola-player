@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <wiola/app/library/playlist_transfer.hpp>
 #include <wiola/presentation/documents/document_id.hpp>
 #include <wiola/presentation/tracks/track_commands.hpp>
 #include <wiola/presentation/tracks/track_identity.hpp>
@@ -37,6 +38,11 @@ struct DocumentCommandContext {
     std::vector<std::filesystem::path> displayed_paths;
     std::optional<library::PlaylistId> active_playlist;
     std::optional<library::PlaylistId> target_playlist;
+
+    [[nodiscard]] std::vector<engine::QueueEntryId> queue_occurrences() const;
+    [[nodiscard]] std::vector<library::PlaylistEntryId> playlist_entries() const;
+    [[nodiscard]] std::vector<app::MediaTransfer> transfers() const;
+    [[nodiscard]] std::vector<std::filesystem::path> selected_paths() const;
 };
 
 } // namespace wiola::gui

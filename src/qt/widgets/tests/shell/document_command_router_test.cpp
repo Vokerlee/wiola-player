@@ -118,6 +118,96 @@ TEST(DocumentCommandOutcome, QueueResultsKeepEffectAndPersistencePresentationDis
     EXPECT_EQ(rejected.message, "Rejected");
 }
 
+TEST(DocumentCommandContext, CapturedTargetsRemainOwnedAndDocumentSpecific)
+{
+    const engine::QueueEntryId occurrence{42};
+    const library::PlaylistEntryId entry{"entry"};
+    gui::DocumentCommandContext context{.document = gui::DocumentId::queue(),
+        .capabilities = gui::TrackCapabilities::queue()};
+    context.selection = {
+        {library::MediaId{"one"}, occurrence, "one.wav"},
+        {library::MediaId{"two"}, entry,      "two.wav"}
+    };
+
+    EXPECT_EQ(context.queue_occurrences(), std::vector{occurrence});
+    EXPECT_TRUE(context.playlist_entries().empty());
+
+    context.document = gui::DocumentId::playlist(library::PlaylistId{"saved"});
+    EXPECT_TRUE(context.queue_occurrences().empty());
+    EXPECT_EQ(context.playlist_entries(), std::vector{entry});
+
+    const auto paths = context.selected_paths();
+    const auto media = context.transfers();
+    context.selection.clear();
+
+    EXPECT_EQ(paths, (std::vector<std::filesystem::path>{"one.wav", "two.wav"}));
+    ASSERT_EQ(media.size(), 2);
+    EXPECT_EQ(media.front().media, library::MediaId{"one"});
+}
+
+TEST_F(DocumentCommandRouterTest, QueuePersistenceMayDisposeItsDocumentAdapter)
+{
+    const auto saved = library->playlists().create("Source").id;
+    library::RepositoryTransaction seed{library->repository(), library->persistence()};
+    ASSERT_TRUE(library->repository().append_track(saved, library::MediaId{"one"}));
+    ASSERT_TRUE(seed.commit());
+
+    enum class Request {
+        open,
+        append,
+        saved_playlist,
+        clear,
+        remove,
+        activate,
+    };
+    for (const auto request : {Request::open, Request::append, Request::saved_playlist,
+             Request::clear, Request::remove, Request::activate}) {
+        const auto resource = media::local_resource("one.wav");
+        static_cast<void>(playback.open({resource, resource}));
+        const auto occurrence = playback.playlist().tracks().back().id();
+        int notifications{};
+        std::unique_ptr<gui::DocumentCommandRouter> commands;
+        app::PlayerControl control{playback, preferences->volume(), app::QueueControl::Persist{[&] {
+                                       commands.reset();
+                                       return app::ControlDurability::pending;
+                                   }}};
+        control.bind_catalog(library->catalog().handle());
+        wiola::testing::ScriptedPlayerDialogs dialogs;
+        dialogs.paths = {"one.wav"};
+        commands = std::make_unique<gui::DocumentCommandRouter>(*library, playback, control,
+            dialogs, [&](const auto&) { ++notifications; });
+        gui::DocumentCommandContext context{.document = gui::DocumentId::queue(),
+            .capabilities = gui::TrackCapabilities::queue()};
+        context.selection = {
+            {library::MediaId{"one"}, occurrence, "one.wav"}
+        };
+
+        switch (request) {
+        case Request::open:
+            commands->choose_tracks(false);
+            break;
+        case Request::append:
+            commands->choose_tracks(true);
+            break;
+        case Request::saved_playlist:
+            commands->play_saved(saved);
+            break;
+        case Request::clear:
+            commands->clear_queue();
+            break;
+        case Request::remove:
+            commands->execute(gui::TrackCommand::remove, std::move(context));
+            break;
+        case Request::activate:
+            commands->execute(gui::TrackCommand::play, std::move(context));
+            break;
+        }
+
+        EXPECT_EQ(commands, nullptr);
+        EXPECT_EQ(notifications, 0);
+    }
+}
+
 TEST_F(DocumentCommandRouterTest, MediaOpeningUsesTheRuntimeAdapterAndCountsLocationlessRecords)
 {
     library::RepositoryTransaction seed{library->repository(), library->persistence()};

@@ -136,6 +136,23 @@ TEST(PlayerSections, TransportProjectsUnknownDurationAndKeepsBindingsWhenReparen
     EXPECT_DOUBLE_EQ(seek->fraction(), 0);
 }
 
+TEST(PlayerSections, SavePresentationKeepsAcceptedPendingAndFailedResultsDistinct)
+{
+    StatusView status;
+    ViewRegistry views;
+    status.register_views(views);
+    auto* message = qobject_cast<QLabel*>(view(views, "playerStatus"));
+    using namespace wiola::app;
+    status.show_save_result(ControlError::unavailable, "Save failed");
+    EXPECT_TRUE(message->text().isEmpty());
+    status.show_save_result(ControlEffect{true, ControlDurability::saved}, "Save failed");
+    status.show_save_result(ControlEffect{true, ControlDurability::pending}, "Save failed");
+    EXPECT_TRUE(message->text().isEmpty());
+    status.show_save_result(ControlEffect{true, ControlDurability::failed}, "Save failed");
+    EXPECT_EQ(message->text(), "Save failed");
+    EXPECT_EQ(message->accessibleDescription(), message->text());
+}
+
 TEST(PlayerSections, ContextAndErrorsRemainPlainAccessibleText)
 {
     StatusView status;

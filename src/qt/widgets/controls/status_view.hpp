@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <wiola/app/control/control_types.hpp>
+
 #include <QPointer>
 #include <QWidget>
 class QLabel;
@@ -32,6 +34,7 @@ class ViewRegistry;
 class StatusView final : public QWidget {
 public:
     explicit StatusView(QWidget* parent = nullptr);
+    void show_save_result(const app::ControlResult& result, const QString& failure);
     void show_message(const QString& text);
     void show_context(const QString& document, const QString& destination);
     void register_views(ViewRegistry& registry);
