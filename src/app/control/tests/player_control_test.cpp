@@ -205,4 +205,49 @@ TEST_F(PlayerControlTest, AnOutputFailureAfterAcceptedStartIsVisibleInSubsequent
     EXPECT_FALSE(control.state().playback.playing);
 }
 
+TEST_F(PlayerControlTest, NavigationKeepsDuplicateOccurrencesAndExistingRepeatBoundaries)
+{
+    app::PlayerControl control{playback, volume};
+    const media::ResourceReference same{"test", "same", "Same"};
+    playback.add({
+        same, same, media::ResourceReference{"test", "last", "Last"}
+    });
+    const auto first = playback.playlist().tracks()[0].id();
+    const auto duplicate = playback.playlist().tracks()[1].id();
+    const auto last = playback.playlist().tracks()[2].id();
+
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.skip(app::TrackDirection::next)).changed);
+    EXPECT_EQ(control.state().occurrence, duplicate);
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.skip(app::TrackDirection::previous)).changed);
+    EXPECT_EQ(control.state().occurrence, first);
+
+    playback.set_repeat(engine::RepeatMode::track);
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.skip(app::TrackDirection::next)).changed);
+    EXPECT_EQ(control.state().occurrence, first);
+
+    playback.set_repeat(engine::RepeatMode::all);
+    EXPECT_TRUE(std::get<app::ControlEffect>(control.skip(app::TrackDirection::previous)).changed);
+    EXPECT_EQ(control.state().occurrence, last);
+
+    playback.set_repeat(engine::RepeatMode::none);
+    EXPECT_EQ(std::get<app::ControlError>(control.skip(app::TrackDirection::next)),
+        app::ControlError::unavailable);
+    EXPECT_EQ(control.state().occurrence, last);
+    EXPECT_EQ(settings.writes, 0);
+}
+
+TEST_F(PlayerControlTest, NavigationRejectsEmptyInvalidAndClosedRequests)
+{
+    app::PlayerControl control{playback, volume};
+    EXPECT_EQ(std::get<app::ControlError>(control.skip(app::TrackDirection::next)),
+        app::ControlError::unavailable);
+    EXPECT_EQ(std::get<app::ControlError>(control.skip(static_cast<app::TrackDirection>(-1))),
+        app::ControlError::invalid_argument);
+
+    playback.stop_accepting();
+    EXPECT_EQ(std::get<app::ControlError>(control.skip(app::TrackDirection::previous)),
+        app::ControlError::shutting_down);
+    EXPECT_FALSE(control.state().occurrence);
+}
+
 } // namespace

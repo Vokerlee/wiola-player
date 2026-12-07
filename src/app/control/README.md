@@ -38,3 +38,8 @@ that audio reached a device. An accepted start can fail asynchronously; clients 
 observing playback state and receive the fault. The GUI's play/pause and stop
 commands use this same handler. Transport mutations preserve occurrence identity and do not
 write preferences. Loading and rendering remain with their existing owners.
+
+`skip` delegates next/previous to the existing playback order. It retains duplicate occurrence
+identity, repeat-track restart and repeat-all wrapping. A successful step can start a load;
+its result is not a decoder/output completion. The facade introduces no alternate ordering,
+repeat or immediate queue-persistence policy. The GUI navigation buttons use this handler.

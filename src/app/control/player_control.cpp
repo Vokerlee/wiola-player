@@ -87,4 +87,28 @@ ControlResult PlayerControl::set_playback(PlaybackIntent intent)
     return ControlEffect{playback_.state() != before};
 }
 
+ControlResult PlayerControl::skip(TrackDirection direction)
+{
+    check_owner();
+    if (!playback_.accepting())
+        return ControlError::shutting_down;
+
+    bool accepted;
+    switch (direction) {
+    case TrackDirection::next:
+        accepted = playback_.next_track();
+        break;
+    case TrackDirection::previous:
+        accepted = playback_.previous_track();
+        break;
+    default:
+        return ControlError::invalid_argument;
+    }
+
+    if (!accepted)
+        return ControlError::unavailable;
+
+    return ControlEffect{true};
+}
+
 } // namespace wiola::app
