@@ -50,3 +50,9 @@ Configure with `-DWIOLA_COMPONENTS=playback` to build this closure without backe
 Clients link `wiola::playback` for the kernel or `wiola::playback_api` for values and contracts. Target dependencies provide the appropriate audio/media/ownership headers and implementation archives. Internal worker headers stay with their owner.
 
 Resources reach Session, loaders, queue entries, snapshots and metadata workers as the same portable `media::ResourceReference`. The kernel preserves namespace/key identity, while queue occurrences retain their own fallback labels. Handoff matches identity even if a label changes; an equal key from a different provider cannot release the installed decoder. The runtime consumer supplies a non-file provider and exercises decoding, rendering, seeking and handoff without a local-file adapter.
+
+`PlaybackSnapshot::identity` identifies the installed occurrence and load generation. Queue
+selection can already refer to another entry while a replacement is opening or after that
+replacement fails. Replaying the same occurrence installs a new generation. Consumers that
+submit delayed operations must capture the installed identity rather than infer it from a
+queue index, title or resource path. No identity is reported without a loaded pipeline.

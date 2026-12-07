@@ -95,6 +95,7 @@ target_link_libraries(
         wiola::library
         wiola_library_session
         wiola::presentation
+        wiola::player_control
     PRIVATE wiola::local_media
 )
 

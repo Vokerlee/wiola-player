@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <wiola/playback/snapshot.hpp>
+
 #include <variant>
 
 namespace wiola::app {
@@ -35,6 +37,18 @@ enum class PlaybackIntent {
 enum class TrackDirection {
     next,
     previous,
+};
+
+enum class SeekMode {
+    absolute,
+    relative,
+};
+
+/// The target is copied from a loaded-media snapshot, not inferred from a queue row.
+struct SeekRequest {
+    engine::PlaybackIdentity target;
+    units::Time position;
+    SeekMode mode{SeekMode::absolute};
 };
 
 /// Rejection before a requested operation can be applied.

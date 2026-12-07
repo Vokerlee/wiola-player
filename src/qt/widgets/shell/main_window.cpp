@@ -897,9 +897,9 @@ void MainWindow::set_boosted(bool boosted)
     show_volume();
 }
 
-void MainWindow::seek_to(double fraction)
+void MainWindow::seek_to(const app::SeekRequest& request)
 {
-    playback_.seek_to(fraction);
+    static_cast<void>(control_.seek(request));
 }
 
 void MainWindow::show_document_context()

@@ -56,6 +56,9 @@ public:
     void request_seek(double fraction);
 
 signals:
+    void seek_started();
+    void seek_cancelled();
+
     /// Asks for playback to move to `fraction` of the track.
     void seek_requested(double fraction);
 

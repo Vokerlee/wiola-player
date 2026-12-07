@@ -22,6 +22,8 @@
 
 #include <wiola/media/resource.hpp>
 #include <wiola/playback/open_result.hpp>
+#include <wiola/playback/operation_outcome.hpp>
+#include <wiola/playback/queue_entry_id.hpp>
 #include <wiola/playback/state.hpp>
 #include <wiola/units.hpp>
 
@@ -29,6 +31,19 @@
 #include <optional>
 
 namespace wiola::engine {
+
+/// One installed load, even if the same queue occurrence is played again.
+struct PlaybackIdentity {
+    QueueEntryId occurrence;
+    OperationId generation{0};
+
+    [[nodiscard]] constexpr bool valid() const noexcept
+    {
+        return occurrence.valid() && generation != 0;
+    }
+
+    bool operator==(const PlaybackIdentity&) const = default;
+};
 
 struct PlaybackSnapshot {
     PlaybackState state{PlaybackState::idle};
@@ -43,6 +58,8 @@ struct PlaybackSnapshot {
     bool loaded{false};
     bool playing{false};
     bool seekable{false};
+    /// Loaded media can differ from the selected queue occurrence during a replacement.
+    std::optional<PlaybackIdentity> identity;
 };
 
 } // namespace wiola::engine

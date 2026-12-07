@@ -49,6 +49,7 @@ namespace wiola::app {
 
 class PlaybackService;
 class PlayerControl;
+struct SeekRequest;
 struct PlayerPresentation;
 class PlaybackPreferences;
 class LibrarySession;
@@ -163,7 +164,7 @@ private:
     void show_document_context();
 
     /// Moves playback to `fraction` of the loaded track.
-    void seek_to(double fraction);
+    void seek_to(const app::SeekRequest& request);
 
     /// Says `message`, or clears what was said when it is empty. Refreshing leaves this alone,
     /// so a message stays readable rather than lasting until the next poll.
