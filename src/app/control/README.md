@@ -93,3 +93,9 @@ ordered occurrences, preserving duplicate media entries. Both are bounded to 128
 and bind cursors to repository revision and catalog incarnation; entry cursors also bind
 the playlist. Queries never create/activate document tabs. Deleted targets, changed pages
 and absent/retired catalog capabilities have distinct outcomes.
+
+`queue` returns at most 128 owned occurrence summaries in actual playback order. Cursors
+are bound to this queue incarnation and its structural/metadata revisions; their continuation
+is an occurrence ID, never a public row index. Queue selection, installed load identity and
+actual playing state remain separate, including while a replacement is pending or fails.
+No artwork buffers or full catalog records are copied into these pages.
