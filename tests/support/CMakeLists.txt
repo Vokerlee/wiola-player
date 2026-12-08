@@ -1,6 +1,7 @@
-# TSan owns strong allocation replacements. Its normal behavior cases still run; scoped
-# allocation-failure cases use these standard C++ replacements in other configurations.
-if(ENABLE_TSAN)
+# TSan owns strong allocation replacements. Windows DLLs resolve allocation in their own
+# runtime; an executable's replacement cannot inject faults into a separate implementation.
+# Behavior cases still run on both. Fault-injection cases require process-wide interposition.
+if(ENABLE_TSAN OR (WIN32 AND BUILD_SHARED_LIBS))
     add_library(wiola_test_allocation_failure INTERFACE)
 
     target_compile_definitions(
