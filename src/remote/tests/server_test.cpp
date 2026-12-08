@@ -1,6 +1,7 @@
 #include "broker.hpp"
 #include "parameters.hpp"
 #include "server.hpp"
+#include "wire_client.hpp"
 
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/beast/core.hpp>
@@ -22,100 +23,9 @@ namespace asio = boost::asio;
 namespace beast = boost::beast;
 using Tcp = asio::ip::tcp;
 
-class Client final {
-public:
-    explicit Client(const ConnectionInfo& info, std::optional<std::string> origin = {})
-        : socket_{io_}
-    {
-        const auto end = info.url.find('/', 5);
-        const auto separator = info.url.rfind(':', end);
-        const auto authority = info.url.substr(5, end - 5);
-        auto host = info.url.substr(5, separator - 5);
-        if (host.front() == '[')
-            host = host.substr(1, host.size() - 2);
-        const auto port = static_cast<std::uint16_t>(std::stoul(info.url.substr(separator + 1,
-            end - separator - 1)));
-        socket_.next_layer().connect(Tcp::endpoint{asio::ip::make_address(host), port});
-        if (origin) {
-            socket_.set_option(beast::websocket::stream_base::decorator(
-                [value = *origin](beast::websocket::request_type& request) {
-                    request.set(beast::http::field::origin, value);
-                }
-            ));
-        }
-        socket_.handshake(authority, "/control");
-        socket_.text(true);
-    }
-
-    void send(const boost::json::value& request)
-    {
-        const auto text = boost::json::serialize(request);
-        socket_.write(asio::buffer(text));
-    }
-
-    boost::json::value receive()
-    {
-        beast::flat_buffer input;
-        socket_.read(input);
-        return boost::json::parse(beast::buffers_to_string(input.data()));
-    }
-
-    boost::json::value exchange(const boost::json::value& request)
-    {
-        send(request);
-        return receive();
-    }
-
-    void text(std::string_view value)
-    {
-        socket_.text(true);
-        socket_.write(asio::buffer(value));
-    }
-
-    void binary(std::string_view value)
-    {
-        socket_.binary(true);
-        socket_.write(asio::buffer(value));
-        socket_.text(true);
-    }
-
-    void drop()
-    {
-        boost::system::error_code ignored;
-        socket_.next_layer().socket().shutdown(Tcp::socket::shutdown_both, ignored);
-        socket_.next_layer().socket().close(ignored);
-    }
-
-private:
-    asio::io_context io_;
-    beast::websocket::stream<beast::tcp_stream> socket_;
-};
-
-boost::json::value opening(const ConnectionInfo& info,
-    std::optional<boost::json::object> resume = {})
-{
-    boost::json::object parameters{
-        {"version", protocol_version},
-        {"token",   info.token      }
-    };
-    if (resume)
-        parameters["resume"] = *resume;
-    return boost::json::object{
-        {"jsonrpc", "2.0"                },
-        {"id",      "0"                  },
-        {"method",  "session.open"       },
-        {"params",  std::move(parameters)}
-    };
-}
-
-boost::json::value next_request()
-{
-    return boost::json::object{
-        {"jsonrpc", "2.0"        },
-        {"id",      "1"          },
-        {"method",  "player.next"}
-    };
-}
+using test::Client;
+using test::next_request;
+using test::opening;
 
 class RemoteSocket : public ::testing::Test {
 protected:
@@ -277,6 +187,7 @@ TEST_F(RemoteSocket, StateSubscriptionsAreExplicitAndNotificationsRemainIndepend
         {"params",  boost::json::object{{"enabled", true}}}
     };
     EXPECT_TRUE(exchange(*client, subscription).at("result").at("subscribed").as_bool());
+    EXPECT_TRUE(server->has_subscribers());
     server->publish(R"({"jsonrpc":"2.0","method":"player.state","params":{"playing":true}})");
     auto future = std::async(std::launch::async, [&] { return client->receive(); });
     const auto notification = await(future);
@@ -287,6 +198,7 @@ TEST_F(RemoteSocket, StateSubscriptionsAreExplicitAndNotificationsRemainIndepend
     subscription["id"] = "2";
     subscription.at("params").as_object()["enabled"] = false;
     EXPECT_FALSE(exchange(*client, subscription).at("result").at("subscribed").as_bool());
+    EXPECT_FALSE(server->has_subscribers());
 }
 
 TEST_F(RemoteSocket, MalformedEnvelopesCannotBecomeUnacknowledgedCommands)

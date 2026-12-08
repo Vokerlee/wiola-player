@@ -46,7 +46,7 @@ endif()
 wiola_apply_build_controls(wiola_control_websocket)
 
 if(TARGET wiola_player_control)
-    add_library(wiola_remote_control dispatcher.cpp)
+    add_library(wiola_remote_control dispatcher.cpp endpoint.cpp)
 
     add_library(wiola::remote_control ALIAS wiola_remote_control)
 
@@ -54,9 +54,11 @@ if(TARGET wiola_player_control)
 
     target_link_libraries(
         wiola_remote_control
-        PUBLIC wiola::player_control
+        PUBLIC wiola::player_control wiola::control_websocket
         PRIVATE wiola::control_protocol Boost::json
     )
+
+    wiola_target_headers(wiola_remote_control wiola/remote HEADERS endpoint.hpp)
 
     wiola_apply_build_controls(wiola_remote_control)
 endif()
@@ -103,6 +105,34 @@ if(WIOLA_BUILD_TESTS)
         wiola_apply_build_controls(remote_dispatcher_test)
 
         gtest_discover_tests(remote_dispatcher_test)
+
+        add_executable(remote_endpoint_test tests/endpoint_test.cpp)
+
+        target_include_directories(
+            remote_endpoint_test
+            PRIVATE
+                "${CMAKE_CURRENT_SOURCE_DIR}"
+                "${PROJECT_SOURCE_DIR}/src"
+                "${PROJECT_SOURCE_DIR}/tests"
+        )
+
+        target_link_libraries(
+            remote_endpoint_test
+            PRIVATE
+                wiola::remote_control
+                wiola::control_protocol
+                Boost::beast
+                Boost::json
+                GTest::gtest_main
+        )
+
+        if(WIN32)
+            target_link_libraries(remote_endpoint_test PRIVATE ws2_32)
+        endif()
+
+        wiola_apply_build_controls(remote_endpoint_test)
+
+        gtest_discover_tests(remote_endpoint_test)
     endif()
 
     add_executable(remote_broker_test tests/broker_test.cpp)

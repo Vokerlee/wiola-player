@@ -61,6 +61,7 @@ public:
 
     [[nodiscard]] ConnectionInfo info() const;
     [[nodiscard]] bool running() const noexcept;
+    [[nodiscard]] bool has_subscribers() const noexcept;
     void publish(std::string notification);
     void stop();
 
