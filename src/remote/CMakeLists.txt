@@ -149,6 +149,8 @@ if(WIOLA_BUILD_TESTS)
 
     gtest_discover_tests(remote_server_test)
     if(WIN32 AND BUILD_SHARED_LIBS)
+        add_custom_target(wiola_control_test_runtime ALL)
+
         foreach(
             test
             bounded_queue_test
@@ -156,8 +158,10 @@ if(WIOLA_BUILD_TESTS)
             remote_broker_test
             remote_server_test
         )
+            add_dependencies(wiola_control_test_runtime ${test})
+
             add_custom_command(
-                TARGET ${test}
+                TARGET wiola_control_test_runtime
                 POST_BUILD
                 COMMAND
                     ${CMAKE_COMMAND} -E copy_if_different
