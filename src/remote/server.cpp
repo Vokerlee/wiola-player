@@ -483,7 +483,7 @@ struct WebSocketServer::Impl {
                 "/control",
             state->options.token};
         state->accept();
-        worker = std::jthread{[network = state] {
+        worker = std::thread{[network = state] {
             try {
                 network->io.run();
             } catch (...) {
@@ -510,7 +510,7 @@ struct WebSocketServer::Impl {
 
     std::shared_ptr<NetworkState> state;
     ConnectionInfo connection;
-    std::jthread worker;
+    std::thread worker;
     bool joined{};
 };
 

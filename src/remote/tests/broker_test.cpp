@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <future>
 #include <stdexcept>
 #include <thread>
 
@@ -340,15 +341,16 @@ TEST(RemoteBrokerThreads, NetworkThreadsOnlyAdmitWorkAndOwnerDrainsABoundedBatch
         clients.push_back(std::get<OpenedSession>(broker.open(std::to_string(i))));
 
     std::atomic<int> replies{};
-    std::vector<std::jthread> workers;
+    std::vector<std::future<void>> workers;
     for (const auto& client : clients) {
-        workers.emplace_back([&, connection = client.connection] {
+        workers.push_back(std::async(std::launch::async, [&, connection = client.connection] {
             for (std::uint64_t id = 1; id <= 4; ++id)
                 broker.submit(connection, {id, "player.next"},
                     [&](SessionBroker::Packet) { ++replies; });
-        });
+        }));
     }
-    workers.clear();
+    for (auto& worker : workers)
+        worker.get();
     const auto owner = std::this_thread::get_id();
     const auto execute = [&](const Request& request) {
         EXPECT_EQ(std::this_thread::get_id(), owner);
