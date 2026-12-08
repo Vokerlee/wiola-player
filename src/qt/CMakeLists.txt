@@ -43,7 +43,11 @@ target_include_directories(
 
 target_link_libraries(
     wiola_desktop_session
-    PRIVATE wiola::qt_widgets wiola_player_application wiola_queue_migration
+    PRIVATE
+        wiola::qt_widgets
+        wiola_player_application
+        wiola_queue_migration
+        wiola_media_controls
 )
 
 add_executable(wiola-player main.cpp)

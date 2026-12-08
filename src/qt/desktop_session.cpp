@@ -20,6 +20,7 @@
 
 #include "desktop_session.hpp"
 
+#include <qt/application/control/media_controls.hpp>
 #include <qt/application/library/queue_library_migration.hpp>
 #include <qt/application/player_application.hpp>
 #include <qt/localization/localization.hpp>
@@ -51,7 +52,13 @@ int run_desktop_session(QSettings& settings, PlayerRuntimeConfig config)
     );
     window.show();
 
+    MediaControls media{player.control().handle(), window};
+    QObject::connect(&player, &PlayerApplication::pumped, &media,
+        [&media](const auto&) { media.poll(); });
+
     const int result = QApplication::exec();
+
+    media.stop();
 
     if (!player.shutdown()) {
         qCritical("Could not flush player data during shutdown");

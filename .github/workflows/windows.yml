@@ -37,7 +37,7 @@ jobs:
           path: ${{ env.QT_MINGW_ROOT }}
           key: ${{ steps.qt-mingw.outputs.cache-primary-key }}
       - run: cmake --preset windows-release -DENABLE_UNIT_TESTS=ON -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
-      - run: cmake --build --preset windows-release --target wiola-player gui_desktop_journey_test gui_metadata_file_journey_test
+      - run: cmake --build --preset windows-release --target wiola-player gui_desktop_journey_test gui_metadata_file_journey_test qt_media_controls_test
       - name: Install the native test package
         run: cmake --install build-win-release --component wiola_desktop_tests --prefix windows-test-package
       - name: Check static Windows imports
@@ -87,6 +87,7 @@ jobs:
           }
           Run-Contracts 'gui_desktop_journey_test' 'DesktopJourney.*' 'state'
           Run-Contracts 'gui_metadata_file_journey_test' 'QualifiedFormats/*' 'metadata'
+          Run-Contracts 'qt_media_controls_test' '*' 'media-controls'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
