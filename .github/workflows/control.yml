@@ -1,0 +1,26 @@
+name: Portable control transport
+
+on:
+  workflow_call:
+
+jobs:
+  transport:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure without Qt or audio drivers
+        run: >-
+          cmake -S . -B build-control -DWIOLA_COMPONENTS=control_transport
+          -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST
+      - name: Build transport and tests
+        run: cmake --build build-control --config Debug --parallel 2
+      - name: Test real loopback connections
+        run: >-
+          ctest --test-dir build-control -C Debug --output-on-failure
+          --no-tests=error --timeout 60

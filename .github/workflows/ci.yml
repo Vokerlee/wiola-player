@@ -29,6 +29,9 @@ jobs:
   windows:
     uses: ./.github/workflows/windows.yml
 
+  control:
+    uses: ./.github/workflows/control.yml
+
   coverage:
     uses: ./.github/workflows/coverage.yml
     permissions:

@@ -8,6 +8,7 @@ set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 
 if(
     (NOT WIOLA_COMPONENT_BUILD AND WIOLA_BUILD_REMOTE_CONTROL)
+    OR control_transport IN_LIST WIOLA_SELECTED_COMPONENTS
     OR remote_control IN_LIST WIOLA_SELECTED_COMPONENTS
 )
     # Keep wire codecs and networking out of every ordinary portable component.

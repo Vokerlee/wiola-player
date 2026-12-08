@@ -3,6 +3,8 @@
 #include <app/control/tests/support.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 
+#include <limits>
+
 namespace wiola::remote {
 namespace {
 
