@@ -19,6 +19,7 @@ set(WIOLA_PORTABLE_COMPONENTS
     workspace
     playback_service
     player_control
+    control_transport
     remote_control
 )
 
@@ -52,7 +53,11 @@ if(NOT "${WIOLA_COMPONENTS}" STREQUAL "")
     endforeach()
 
     if(remote_control IN_LIST WIOLA_SELECTED_COMPONENTS)
-        list(APPEND WIOLA_SELECTED_COMPONENTS player_control bounded_queue)
+        list(APPEND WIOLA_SELECTED_COMPONENTS player_control control_transport)
+    endif()
+
+    if(control_transport IN_LIST WIOLA_SELECTED_COMPONENTS)
+        list(APPEND WIOLA_SELECTED_COMPONENTS bounded_queue)
     endif()
 
     if(player_control IN_LIST WIOLA_SELECTED_COMPONENTS)

@@ -51,7 +51,6 @@ Explicit close cancels queued work. Destruction closes admission without optiona
 delivery. A running command retains its owned bookkeeping through owner disposal. This is
 bounded duplicate suppression within a live service, not an exactly-once guarantee across crashes.
 
-
 Completed replies are immutable shared packets. The journal and an asynchronous writer can
 retain the same bytes across cache eviction or owner retirement. Replay does not copy the wire
 payload. Result storage and failure/cancellation packets are allocated before admission; the
@@ -62,3 +61,23 @@ all fallible preparation succeeds. Detaching queued ownership during close/destr
 not allocate, including when a native command retires its complete composition under memory
 pressure. The queue primitive supplies no synchronization; the broker's existing mutex protects
 the entire admission transaction.
+
+## Loopback WebSocket driver
+
+`control_transport` builds the codec, journal and socket driver without Qt or the player.
+`remote_control` additionally links the native dispatcher. The driver binds only IPv4 or IPv6
+loopback, on an ephemeral port by default. `info()` returns an owned URL and a cryptographically
+random bearer token. No token is written to a log or put in a URL. An embedding host decides how
+to give those credentials to its client.
+
+The first text request is `session.open` with `version: 1` and `token` parameters. A reconnect
+also supplies `resume: {server, client}` from the first response. Authenticated takeover replaces
+the old connection lease without reexecuting journaled requests. Browser origins require an
+explicit exact allowlist match; native clients omit Origin. HTTP upgrade/authentication and
+idle timeouts, frame size, connections and outgoing buffers are bounded. Slow clients are
+retired without blocking the native owner. State notifications coalesce to the latest snapshot.
+
+Stopping the driver disconnects sockets and joins its I/O thread. It leaves the broker and its
+retry journal alive so a host can restart transport independently. The whole service owner must
+also close the broker when shutting down. Network handlers never dereference `PlayerControl`;
+the host drains the broker on its native owner thread. Audio never passes through this driver.

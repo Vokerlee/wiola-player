@@ -59,7 +59,7 @@ public:
     SessionBroker& operator=(const SessionBroker&) = delete;
 
     [[nodiscard]] std::variant<OpenedSession, Fault> open(std::string fresh_id,
-        std::optional<Resume> resume = {});
+        std::optional<Resume> resume = {}, bool replace_connected = false);
     void disconnect(const Connection& connection);
     void submit(const Connection& connection, Request request, Reply reply);
     void drain(const Execute& execute, std::size_t budget = 8);

@@ -22,79 +22,26 @@
 
 #include "protocol.hpp"
 
-#include <cmath>
 #include <initializer_list>
-#include <limits>
 #include <stdexcept>
 
 namespace wiola::remote {
 
 class InvalidParameters final : public std::invalid_argument {
 public:
-    InvalidParameters()
-        : std::invalid_argument{"Invalid method parameters"}
-    {
-    }
+    InvalidParameters();
+    ~InvalidParameters() override;
 };
 
 class Parameters final {
 public:
-    Parameters(const boost::json::object& values, std::initializer_list<std::string_view> allowed)
-        : values_{values}
-    {
-        for (const auto& member : values) {
-            bool known{};
-            for (const auto key : allowed)
-                known = known || member.key() == key;
-            if (!known)
-                throw InvalidParameters{};
-        }
-    }
+    Parameters(const boost::json::object& values, std::initializer_list<std::string_view> allowed);
 
-    [[nodiscard]] std::string text(std::string_view key) const
-    {
-        const auto* value = values_.if_contains(key);
-        if (!value || !value->is_string() || value->as_string().empty() ||
-            value->as_string().size() > 1024)
-            throw InvalidParameters{};
-        return std::string{value->as_string()};
-    }
-
-    [[nodiscard]] std::uint64_t id(std::string_view key) const
-    {
-        const auto value = decimal_id(text(key));
-        if (!value || !*value)
-            throw InvalidParameters{};
-        return *value;
-    }
-
-    [[nodiscard]] bool flag(std::string_view key) const
-    {
-        const auto* value = values_.if_contains(key);
-        if (!value || !value->is_bool())
-            throw InvalidParameters{};
-        return value->as_bool();
-    }
-
-    [[nodiscard]] int integer(std::string_view key) const
-    {
-        const auto* value = values_.if_contains(key);
-        if (!value || !value->is_int64() || value->as_int64() < std::numeric_limits<int>::min() ||
-            value->as_int64() > std::numeric_limits<int>::max())
-            throw InvalidParameters{};
-        return static_cast<int>(value->as_int64());
-    }
-
-    [[nodiscard]] double number(std::string_view key) const
-    {
-        const auto* value = values_.if_contains(key);
-        if (!value || !value->is_number())
-            throw InvalidParameters{};
-        const auto number = value->to_number<double>();
-        if (!std::isfinite(number))
-            throw InvalidParameters{};
-        return number;
-    }
+    [[nodiscard]] std::string text(std::string_view key) const;
+    [[nodiscard]] std::uint64_t id(std::string_view key) const;
+    [[nodiscard]] bool flag(std::string_view key) const;
+    [[nodiscard]] int integer(std::string_view key) const;
+    [[nodiscard]] double number(std::string_view key) const;
 
 private:
     const boost::json::object& values_;

@@ -22,7 +22,6 @@
 #include "parameters.hpp"
 
 #include <array>
-#include <exception>
 #include <utility>
 
 namespace wiola::remote {

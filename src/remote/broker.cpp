@@ -136,7 +136,7 @@ SessionBroker::~SessionBroker()
 }
 
 std::variant<OpenedSession, Fault> SessionBroker::open(std::string fresh_id,
-    std::optional<Resume> resume)
+    std::optional<Resume> resume, bool replace_connected)
 {
     const auto state = state_;
     const std::lock_guard lock{state->mutex};
@@ -146,7 +146,7 @@ std::variant<OpenedSession, Fault> SessionBroker::open(std::string fresh_id,
     auto client = resume ? state->find(resume->client) : nullptr;
     if (resume && (resume->server != state->epoch || !client))
         return Fault{0, -32005, "Prior session unavailable; command outcomes are unknown"};
-    if (client && client->connection)
+    if (client && client->connection && !replace_connected)
         return Fault{0, -32007, "Client already connected"};
 
     if (!client) {
