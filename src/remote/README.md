@@ -13,3 +13,17 @@ and unsupported envelope versions reject before command dispatch. Maximum reques
 The `remote_control` portable component builds independently of Qt and concrete audio drivers.
 The ordinary `player_control` component does not fetch networking dependencies. Full builds can
 exclude the adapter with `WIOLA_BUILD_REMOTE_CONTROL=OFF`.
+
+## Native dispatch
+
+The owner-thread dispatcher translates `player.state`, `player.play`, `player.pause`,
+`player.stop`, `player.next`, `player.previous`, `player.volume`, `player.shuffle`,
+`player.repeat`, `player.seek`, `equalizer.enabled` and `equalizer.apply` into existing
+`PlayerControl` calls. Explicit desired states remain idempotent. Seek includes the installed
+occurrence and load generation; delayed input cannot seek an unrelated replacement.
+
+Parameters are checked before calling the native owner. Unknown fields reject rather than
+silently accepting a misspelling. Domain rejection and effect durability retain their native
+meaning. An unexpected exception reports an unknown outcome and asks the client to query state;
+it does not claim that a partially applied command was rolled back. No borrowed native result
+is retained by the wire codec.
