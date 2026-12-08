@@ -1,3 +1,5 @@
+add_subdirectory(control)
+
 wiola_add_library(
     wiola_workspace_scans
     SOURCES workspace/workspace_scan_publisher.cpp
