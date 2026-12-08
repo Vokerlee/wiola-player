@@ -58,6 +58,7 @@ target_link_libraries(
         wiola_coverage
         wiola_desktop_session
         Qt6::Widgets
+        wiola::qt_paths
         wiola_player_application
         wiola::ffmpeg
         wiola::audio_miniaudio

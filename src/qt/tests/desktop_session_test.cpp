@@ -52,6 +52,9 @@ TEST(DesktopSession, RunsTheRealWindowAndPlaybackPumpThenDestroysTheSessionClean
     config.output = wiola::testing::passive_output;
     config.pump_interval = std::chrono::milliseconds{1};
     config.presentation_interval = std::chrono::milliseconds{1};
+    const auto connection_file = QDir{isolated.path()}.filePath("control.json");
+    config.local_control = wiola::app::LocalControlOptions{
+        wiola::platform::qt::QtPathAdapter::from_qt(connection_file)};
 
     QPointer<wiola::gui::MainWindow> observed;
     bool opened{}, loaded{};
@@ -87,6 +90,7 @@ TEST(DesktopSession, RunsTheRealWindowAndPlaybackPumpThenDestroysTheSessionClean
     EXPECT_TRUE(opened);
     EXPECT_TRUE(loaded);
     EXPECT_TRUE(observed.isNull());
+    EXPECT_FALSE(QFile::exists(connection_file));
 }
 
 TEST(DesktopSession, MigrationReadFailureKeepsTheWindowUsableAndShutdownReportsFailedSaving)

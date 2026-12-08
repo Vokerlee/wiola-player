@@ -22,11 +22,13 @@
 
 #include <wiola/media/local/resource.hpp>
 
+#include <QDebug>
 #include <QPointer>
 #include <QScopeGuard>
 #include <QThread>
 
 #include <stdexcept>
+#include <utility>
 
 namespace wiola::app {
 namespace {
@@ -48,6 +50,14 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
           config.provider, nullptr, std::move(config.library_output)}
 {
     preferences_.bind_library(library_);
+    if (config.local_control) {
+        try {
+            local_control_ = std::make_unique<LocalControlHost>(control().handle(),
+                std::move(*config.local_control));
+        } catch (const std::exception& error) {
+            qWarning() << "Local control unavailable:" << error.what();
+        }
+    }
     library_.file_writes().set_handoff(
         [this](const std::filesystem::path& path) -> MetadataWriteService::Restore {
             auto state = playback_.release_media(wiola::media::local_resource(path));
@@ -67,6 +77,10 @@ PlayerApplication::PlayerApplication(PlayerRuntimeConfig config, QObject* parent
         if (!alive)
             return;
         control().synchronize();
+        if (!alive)
+            return;
+        if (local_control_)
+            local_control_->poll();
         if (alive)
             emit pumped(present_playback(playback_));
     });
@@ -112,6 +126,8 @@ bool PlayerApplication::finish_shutdown(bool notify)
 
     pump_timer_.stop();
     refresh_timer_.stop();
+    if (local_control_)
+        local_control_->stop();
     playback_.stop_accepting();
 
     // Required writes precede optional final control delivery, which may dispose the host.

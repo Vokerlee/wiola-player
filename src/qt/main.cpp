@@ -23,14 +23,17 @@
 #include <qt/application/player_application.hpp>
 #include <wiola/audio/miniaudio/device.hpp>
 #include <wiola/media/codecs/ffmpeg/composition.hpp>
+#include <wiola/qt/paths.hpp>
 #include <wiola/version.hpp>
 
 #include <QApplication>
+#include <QCommandLineParser>
 #include <QSettings>
 
 #include <iostream>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -58,7 +61,9 @@ int main(int argc, char** argv)
                          "Usage: wiola-player [OPTION]\n"
                          "\n"
                          "  -h, --help     Show this help and exit\n"
-                         "  -v, --version  Show version and exit\n";
+                         "  -v, --version  Show version and exit\n"
+                         "  --control FILE Enable local control and publish its connection file\n"
+                         "  --control-origin ORIGIN  Allow a browser origin (repeatable)\n";
             return 0;
         }
 
@@ -70,6 +75,20 @@ int main(int argc, char** argv)
 
     const QApplication app{argc, argv};
 
+    QCommandLineParser parser;
+    parser.addOption({"control", "Publish local control connection details", "file"});
+    parser.addOption({"control-origin", "Allow an exact browser origin", "origin"});
+    parser.process(app);
+
+    auto config = desktop_runtime();
+    if (parser.isSet("control")) {
+        wiola::app::LocalControlOptions options;
+        options.descriptor = wiola::platform::qt::QtPathAdapter::from_qt(parser.value("control"));
+        for (const auto& origin : parser.values("control-origin"))
+            options.allowed_origins.push_back(origin.toStdString());
+        config.local_control = std::move(options);
+    }
+
     QSettings settings{QSettings::IniFormat, QSettings::UserScope, "wiola-player", "settings"};
-    return wiola::app::run_desktop_session(settings, desktop_runtime());
+    return wiola::app::run_desktop_session(settings, std::move(config));
 }

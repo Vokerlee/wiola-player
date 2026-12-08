@@ -481,7 +481,7 @@ struct WebSocketServer::Impl {
         const auto port = std::to_string(state->acceptor.local_endpoint().port());
         connection = {"ws://" + std::string(state->options.ipv6 ? "[::1]:" : "127.0.0.1:") + port +
                 "/control",
-            state->options.token};
+            state->options.token, protocol_version};
         state->accept();
         worker = std::thread{[network = state] {
             try {

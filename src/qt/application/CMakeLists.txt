@@ -45,7 +45,12 @@ set_target_properties(wiola_player_application PROPERTIES AUTOMOC ON)
 
 target_link_libraries(
     wiola_player_application
-    PUBLIC Qt6::Core wiola_app wiola_library_session wiola_playback_preferences
+    PUBLIC
+        Qt6::Core
+        wiola_app
+        wiola_library_session
+        wiola_playback_preferences
+        wiola_local_control_host
 )
 
 wiola_add_library(

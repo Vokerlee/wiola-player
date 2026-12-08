@@ -49,6 +49,7 @@ struct ServerOptions {
 struct ConnectionInfo {
     std::string url;
     std::string token;
+    std::uint32_t version{};
 };
 
 /// Owns only local network I/O; commands remain in the supplied broker's owner-thread queue.

@@ -95,3 +95,42 @@ notifications are coalesced observations, not a durable event log.
 joins I/O and closes broker admission independently of audio playback. A shared private state
 retains bookkeeping across reentrant native callbacks and prevents a retired facade from being
 used by the next command in a batch.
+
+## Connecting to the desktop player
+
+Start the player with `wiola-player --control /private/user/directory/control.json`. The host
+atomically publishes `{version, url, token}` in that file and removes its own descriptor on
+normal shutdown. Listening stays disabled for an ordinary launch. Open the returned WebSocket
+URL, then send these text messages, substituting the token from the descriptor:
+
+```json
+{"jsonrpc":"2.0","id":"0","method":"session.open","params":{"version":1,"token":"TOKEN"}}
+{"jsonrpc":"2.0","id":"1","method":"player.state"}
+{"jsonrpc":"2.0","id":"2","method":"player.pause"}
+{"jsonrpc":"2.0","id":"3","method":"session.subscribe","params":{"enabled":true}}
+```
+
+Keep the `server` and `client` strings from the opening result. Reconnect with the same opening
+message plus `params.resume: {server, client}`. If a command's response was lost, retry its exact
+ID, method and parameters after successful resume. Never turn an uncertain command into a new
+mutation with a new ID. Each fresh observation uses a new ID: a retry replays its original
+snapshot, not a newer one. Correlate responses by ID; state notifications have a `method` and
+`params` but no ID, and may arrive between replies.
+
+| Code | Meaning / client action |
+| --- | --- |
+| `-32001` | Service or connection retired; reconnect/resynchronize before new work. |
+| `-32002` | Capacity reached before admission; back off and retry the same request. |
+| `-32003` | Authentication rejected; obtain the current descriptor. |
+| `-32004` | Result exceeded the reply budget; an effect may already exist, so query state. |
+| `-32005` | Session or cached reply unavailable; outcome unknown, query state. |
+| `-32006` | An ID was reused with different content; resolve the original request first. |
+| `-32007` | A logical client already has a live lease (broker API). |
+| `-32008` | Unsupported protocol version. |
+| `-32010` | Native rejection; the message names the existing `ControlError`. |
+| `-32603` | Execution threw; outcome unknown, query state. |
+
+JSON-RPC parsing/parameter errors use the standard `-32700`/`-32600`/`-32601`/`-32602` codes.
+A successful result's `durability` is independent of its `changed` effect: a failed persistence
+write does not mean an audible change was rolled back. The driver accepts text requests only;
+audio and detailed DSP editing remain outside this control connection.

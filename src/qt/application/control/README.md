@@ -31,3 +31,23 @@ owns an active media session, the Qt filter leaves routing to the OS to avoid du
 Auto-repeat is ignored. No global keyboard hook captures keys intended for other applications.
 Linux/macOS background media-session drivers are not provided here yet; foreground media keys
 work through the fallback. Platform adapters implement one small interface when added.
+
+## Optional local connection host
+
+`LocalControlHost` owns the desktop discovery file and `PlayerEndpoint` lifetime. It is dormant
+unless `--control FILE` is supplied. The file contains the actual ephemeral URL, protocol version
+and bearer token; `--control-origin ORIGIN` permits an exact browser origin when needed. This
+small discovery format is a public client contract, not an internal settings inventory.
+
+A lock prevents another live instance from replacing the descriptor. Publishing uses QSaveFile
+with direct-write fallback disabled, and owner read/write permissions. Windows inherits ACLs
+from the selected directory; QFile permissions do not claim to install a private NTFS ACL.
+Choose a directory private to the user. Stop removes only the bytes this host published, leaves
+a file that was manually replaced and releases its lock. A stale descriptor from an interrupted
+process can be replaced after acquiring the lock for the next service.
+
+The host polls after native synchronization and closes before required shutdown writes. Its
+shared private lifetime survives a native callback retiring the desktop composition. Exceptions
+retire the optional service and its descriptor without stopping playback. Builds configured with
+`WIOLA_BUILD_REMOTE_CONTROL=OFF` retain the same desktop configuration ABI and report the optional
+service as unavailable without linking Boost or the networking implementation.
