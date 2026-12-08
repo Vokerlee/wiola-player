@@ -6,6 +6,27 @@ include(FetchContent)
 # Dependency option() calls must honor the scoped normal variables set below.
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 
+if(
+    (NOT WIOLA_COMPONENT_BUILD AND WIOLA_BUILD_REMOTE_CONTROL)
+    OR remote_control IN_LIST WIOLA_SELECTED_COMPONENTS
+)
+    # Keep wire codecs and networking out of every ordinary portable component.
+    set(BOOST_INCLUDE_LIBRARIES beast json uuid)
+
+    set(BOOST_SKIP_INSTALL_RULES ON)
+
+    FetchContent_Declare(
+        boost
+        URL
+            https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-cmake.tar.xz
+        URL_HASH
+            SHA256=9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+
+    FetchContent_MakeAvailable(boost)
+endif()
+
 if(NOT WIOLA_COMPONENT_BUILD)
     include(ffmpeg)
 

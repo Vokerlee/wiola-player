@@ -29,6 +29,12 @@ option(ENABLE_UNIT_TESTS "Build unit tests" ON)
 option(WIOLA_BUILD_GUI "Build the Qt GUI and player executable" ON)
 
 option(
+    WIOLA_BUILD_REMOTE_CONTROL
+    "Build the optional localhost control adapter"
+    ON
+)
+
+option(
     WIOLA_BUILD_BENCHMARKS
     "Build optional native performance measurements"
     OFF

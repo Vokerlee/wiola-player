@@ -28,6 +28,13 @@ if(
     add_subdirectory(app)
 endif()
 
+if(
+    (NOT WIOLA_COMPONENT_BUILD AND WIOLA_BUILD_REMOTE_CONTROL)
+    OR remote_control IN_LIST WIOLA_SELECTED_COMPONENTS
+)
+    add_subdirectory(remote)
+endif()
+
 if(WIOLA_COMPONENT_BUILD)
     return()
 endif()
