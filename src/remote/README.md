@@ -81,3 +81,17 @@ Stopping the driver disconnects sockets and joins its I/O thread. It leaves the 
 retry journal alive so a host can restart transport independently. The whole service owner must
 also close the broker when shutting down. Network handlers never dereference `PlayerControl`;
 the host drains the broker on its native owner thread. Audio never passes through this driver.
+
+## Native service owner
+
+`PlayerEndpoint` composes the native dispatcher, retry journal and loopback driver. Its host calls
+`poll()` after the existing player pump on the same owner thread. Commands remain bounded to a
+batch of eight; the I/O thread never reads or mutates native services. Optional subscriptions
+publish owned playback snapshots at most every 100 ms by default, and unchanged snapshots are
+not reserialized when no subscriber exists. Clients query current state after opening/resuming;
+notifications are coalesced observations, not a durable event log.
+
+`poll()` returns false when the optional service stops or its native owner expires. Explicit stop
+joins I/O and closes broker admission independently of audio playback. A shared private state
+retains bookkeeping across reentrant native callbacks and prevents a retired facade from being
+used by the next command in a batch.

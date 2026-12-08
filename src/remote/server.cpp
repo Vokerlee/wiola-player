@@ -536,6 +536,11 @@ bool WebSocketServer::running() const noexcept
     return impl_->state->alive;
 }
 
+bool WebSocketServer::has_subscribers() const noexcept
+{
+    return impl_->state->subscribers != 0;
+}
+
 void WebSocketServer::publish(std::string notification)
 {
     if (!running() || notification.size() > maximum_response_bytes)
