@@ -150,10 +150,7 @@ std::string dispatch(app::PlayerControl::Handle player, const Request& request)
     if (!owner)
         return encode_fault({request.id, -32001, "Player unavailable"});
     try {
-        auto response = encode_result(request.id, execute(*owner, request));
-        if (response.size() > maximum_response_bytes)
-            return encode_fault({request.id, -32004, "Response exceeds the byte limit"});
-        return response;
+        return encode_result(request.id, execute(*owner, request));
     } catch (const InvalidParameters& error) {
         return encode_fault({request.id, -32602, error.what()});
     } catch (app::ControlError error) {
@@ -162,8 +159,6 @@ std::string dispatch(app::PlayerControl::Handle player, const Request& request)
         return encode_fault({request.id, -32010, names.at(static_cast<std::size_t>(error))});
     } catch (const Fault& error) {
         return encode_fault(error);
-    } catch (const std::exception&) {
-        return encode_fault({request.id, -32603, "Outcome unknown; query current state"});
     }
 }
 

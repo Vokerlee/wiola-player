@@ -109,6 +109,36 @@ TEST_F(RemoteDispatch, SeekPreservesInstalledIdentityAndRejectsLateOrMalformedTa
     EXPECT_TRUE(call("player.seek", parameters).as_object().contains("result"));
 }
 
+TEST_F(RemoteDispatch, NavigationReturnsTheOriginalLoadReceipt)
+{
+    const auto opened = player.open_resources({
+        media::ResourceReference{"test", "first",  "First" },
+        media::ResourceReference{"test", "second", "Second"}
+    });
+    ASSERT_TRUE(std::holds_alternative<app::ControlEffect>(opened));
+    ASSERT_TRUE(app::test::complete_load(playback));
+
+    const auto next = call("player.next");
+    ASSERT_TRUE(next.as_object().contains("result"));
+    EXPECT_TRUE(next.at("result").as_object().contains("operation"));
+    ASSERT_TRUE(app::test::complete_load(playback));
+    EXPECT_TRUE(call("player.previous").at("result").as_object().contains("operation"));
+}
+
+TEST_F(RemoteDispatch, NonNumericAndNonFiniteSeekValuesCannotReachPlayback)
+{
+    boost::json::object parameters{
+        {"occurrence", "1"  },
+        {"generation", "1"  },
+        {"seconds",    "bad"},
+        {"relative",   false}
+    };
+    EXPECT_EQ(call("player.seek", parameters).at("error").at("code"), -32602);
+
+    parameters["seconds"] = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_EQ(call("player.seek", parameters).at("error").at("code"), -32602);
+}
+
 TEST_F(RemoteDispatch, NativeErrorsAndRetiredCapabilitiesStayExplicit)
 {
     EXPECT_EQ(call("player.play").at("error").at("message"), "unavailable");

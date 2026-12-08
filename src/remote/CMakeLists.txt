@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_remote_control protocol.cpp dispatcher.cpp)
+add_library(wiola_remote_control protocol.cpp dispatcher.cpp broker.cpp)
 
 add_library(wiola::remote_control ALIAS wiola_remote_control)
 
@@ -53,4 +53,26 @@ if(WIOLA_BUILD_TESTS)
     wiola_apply_build_controls(remote_dispatcher_test)
 
     gtest_discover_tests(remote_dispatcher_test)
+endif()
+
+if(WIOLA_BUILD_TESTS)
+    add_executable(remote_broker_test tests/broker_test.cpp)
+
+    target_include_directories(
+        remote_broker_test
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+
+    target_link_libraries(
+        remote_broker_test
+        PRIVATE
+            wiola::remote_control
+            Boost::json
+            GTest::gtest_main
+            wiola_test_allocation_failure
+    )
+
+    wiola_apply_build_controls(remote_broker_test)
+
+    gtest_discover_tests(remote_broker_test)
 endif()
