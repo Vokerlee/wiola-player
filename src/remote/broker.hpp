@@ -45,7 +45,8 @@ struct OpenedSession {
 /// Network operations are thread-safe; only drain/publish belong to the native owner thread.
 class SessionBroker final {
 public:
-    using Reply = std::function<void(std::string)>;
+    using Packet = std::shared_ptr<const std::string>;
+    using Reply = std::function<void(Packet)>;
     using Execute = std::function<std::string(const Request&)>;
     static constexpr std::size_t maximum_clients{8};
     static constexpr std::size_t maximum_pending{32};

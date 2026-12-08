@@ -20,6 +20,8 @@
 
 #include "broker.hpp"
 
+#include <wiola/foundation/bounded_queue.hpp>
+
 #include <algorithm>
 #include <cassert>
 #include <deque>
@@ -35,20 +37,25 @@ struct SessionBroker::State {
     struct Entry {
         Request request;
         Reply reply;
-        std::optional<std::string> response;
-        std::string unknown_response;
-        std::string oversized_response;
+        Packet response;
+        Packet unknown_response;
+        Packet oversized_response;
+        Packet cancelled_response;
+        std::shared_ptr<std::string> storage;
         std::size_t bytes{};
         std::uint64_t order{};
 
-        std::string run(const Execute& execute)
+        Packet run(const Execute& execute) noexcept
         {
             try {
-                auto result = execute(request);
-                if (result.size() > maximum_response_bytes)
+                *storage = execute(request);
+                if (storage->size() > maximum_response_bytes) {
+                    storage.reset();
                     return std::move(oversized_response);
-                return result;
+                }
+                return std::move(storage);
             } catch (...) {
+                storage.reset();
                 return std::move(unknown_response);
             }
         }
@@ -105,8 +112,7 @@ struct SessionBroker::State {
         }
     }
 
-    std::optional<std::string> admit(const Connection& connection, Request request, Reply& reply,
-        Reply& retired);
+    Packet admit(const Connection& connection, Request request, Reply& reply, Reply& retired);
 
     std::mutex mutex;
     const std::string epoch;
@@ -116,7 +122,7 @@ struct SessionBroker::State {
     std::uint64_t next_order{1};
     std::size_t history_bytes{};
     std::vector<std::shared_ptr<Client>> clients;
-    std::deque<Pending> queue;
+    core::BoundedQueue<Pending, maximum_pending> queue;
 };
 
 SessionBroker::SessionBroker(std::string epoch)
@@ -178,11 +184,12 @@ void SessionBroker::disconnect(const Connection& connection)
         client->connection = 0;
 }
 
-std::optional<std::string> SessionBroker::State::admit(const Connection& connection,
-    Request request, Reply& reply, Reply& retired)
+SessionBroker::Packet SessionBroker::State::admit(const Connection& connection, Request request,
+    Reply& reply, Reply& retired)
 {
     const auto fail = [&](int code, std::string message) {
-        return encode_fault({request.id, code, std::move(message)});
+        return std::make_shared<const std::string>(encode_fault({request.id, code,
+            std::move(message)}));
     };
     const auto client = find(connection.client);
     if (!accepting || !client || client->connection != connection.generation)
@@ -198,9 +205,9 @@ std::optional<std::string> SessionBroker::State::admit(const Connection& connect
             entry->request.parameters != request.parameters)
             return fail(-32006, "Request ID reused with different content");
         if (entry->response)
-            return *entry->response;
+            return entry->response;
         retired = std::exchange(entry->reply, std::move(reply));
-        return std::nullopt;
+        return {};
     }
     if (request.id <= client->high_water)
         return fail(-32005, "Reply no longer retained; command outcome unknown");
@@ -209,7 +216,7 @@ std::optional<std::string> SessionBroker::State::admit(const Connection& connect
 
     if (client->history.size() == maximum_history) {
         const auto old = std::ranges::find_if(client->history,
-            [](const auto& entry) { return entry->response.has_value(); });
+            [](const auto& entry) { return static_cast<bool>(entry->response); });
         if (old == client->history.end())
             return fail(-32002, "Client has too many pending commands");
         history_bytes -= (*old)->bytes;
@@ -223,34 +230,34 @@ std::optional<std::string> SessionBroker::State::admit(const Connection& connect
     // Allocate fallback results before admission, never after a potentially applied effect.
     entry->unknown_response = fail(-32603, "Outcome unknown; query current state");
     entry->oversized_response = fail(-32004, "Response exceeds the byte limit");
+    entry->cancelled_response = fail(-32001, "Control service stopped before execution");
+    entry->storage = std::make_shared<std::string>();
     entry->request = std::move(request);
     entry->reply = std::move(reply);
     entry->order = next_order++;
-    queue.push_back({client, entry});
-    try {
-        client->history.push_back(entry);
-    } catch (...) {
-        queue.pop_back();
-        throw;
-    }
-    // Both owners now retain the entry; allocation failure cannot leave a phantom admission.
+    // Complete the only remaining allocation before publishing to the fixed-capacity queue.
+    client->history.push_back(entry);
+    const bool admitted = queue.try_push(Pending{client, entry});
+    assert(admitted);
+    static_cast<void>(admitted);
+    // Publication cannot throw, so there is no partially admitted state to roll back.
     history_bytes += entry->bytes;
     client->high_water = entry->request.id;
     trim();
-    return std::nullopt;
+    return {};
 }
 
 void SessionBroker::submit(const Connection& connection, Request request, Reply reply)
 {
     const auto state = state_;
-    std::optional<std::string> immediate;
+    Packet immediate;
     Reply retired;
     {
         const std::lock_guard lock{state->mutex};
         immediate = state->admit(connection, std::move(request), reply, retired);
     }
     if (immediate && reply)
-        reply(std::move(*immediate));
+        reply(std::move(immediate));
 }
 
 void SessionBroker::drain(const Execute& execute, std::size_t budget)
@@ -263,22 +270,21 @@ void SessionBroker::drain(const Execute& execute, std::size_t budget)
             const std::lock_guard lock{state->mutex};
             if (!state->accepting || state->queue.empty())
                 break;
-            pending = std::move(state->queue.front());
-            state->queue.pop_front();
+            pending = std::move(*state->queue.try_pop());
         }
         auto response = pending.entry->run(execute);
 
         Reply reply;
         {
             const std::lock_guard lock{state->mutex};
-            pending.entry->bytes += response.size();
-            state->history_bytes += response.size();
+            pending.entry->bytes += response->size();
+            state->history_bytes += response->size();
             pending.entry->response = std::move(response);
             reply = std::exchange(pending.entry->reply, {});
             state->trim();
         }
         if (reply)
-            reply(*pending.entry->response);
+            reply(pending.entry->response);
     }
 }
 
@@ -290,17 +296,16 @@ void SessionBroker::close()
 void SessionBroker::retire(bool notify)
 {
     const auto state = state_;
-    std::deque<State::Pending> retired;
+    core::BoundedQueue<State::Pending, maximum_pending> retired;
     {
         const std::lock_guard lock{state->mutex};
         state->accepting = false;
-        retired.swap(state->queue);
+        retired = std::move(state->queue);
     }
-    for (auto& pending : retired) {
-        auto reply = std::exchange(pending.entry->reply, {});
+    while (auto pending = retired.try_pop()) {
+        auto reply = std::exchange(pending->entry->reply, {});
         if (notify && reply)
-            reply(encode_fault({pending.entry->request.id, -32001,
-                "Control service stopped before execution"}));
+            reply(pending->entry->cancelled_response);
     }
 }
 

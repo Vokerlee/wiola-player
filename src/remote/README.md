@@ -50,3 +50,15 @@ non-idempotent operations under another ID.
 Explicit close cancels queued work. Destruction closes admission without optional callback
 delivery. A running command retains its owned bookkeeping through owner disposal. This is
 bounded duplicate suppression within a live service, not an exactly-once guarantee across crashes.
+
+
+Completed replies are immutable shared packets. The journal and an asynchronous writer can
+retain the same bytes across cache eviction or owner retirement. Replay does not copy the wire
+payload. Result storage and failure/cancellation packets are allocated before admission; the
+execution boundary can publish its terminal packet without allocating another buffer.
+
+The pending handoff uses the foundation's fixed-capacity owned FIFO. It publishes only after
+all fallible preparation succeeds. Detaching queued ownership during close/destruction does
+not allocate, including when a native command retires its complete composition under memory
+pressure. The queue primitive supplies no synchronization; the broker's existing mutex protects
+the entire admission transaction.

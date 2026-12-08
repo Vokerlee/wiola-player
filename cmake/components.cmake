@@ -1,5 +1,6 @@
 # Canonical portable component names and their currently required closure.
 set(WIOLA_FOUNDATION_COMPONENTS
+    bounded_queue
     borrowed_reference
     quantities
     shared_callback
@@ -51,7 +52,7 @@ if(NOT "${WIOLA_COMPONENTS}" STREQUAL "")
     endforeach()
 
     if(remote_control IN_LIST WIOLA_SELECTED_COMPONENTS)
-        list(APPEND WIOLA_SELECTED_COMPONENTS player_control)
+        list(APPEND WIOLA_SELECTED_COMPONENTS player_control bounded_queue)
     endif()
 
     if(player_control IN_LIST WIOLA_SELECTED_COMPONENTS)
