@@ -27,3 +27,26 @@ silently accepting a misspelling. Domain rejection and effect durability retain 
 meaning. An unexpected exception reports an unknown outcome and asks the client to query state;
 it does not claim that a partially applied command was rolled back. No borrowed native result
 is retained by the wire codec.
+
+## Session and retry journal
+
+`SessionBroker` separates thread-safe network admission from owner-thread execution. Each
+connection has a generation lease; a late disconnect cannot retire a newer connection. Resume
+requires the original server epoch and client ticket. Missing/evicted sessions and another
+server incarnation return unknown outcomes, never an implicit new session.
+
+Request IDs increase per logical client. A retained request can be retried only with identical
+method/parameters; its response is replayed without another native effect. An older evicted ID
+returns uncertainty and is never admitted again. Pending retries share one admission. Only one
+connection may hold a client ticket at a time.
+
+Limits are eight retained clients, 32 queued commands, 32 journal entries per client and a
+4 MiB global serialized journal budget. Busy admission does not advance the ID high-water mark.
+Disconnected clients with pending work cannot be evicted. The owner drains at most eight
+commands per call so networking cannot monopolize its event loop. History eviction can shorten
+the retry window; clients must handle uncertainty explicitly rather than automatically retrying
+non-idempotent operations under another ID.
+
+Explicit close cancels queued work. Destruction closes admission without optional callback
+delivery. A running command retains its owned bookkeeping through owner disposal. This is
+bounded duplicate suppression within a live service, not an exactly-once guarantee across crashes.
