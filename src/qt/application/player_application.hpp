@@ -21,12 +21,14 @@
 #pragma once
 
 #ifndef Q_MOC_RUN
+#include <qt/application/control/local_control_host.hpp>
 #include <qt/application/library/library_session.hpp>
 #include <qt/application/playback/playback_preferences.hpp>
 #include <wiola/app/playback/playback_service.hpp>
 #include <wiola/playback/output_factory.hpp>
 
 #include <functional>
+#include <optional>
 #endif
 #include <QObject>
 #include <QTimer>
@@ -42,6 +44,7 @@ struct PlayerRuntimeConfig {
     persistence::qt::AtomicFileStore::OutputFactory library_output;
     std::chrono::milliseconds pump_interval{20};
     std::chrono::milliseconds presentation_interval{100};
+    std::optional<LocalControlOptions> local_control;
 };
 
 /// Owns runtime services without depending on any window class. View connections are scoped by
@@ -74,6 +77,7 @@ private:
     PlaybackService playback_;
     LibrarySession library_;
     PlaybackPreferences preferences_{playback_};
+    std::unique_ptr<LocalControlHost> local_control_;
     QTimer pump_timer_;
     QTimer refresh_timer_;
     bool shutting_down_{};

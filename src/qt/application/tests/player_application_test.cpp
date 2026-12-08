@@ -119,6 +119,23 @@ protected:
     std::vector<std::filesystem::path> tracks;
 };
 
+TEST_F(PlayerApplication, OptionalControlStartupFailureKeepsPlaybackAndRequiredWritesAvailable)
+{
+    auto config = runtime();
+    config.local_control = wiola::app::LocalControlOptions{};
+    wiola::app::PlayerApplication player{std::move(config)};
+    const auto source = wiola::media::local_resource(track("optional-control.wav"));
+    static_cast<void>(player.control().open_resources({source}));
+    ASSERT_TRUE(pump_until([&] { return player.playback().loaded(); }));
+    EXPECT_TRUE(player.playback().accepting());
+    static_cast<void>(player.control().set_volume(37));
+    EXPECT_TRUE(player.shutdown());
+
+    wiola::app::PlayerApplication restored{runtime()};
+    EXPECT_EQ(restored.preferences().volume().position(), 37);
+    EXPECT_TRUE(restored.shutdown());
+}
+
 TEST_F(PlayerApplication, ListeningFiltersSurviveRestartWithoutChangingManualEqualizerSettings)
 {
     wiola::audio::SoundToolsSettings saved;
