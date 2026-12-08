@@ -9,7 +9,7 @@ target_compile_features(wiola_remote_control PUBLIC cxx_std_23)
 target_link_libraries(
     wiola_remote_control
     PUBLIC wiola::player_control
-    PRIVATE Boost::json
+    PRIVATE Boost::json wiola::bounded_queue
 )
 
 wiola_apply_build_controls(wiola_remote_control)

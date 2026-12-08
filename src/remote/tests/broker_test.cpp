@@ -21,7 +21,7 @@ protected:
     void submit(std::uint64_t id, std::string method = "player.next")
     {
         broker.submit(first.connection, {id, std::move(method)},
-            [this](std::string value) { replies.push_back(std::move(value)); });
+            [this](SessionBroker::Packet value) { replies.push_back(*value); });
     }
 
     void drain(std::size_t budget = 8)
@@ -116,7 +116,7 @@ TEST_F(RemoteBroker, ReconnectionRequiresTheSameLiveEpochAndRetiresOldConnection
     first = std::get<OpenedSession>(broker.open("unused", Resume{"epoch", "client"}));
     broker.disconnect(old);
     broker.submit(old, {1, "player.next"},
-        [this](std::string reply) { replies.push_back(std::move(reply)); });
+        [this](SessionBroker::Packet reply) { replies.push_back(*reply); });
     EXPECT_EQ(error(), -32001);
 
     submit(1);
@@ -194,7 +194,7 @@ TEST_F(RemoteBroker, InvalidAdmissionAndClientIdentitiesDoNotConsumeARequestId)
 
     Request oversized{1, "player.next", {{"padding", std::string(maximum_request_bytes, 'x')}}};
     broker.submit(first.connection, std::move(oversized),
-        [this](std::string value) { replies.push_back(std::move(value)); });
+        [this](SessionBroker::Packet value) { replies.push_back(*value); });
     EXPECT_EQ(error(), -32600);
     submit(1);
     drain();
@@ -261,6 +261,57 @@ TEST(RemoteBrokerAllocation, FailedAdmissionCanBeRetriedWithoutLosingOrDuplicati
 }
 #endif
 
+TEST_F(RemoteBroker, CachedRepliesShareImmutableStorageAndSurviveOwnerRetirement)
+{
+    SessionBroker::Packet retained;
+    broker.submit(first.connection, {1, "player.next"},
+        [&](SessionBroker::Packet packet) { retained = std::move(packet); });
+    drain();
+    ASSERT_TRUE(retained);
+    const auto* original = retained.get();
+    SessionBroker::Packet replay;
+    broker.submit(first.connection, {1, "player.next"},
+        [&](SessionBroker::Packet packet) { replay = std::move(packet); });
+    EXPECT_EQ(original, replay.get());
+    EXPECT_EQ(effects, 1);
+    broker.close();
+    EXPECT_EQ(boost::json::parse(*retained).at("result"), 1);
+}
+
+TEST(RemoteBrokerPackets, DeliveredPacketSurvivesItsOwner)
+{
+    auto broker = std::make_unique<SessionBroker>("epoch");
+    const auto client = std::get<OpenedSession>(broker->open("client"));
+    SessionBroker::Packet retained;
+    broker->submit(client.connection, {1, "player.next"},
+        [&](SessionBroker::Packet packet) { retained = std::move(packet); });
+    broker->drain([](const Request& request) { return encode_result(request.id, true); });
+    broker.reset();
+    ASSERT_TRUE(retained);
+    EXPECT_TRUE(boost::json::parse(*retained).at("result").as_bool());
+}
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST(RemoteBrokerPackets, PublicationAndOwnerRetirementNeedNoAllocationAfterTheEffect)
+{
+    auto broker = std::make_unique<SessionBroker>("epoch");
+    const auto client = std::get<OpenedSession>(broker->open("client"));
+    SessionBroker::Packet retained;
+    broker->submit(client.connection, {1, "player.next"},
+        [&](SessionBroker::Packet packet) { retained = std::move(packet); });
+    std::optional<wiola::testing::AllocationFailure> fail;
+    broker->drain([&](const Request& request) {
+        auto response = encode_result(request.id, true);
+        fail.emplace(0);
+        broker.reset();
+        return response;
+    });
+    fail.reset();
+    ASSERT_TRUE(retained);
+    EXPECT_TRUE(boost::json::parse(*retained).at("result").as_bool());
+}
+#endif
+
 TEST(RemoteBrokerLifetime, OwnerRetirementDuringExecutionDoesNotRunFurtherCommands)
 {
     auto broker = std::make_unique<SessionBroker>("epoch");
@@ -268,7 +319,8 @@ TEST(RemoteBrokerLifetime, OwnerRetirementDuringExecutionDoesNotRunFurtherComman
     int effects{};
     int replies{};
     for (std::uint64_t id = 1; id <= 2; ++id)
-        broker->submit(opened.connection, {id, "player.next"}, [&](std::string) { ++replies; });
+        broker->submit(opened.connection, {id, "player.next"},
+            [&](SessionBroker::Packet) { ++replies; });
 
     broker->drain([&](const Request& request) {
         ++effects;
@@ -292,7 +344,8 @@ TEST(RemoteBrokerThreads, NetworkThreadsOnlyAdmitWorkAndOwnerDrainsABoundedBatch
     for (const auto& client : clients) {
         workers.emplace_back([&, connection = client.connection] {
             for (std::uint64_t id = 1; id <= 4; ++id)
-                broker.submit(connection, {id, "player.next"}, [&](std::string) { ++replies; });
+                broker.submit(connection, {id, "player.next"},
+                    [&](SessionBroker::Packet) { ++replies; });
         });
     }
     workers.clear();
