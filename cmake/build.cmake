@@ -169,6 +169,26 @@ function(wiola_set_icon target icon)
     target_sources(${target} PRIVATE "${resource}")
 endfunction()
 
+# Discover a runner in its owning directory after staging its declared shared dependencies.
+# Shared test builds use the fetched shared GoogleTest, so the runtime DLL list is nonempty.
+function(wiola_discover_tests name)
+    if(WIN32 AND BUILD_SHARED_LIBS)
+        add_custom_command(
+            TARGET ${name}
+            POST_BUILD
+            COMMAND
+                ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_RUNTIME_DLLS:${name}>" "$<TARGET_FILE_DIR:${name}>"
+            COMMAND_EXPAND_LISTS
+            VERBATIM
+        )
+    endif()
+
+    include(GoogleTest)
+
+    gtest_discover_tests(${name})
+endfunction()
+
 function(wiola_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "DATA" "SOURCES;LIBS")
 
@@ -202,9 +222,7 @@ function(wiola_add_test name)
         )
     endif()
 
-    include(GoogleTest)
-
-    gtest_discover_tests(${name})
+    wiola_discover_tests(${name})
 endfunction()
 
 # Owners declare their optional measurements; the root runs the configured set in order.

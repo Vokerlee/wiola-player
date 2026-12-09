@@ -64,8 +64,6 @@ if(TARGET wiola_player_control)
 endif()
 
 if(WIOLA_BUILD_TESTS)
-    include(GoogleTest)
-
     add_executable(remote_protocol_test tests/protocol_test.cpp)
 
     target_include_directories(
@@ -80,7 +78,7 @@ if(WIOLA_BUILD_TESTS)
 
     wiola_apply_build_controls(remote_protocol_test)
 
-    gtest_discover_tests(remote_protocol_test)
+    wiola_discover_tests(remote_protocol_test)
 
     if(TARGET wiola_remote_control)
         add_executable(remote_dispatcher_test tests/dispatcher_test.cpp)
@@ -104,7 +102,7 @@ if(WIOLA_BUILD_TESTS)
 
         wiola_apply_build_controls(remote_dispatcher_test)
 
-        gtest_discover_tests(remote_dispatcher_test)
+        wiola_discover_tests(remote_dispatcher_test)
 
         add_executable(remote_endpoint_test tests/endpoint_test.cpp)
 
@@ -132,7 +130,7 @@ if(WIOLA_BUILD_TESTS)
 
         wiola_apply_build_controls(remote_endpoint_test)
 
-        gtest_discover_tests(remote_endpoint_test)
+        wiola_discover_tests(remote_endpoint_test)
     endif()
 
     add_executable(remote_broker_test tests/broker_test.cpp)
@@ -153,7 +151,7 @@ if(WIOLA_BUILD_TESTS)
 
     wiola_apply_build_controls(remote_broker_test)
 
-    gtest_discover_tests(remote_broker_test)
+    wiola_discover_tests(remote_broker_test)
     add_executable(remote_server_test tests/server_test.cpp)
 
     target_include_directories(
@@ -177,27 +175,5 @@ if(WIOLA_BUILD_TESTS)
 
     wiola_apply_build_controls(remote_server_test)
 
-    gtest_discover_tests(remote_server_test)
-    if(WIN32 AND BUILD_SHARED_LIBS)
-        add_custom_target(wiola_control_test_runtime ALL)
-
-        foreach(
-            test
-            bounded_queue_test
-            remote_protocol_test
-            remote_broker_test
-            remote_server_test
-        )
-            add_dependencies(wiola_control_test_runtime ${test})
-
-            add_custom_command(
-                TARGET wiola_control_test_runtime
-                POST_BUILD
-                COMMAND
-                    ${CMAKE_COMMAND} -E copy_if_different
-                    $<TARGET_RUNTIME_DLLS:${test}> $<TARGET_FILE_DIR:${test}>
-                COMMAND_EXPAND_LISTS
-            )
-        endforeach()
-    endif()
+    wiola_discover_tests(remote_server_test)
 endif()
