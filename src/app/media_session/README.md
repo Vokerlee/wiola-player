@@ -5,6 +5,10 @@ platform factory and drivers. Its public headers use standard C++ types. It depe
 foundation FIFO and threading support; it does not depend on Qt, playback, storage or networking.
 Configure `-DWIOLA_COMPONENTS=media_session` to develop and test it independently.
 
+The Windows shared library exports only the platform factory. CMake generates its export
+declaration for the active toolchain and library kind; implementation helpers and Windows COM
+symbols remain private. Public value types and the abstract port are defined in the header.
+
 ```mermaid
 flowchart LR
     OS[Headphones / OS media controls] --> Driver[Platform session driver]
