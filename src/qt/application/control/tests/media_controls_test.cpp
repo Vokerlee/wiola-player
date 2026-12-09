@@ -82,26 +82,6 @@ void key(QWidget& window, int value, bool repeat = false, QEvent::Type type = QE
     QApplication::sendEvent(&window, &event);
 }
 
-TEST(MediaInbox, BoundedHandoffRetainsOrderAndRejectsLateCallbacks)
-{
-    auto inbox = std::make_shared<MediaCommandInbox>();
-    std::jthread producer{[inbox] {
-        for (unsigned index = 0; index < 32; ++index)
-            EXPECT_TRUE(inbox->push(index % 2 ? MediaCommand::previous : MediaCommand::next));
-        EXPECT_FALSE(inbox->push(MediaCommand::stop));
-    }};
-    producer.join();
-
-    for (unsigned index = 0; index < 32; ++index)
-        EXPECT_EQ(inbox->pop(), index % 2 ? MediaCommand::previous : MediaCommand::next);
-    EXPECT_FALSE(inbox->pop());
-
-    EXPECT_TRUE(inbox->push(MediaCommand::play));
-    inbox->close();
-    EXPECT_FALSE(inbox->pop());
-    EXPECT_FALSE(inbox->push(MediaCommand::pause));
-}
-
 TEST_F(PlayerControlTest, MediaKeysExecuteOnTheOwnerPumpAndIgnoreRepeatAndRelease)
 {
     ASSERT_TRUE(load(playback));
@@ -156,7 +136,7 @@ TEST_F(PlayerControlTest, PlatformSessionUsesInstalledStateAndDoesNotDoubleHandl
     media.poll();
     EXPECT_TRUE(playback.playing());
 
-    std::jthread callback{[driver] { EXPECT_TRUE(driver->inbox->push(MediaCommand::pause)); }};
+    std::thread callback{[driver] { EXPECT_TRUE(driver->inbox->push(MediaCommand::pause)); }};
     callback.join();
     media.poll();
     EXPECT_FALSE(playback.playing());
@@ -265,35 +245,6 @@ TEST_F(PlayerControlTest, RetiringTheOwnerDuringPlatformPublicationClosesAdmissi
     EXPECT_TRUE(driver->retired);
     EXPECT_FALSE(driver->inbox->push(MediaCommand::pause));
 }
-
-#ifndef _WIN32
-TEST(SystemMediaFallback, LeavesBackgroundRoutingToTheOperatingSystem)
-{
-    EXPECT_FALSE(make_system_media_session(0, std::make_shared<MediaCommandInbox>()));
-}
-#endif
-
-#ifdef _WIN32
-TEST(SystemMediaWindows, RegistersTheNativeWindowAndPublishesPlaybackWithoutAnAudioDriver)
-{
-    QWidget window;
-    window.show();
-    const auto inbox = std::make_shared<MediaCommandInbox>();
-    auto session = make_system_media_session(static_cast<std::uintptr_t>(window.winId()), inbox);
-    ASSERT_NE(session, nullptr);
-    EXPECT_FALSE(session->active());
-
-    session->update({true, MediaPlayback::playing, "Русское название"});
-    EXPECT_TRUE(session->active());
-    session->update({true, MediaPlayback::paused, "Paused track"});
-    EXPECT_TRUE(session->active());
-    session->update({false, MediaPlayback::stopped, {}});
-    EXPECT_FALSE(session->active());
-
-    inbox->close();
-    session.reset();
-}
-#endif
 
 } // namespace
 

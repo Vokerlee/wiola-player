@@ -45,6 +45,7 @@ target_compile_options(
         -Wpedantic>
         $<$<CXX_COMPILER_ID:GNU>:-Wno-interference-size>
         $<$<CXX_COMPILER_ID:MSVC>:/W4>
+        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
 )
 
 # Coverage instrumentation, carried by a target of its own so that only what links it is measured:

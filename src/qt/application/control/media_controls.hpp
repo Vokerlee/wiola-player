@@ -20,21 +20,16 @@
 
 #pragma once
 
-#include "system_media.hpp"
-
 #include <wiola/app/control/player_control.hpp>
+#include <wiola/app/media_session/system_media.hpp>
 
 #include <QObject>
 
-#include <functional>
 #include <memory>
 
 class QWidget;
 
 namespace wiola::app {
-
-using SystemMediaFactory = std::function<std::unique_ptr<SystemMediaSession>(std::uintptr_t,
-    std::shared_ptr<MediaCommandInbox>)>;
 
 /// Adapts OS media commands and foreground media keys to the native control facade.
 class MediaControls final : public QObject {

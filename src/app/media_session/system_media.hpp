@@ -23,6 +23,7 @@
 #include <wiola/foundation/bounded_queue.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -87,6 +88,9 @@ public:
     [[nodiscard]] virtual bool active() const noexcept = 0;
     virtual void update(const MediaSessionState& state) = 0;
 };
+
+using SystemMediaFactory = std::function<std::unique_ptr<SystemMediaSession>(std::uintptr_t,
+    std::shared_ptr<MediaCommandInbox>)>;
 
 [[nodiscard]] std::unique_ptr<SystemMediaSession> make_system_media_session(std::uintptr_t window,
     std::shared_ptr<MediaCommandInbox> inbox);
