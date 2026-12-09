@@ -42,6 +42,114 @@ protected:
     }
 };
 
+TEST_F(RemoteBroker, SubscriptionIntentSurvivesOlderRepliesAndConnectionReplacement)
+{
+    const Request enabled{1, "session.subscribe", {{"enabled", true}}};
+    const Request disabled{2, "session.subscribe", {{"enabled", false}}};
+    const auto reply = [this](SessionBroker::Packet value) {
+        replies.push_back(*value);
+    };
+    EXPECT_EQ(broker.subscription(first.connection), false);
+
+    broker.submit(first.connection, enabled, reply);
+    EXPECT_EQ(broker.subscription(first.connection), true);
+    broker.submit(first.connection, disabled, reply);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+    broker.submit(first.connection, enabled, reply);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+    EXPECT_TRUE(boost::json::parse(replies.back()).at("result").at("subscribed").as_bool());
+
+    const auto old = first.connection;
+    first = std::get<OpenedSession>(broker.open("unused", Resume{"epoch", "client"}, true));
+    EXPECT_FALSE(first.subscribed);
+    EXPECT_FALSE(broker.subscription(old));
+    broker.disconnect(old);
+    broker.submit(first.connection, enabled, reply);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+
+    broker.submit(first.connection, {3, "session.subscribe", {{"enabled", true}}}, reply);
+    broker.submit(first.connection, disabled, reply);
+    EXPECT_EQ(broker.subscription(first.connection), true);
+    drain();
+    EXPECT_EQ(effects, 0);
+
+    broker.close();
+    EXPECT_FALSE(broker.subscription(first.connection));
+}
+
+TEST_F(RemoteBroker, HistoryEvictionDoesNotForgetTheLatestSubscriptionIntent)
+{
+    const Request enabled{1, "session.subscribe", {{"enabled", true}}};
+    const auto reply = [this](SessionBroker::Packet value) {
+        replies.push_back(*value);
+    };
+    broker.submit(first.connection, enabled, reply);
+    for (std::uint64_t id = 2; id <= SessionBroker::maximum_history + 2; ++id)
+        broker.submit(first.connection, {id, "session.subscribe", {{"enabled", false}}}, reply);
+
+    broker.submit(first.connection, enabled, reply);
+    EXPECT_EQ(error(), -32005);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+    broker.disconnect(first.connection);
+    first = std::get<OpenedSession>(broker.open("unused", Resume{"epoch", "client"}));
+    EXPECT_FALSE(first.subscribed);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+}
+
+TEST_F(RemoteBroker, InvalidSubscriptionIsJournaledWithoutChangingSessionIntent)
+{
+    const Request invalid{1, "session.subscribe", {{"enabled", "invalid"}}};
+    const auto reply = [this](SessionBroker::Packet value) {
+        replies.push_back(*value);
+    };
+    broker.submit(first.connection, invalid, reply);
+    EXPECT_EQ(error(), -32602);
+    const auto original = replies.back();
+    broker.submit(first.connection, invalid, reply);
+    EXPECT_EQ(replies.back(), original);
+    EXPECT_EQ(broker.subscription(first.connection), false);
+
+    broker.submit(first.connection, {1, "session.subscribe", {{"enabled", true}}}, reply);
+    EXPECT_EQ(error(), -32006);
+    drain();
+    EXPECT_EQ(effects, 0);
+    EXPECT_FALSE(broker.subscription({"missing", 1}));
+}
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST(RemoteBrokerAllocation, SubscriptionPreparationCannotPublishAPartialIntent)
+{
+    bool saw_failure{}, saw_success{};
+    for (std::size_t after = 0; after < 64 && !saw_success; ++after) {
+        SessionBroker broker{"epoch"};
+        const auto opened = std::get<OpenedSession>(broker.open("client"));
+        const Request request{1, "session.subscribe", {{"enabled", true}}};
+        SessionBroker::Packet response;
+        bool failed{};
+        try {
+            const wiola::testing::AllocationFailure failure{after};
+            broker.submit(opened.connection, request,
+                [&](SessionBroker::Packet value) { response = std::move(value); });
+        } catch (const std::bad_alloc&) {
+            failed = true;
+        }
+        if (failed) {
+            saw_failure = true;
+            EXPECT_EQ(broker.subscription(opened.connection), false);
+            broker.submit(opened.connection, request,
+                [&](SessionBroker::Packet value) { response = std::move(value); });
+        } else {
+            saw_success = true;
+        }
+        ASSERT_TRUE(response);
+        EXPECT_EQ(broker.subscription(opened.connection), true);
+        EXPECT_TRUE(boost::json::parse(*response).at("result").at("subscribed").as_bool());
+    }
+    EXPECT_TRUE(saw_failure);
+    EXPECT_TRUE(saw_success);
+}
+#endif
+
 TEST_F(RemoteBroker, LostReplyIsReplayedAfterReconnectWithoutRepeatingAnEffect)
 {
     submit(1);

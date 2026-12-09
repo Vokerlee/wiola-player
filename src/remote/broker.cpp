@@ -19,6 +19,7 @@
  */
 
 #include "broker.hpp"
+#include "parameters.hpp"
 
 #include <wiola/foundation/bounded_queue.hpp>
 
@@ -65,6 +66,7 @@ struct SessionBroker::State {
         std::string id;
         std::uint64_t high_water{};
         std::uint64_t connection{};
+        bool subscribed{};
         std::deque<std::shared_ptr<Entry>> history;
     };
 
@@ -169,10 +171,21 @@ std::variant<OpenedSession, Fault> SessionBroker::open(std::string fresh_id,
     OpenedSession opened{
         {client->id, state->next_connection},
         {{"version", protocol_version}, {"server", state->epoch}, {"client", client->id},
-         {"last_id", std::to_string(client->high_water)}, {"resynchronize", true}}
+         {"last_id", std::to_string(client->high_water)}, {"resynchronize", true}},
+        client->subscribed
     };
     client->connection = state->next_connection++;
     return opened;
+}
+
+std::optional<bool> SessionBroker::subscription(const Connection& connection) const
+{
+    const auto state = state_;
+    const std::lock_guard lock{state->mutex};
+    const auto client = state->find(connection.client);
+    if (!state->accepting || !client || client->connection != connection.generation)
+        return {};
+    return client->subscribed;
 }
 
 void SessionBroker::disconnect(const Connection& connection)
@@ -211,7 +224,8 @@ SessionBroker::Packet SessionBroker::State::admit(const Connection& connection, 
     }
     if (request.id <= client->high_water)
         return fail(-32005, "Reply no longer retained; command outcome unknown");
-    if (queue.size() == maximum_pending)
+    const bool session_command = request.method == "session.subscribe";
+    if (!session_command && queue.size() == maximum_pending)
         return fail(-32002, "Command queue is full; request was not admitted");
 
     if (client->history.size() == maximum_history) {
@@ -227,24 +241,45 @@ SessionBroker::Packet SessionBroker::State::admit(const Connection& connection, 
     entry->bytes = request.method.size() + boost::json::serialize(request.parameters).size();
     if (entry->bytes > maximum_request_bytes)
         return fail(-32600, "Request exceeds the byte limit");
-    // Allocate fallback results before admission, never after a potentially applied effect.
-    entry->unknown_response = fail(-32603, "Outcome unknown; query current state");
-    entry->oversized_response = fail(-32004, "Response exceeds the byte limit");
-    entry->cancelled_response = fail(-32001, "Control service stopped before execution");
-    entry->storage = std::make_shared<std::string>();
+    std::optional<bool> subscription_change;
+    if (session_command) {
+        try {
+            const Parameters parameters{request.parameters, {"enabled"}};
+            subscription_change = parameters.flag("enabled");
+            entry->response = std::make_shared<const std::string>(encode_result(request.id,
+                boost::json::object{
+                    {"subscribed", *subscription_change}
+            }));
+        } catch (const InvalidParameters& error) {
+            entry->response = fail(-32602, error.what());
+        }
+        entry->bytes += entry->response->size();
+    } else {
+        // Allocate fallback results before admission, never after a potentially applied effect.
+        entry->unknown_response = fail(-32603, "Outcome unknown; query current state");
+        entry->oversized_response = fail(-32004, "Response exceeds the byte limit");
+        entry->cancelled_response = fail(-32001, "Control service stopped before execution");
+        entry->storage = std::make_shared<std::string>();
+        entry->reply = std::move(reply);
+    }
     entry->request = std::move(request);
-    entry->reply = std::move(reply);
     entry->order = next_order++;
     // Complete the only remaining allocation before publishing to the fixed-capacity queue.
     client->history.push_back(entry);
-    const bool admitted = queue.try_push(Pending{client, entry});
-    assert(admitted);
-    static_cast<void>(admitted);
+    if (session_command) {
+        // The logical session owns this intent, independently of any retained old reply.
+        if (subscription_change)
+            client->subscribed = *subscription_change;
+    } else {
+        const bool admitted = queue.try_push(Pending{client, entry});
+        assert(admitted);
+        static_cast<void>(admitted);
+    }
     // Publication cannot throw, so there is no partially admitted state to roll back.
     history_bytes += entry->bytes;
     client->high_water = entry->request.id;
     trim();
-    return {};
+    return entry->response;
 }
 
 void SessionBroker::submit(const Connection& connection, Request request, Reply reply)

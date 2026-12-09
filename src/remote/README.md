@@ -40,6 +40,13 @@ method/parameters; its response is replayed without another native effect. An ol
 returns uncertainty and is never admitted again. Pending retries share one admission. Only one
 connection may hold a client ticket at a time.
 
+Subscription intent belongs to the logical session in `SessionBroker`. `session.subscribe` is
+validated and journaled there, independently of native playback execution. All fallible reply
+preparation precedes publishing the new intent. Replaying a cached acknowledgement never changes
+the latest intent, even after reconnect or history eviction. A resumed socket restores the current
+session subscription; the socket driver consumes a typed snapshot and never parses a reply to
+infer an effect. Unsubscribing also discards a pending coalesced notification before its reply.
+
 Limits are eight retained clients, 32 queued commands, 32 journal entries per client and a
 4 MiB global serialized journal budget. Busy admission does not advance the ID high-water mark.
 Disconnected clients with pending work cannot be evicted. The owner drains at most eight
