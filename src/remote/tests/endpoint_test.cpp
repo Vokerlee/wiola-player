@@ -21,6 +21,7 @@
 #include "endpoint.hpp"
 #include "wire_client.hpp"
 
+#include <allocation_failure.hpp>
 #include <app/control/tests/support.hpp>
 
 #include <future>
@@ -82,6 +83,22 @@ protected:
         return await(result);
     }
 };
+
+#if WIOLA_TEST_ALLOCATOR_REPLACEMENT
+TEST_F(RemoteEndpoint, IdleOwnerPollingDoesNotAllocate)
+{
+    bool running = true;
+
+    {
+        wiola::testing::AllocationFailure failure{0};
+
+        for (unsigned poll = 0; poll < 128 && running; ++poll)
+            running = endpoint->poll();
+    }
+
+    EXPECT_TRUE(running);
+}
+#endif
 
 TEST_F(RemoteEndpoint, WireCommandsMutateOnlyTheExistingNativeOwner)
 {
