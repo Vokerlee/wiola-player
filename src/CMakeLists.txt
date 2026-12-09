@@ -24,6 +24,7 @@ if(
     OR workspace IN_LIST WIOLA_SELECTED_COMPONENTS
     OR playback_service IN_LIST WIOLA_SELECTED_COMPONENTS
     OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
+    OR media_session IN_LIST WIOLA_SELECTED_COMPONENTS
 )
     add_subdirectory(app)
 endif()

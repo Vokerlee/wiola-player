@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022, macos-15]
-        component: [bounded_queue, control_transport]
+        component: [bounded_queue, control_transport, media_session]
     steps:
       - uses: actions/checkout@v4
       - name: Configure without Qt or audio drivers

@@ -2,16 +2,8 @@ wiola_add_library(wiola_media_controls SOURCES media_controls.cpp)
 
 target_link_libraries(
     wiola_media_controls
-    PUBLIC Qt6::Widgets wiola::player_control wiola::bounded_queue
+    PUBLIC Qt6::Widgets wiola::player_control wiola::media_session
 )
-
-if(WIN32)
-    target_sources(wiola_media_controls PRIVATE system_media_windows.cpp)
-
-    target_link_libraries(wiola_media_controls PRIVATE runtimeobject uuid)
-else()
-    target_sources(wiola_media_controls PRIVATE system_media_fallback.cpp)
-endif()
 
 if(WIOLA_BUILD_TESTS)
     wiola_add_test(

@@ -15,11 +15,10 @@ flowchart LR
     Snapshot --> Driver
 ```
 
-Windows uses `ISystemMediaTransportControlsInterop::GetForWindow`, including background media
-keys and the system play/pause/next/previous controls. Driver-local ABI declarations cover the
-small SDK surface needed by MinGW, following Microsoft's `windows.media.h`; they contain no
-player policy. COM registrations and strings have scoped ownership. Event callbacks retain only
-the inbox. Close rejects late callbacks, revokes registration and disables the media session.
+The native port, inbox, platform factory and Windows driver belong to
+[`src/app/media_session`](../../../app/media_session/README.md), exported as
+`wiola::media_session`. They build and test independently of Qt. This module owns only Qt key
+translation, native-window adaptation and owner-thread routing to `PlayerControl`.
 
 The host creates this adapter after showing its top-level window and polls it from the existing
 player pump. Each poll handles at most eight commands. State and title come from installed

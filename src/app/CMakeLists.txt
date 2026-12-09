@@ -2,6 +2,10 @@ include(headers)
 
 add_subdirectory(playback)
 
+if(NOT WIOLA_COMPONENT_BUILD OR media_session IN_LIST WIOLA_SELECTED_COMPONENTS)
+    add_subdirectory(media_session)
+endif()
+
 if(
     NOT WIOLA_COMPONENT_BUILD
     OR player_control IN_LIST WIOLA_SELECTED_COMPONENTS
