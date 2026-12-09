@@ -98,6 +98,10 @@ publish owned playback snapshots at most every 100 ms by default, and unchanged 
 not reserialized when no subscriber exists. Clients query current state after opening/resuming;
 notifications are coalesced observations, not a durable event log.
 
+The command handler is constructed once with a weak player handle and retained by the shared
+endpoint state. Idle polling without subscribers performs no allocations. Retaining state across
+dispatch also keeps the handler alive if a command retires the endpoint while executing.
+
 `poll()` returns false when the optional service stops or its native owner expires. Explicit stop
 joins I/O and closes broker admission independently of audio playback. A shared private state
 retains bookkeeping across reentrant native callbacks and prevents a retired facade from being

@@ -122,6 +122,7 @@ if(WIOLA_BUILD_TESTS)
                 Boost::beast
                 Boost::json
                 GTest::gtest_main
+                wiola_test_allocation_failure
         )
 
         if(WIN32)

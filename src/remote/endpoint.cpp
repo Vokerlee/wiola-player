@@ -34,6 +34,11 @@ struct PlayerEndpoint::State {
     {
         if (!player.get() || interval.count() <= 0)
             throw std::invalid_argument{"Invalid native control owner or state cadence"};
+
+        execute = [owner = player](const Request& request) {
+            return dispatch(owner, request);
+        };
+
         broker = std::make_shared<SessionBroker>(random_identity());
         transport = std::make_unique<WebSocketServer>(broker, std::move(options.transport));
     }
@@ -48,6 +53,7 @@ struct PlayerEndpoint::State {
 
     app::PlayerControl::Handle player;
     std::chrono::milliseconds interval;
+    SessionBroker::Execute execute;
     std::shared_ptr<SessionBroker> broker;
     std::unique_ptr<WebSocketServer> transport;
     std::chrono::steady_clock::time_point next_state{};
@@ -76,9 +82,8 @@ bool PlayerEndpoint::poll()
     if (state->closed || !state->transport->running())
         return false;
 
-    state->broker->drain([player = state->player](const Request& request) {
-        return dispatch(player, request);
-    });
+    state->broker->drain(state->execute);
+
     // Native handlers can retire the entire application. Retain only owned state across them.
     if (state->closed)
         return false;
