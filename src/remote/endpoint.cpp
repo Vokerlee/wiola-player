@@ -21,7 +21,6 @@
 #include "broker.hpp"
 #include "dispatcher.hpp"
 #include "endpoint.hpp"
-#include "parameters.hpp"
 
 #include <stdexcept>
 #include <utility>
@@ -78,17 +77,6 @@ bool PlayerEndpoint::poll()
         return false;
 
     state->broker->drain([player = state->player](const Request& request) {
-        if (request.method == "session.subscribe") {
-            try {
-                const Parameters parameters{request.parameters, {"enabled"}};
-                return encode_result(request.id,
-                    boost::json::object{
-                        {"subscribed", parameters.flag("enabled")}
-                });
-            } catch (const InvalidParameters& error) {
-                return encode_fault({request.id, -32602, error.what()});
-            }
-        }
         return dispatch(player, request);
     });
     // Native handlers can retire the entire application. Retain only owned state across them.

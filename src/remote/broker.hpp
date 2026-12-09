@@ -40,9 +40,10 @@ struct Connection {
 struct OpenedSession {
     Connection connection;
     boost::json::object description;
+    bool subscribed{};
 };
 
-/// Network operations are thread-safe; only drain/publish belong to the native owner thread.
+/// Session operations are thread-safe; only drain belongs to the native owner thread.
 class SessionBroker final {
 public:
     using Packet = std::shared_ptr<const std::string>;
@@ -60,6 +61,7 @@ public:
 
     [[nodiscard]] std::variant<OpenedSession, Fault> open(std::string fresh_id,
         std::optional<Resume> resume = {}, bool replace_connected = false);
+    [[nodiscard]] std::optional<bool> subscription(const Connection& connection) const;
     void disconnect(const Connection& connection);
     void submit(const Connection& connection, Request request, Reply reply);
     void drain(const Execute& execute, std::size_t budget = 8);

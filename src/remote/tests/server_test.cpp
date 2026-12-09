@@ -43,13 +43,6 @@ protected:
         while (!ready() && std::chrono::steady_clock::now() < deadline) {
             broker->drain([this](const Request& request) {
                 EXPECT_EQ(std::this_thread::get_id(), owner);
-                if (request.method == "session.subscribe") {
-                    const Parameters parameters{request.parameters, {"enabled"}};
-                    return encode_result(request.id,
-                        boost::json::object{
-                            {"subscribed", parameters.flag("enabled")}
-                    });
-                }
                 ++effects;
                 if (before_reply)
                     before_reply();
@@ -199,6 +192,48 @@ TEST_F(RemoteSocket, StateSubscriptionsAreExplicitAndNotificationsRemainIndepend
     subscription.at("params").as_object()["enabled"] = false;
     EXPECT_FALSE(exchange(*client, subscription).at("result").at("subscribed").as_bool());
     EXPECT_FALSE(server->has_subscribers());
+}
+
+TEST_F(RemoteSocket, CachedSubscriptionRepliesCannotOverrideNewerIntentAcrossResume)
+{
+    auto client = connect();
+    const auto hello = exchange(*client, opening(server->info())).at("result");
+    const boost::json::object resume{
+        {"server", hello.at("server")},
+        {"client", hello.at("client")}
+    };
+    const auto enabled = boost::json::parse(
+        R"({"jsonrpc":"2.0","id":"1","method":"session.subscribe","params":{"enabled":true}})"
+    );
+    const auto disabled = boost::json::parse(
+        R"({"jsonrpc":"2.0","id":"2","method":"session.subscribe","params":{"enabled":false}})"
+    );
+
+    const auto original = exchange(*client, enabled);
+    ASSERT_TRUE(server->has_subscribers());
+    ASSERT_TRUE(exchange(*client, disabled).as_object().contains("result"));
+    ASSERT_FALSE(server->has_subscribers());
+    EXPECT_EQ(exchange(*client, enabled), original);
+    EXPECT_FALSE(server->has_subscribers());
+
+    client->drop();
+    client = connect();
+    ASSERT_TRUE(exchange(*client, opening(server->info(), resume)).as_object().contains("result"));
+    EXPECT_FALSE(server->has_subscribers());
+    EXPECT_EQ(exchange(*client, enabled), original);
+    EXPECT_FALSE(server->has_subscribers());
+
+    auto newer = enabled;
+    newer.at("id") = "3";
+    ASSERT_TRUE(exchange(*client, newer).as_object().contains("result"));
+    ASSERT_TRUE(server->has_subscribers());
+    client->drop();
+    client = connect();
+    ASSERT_TRUE(exchange(*client, opening(server->info(), resume)).as_object().contains("result"));
+    EXPECT_TRUE(server->has_subscribers());
+    ASSERT_TRUE(exchange(*client, disabled).as_object().contains("result"));
+    EXPECT_TRUE(server->has_subscribers());
+    EXPECT_EQ(effects, 0);
 }
 
 TEST_F(RemoteSocket, MalformedEnvelopesCannotBecomeUnacknowledgedCommands)

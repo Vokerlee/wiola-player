@@ -222,21 +222,18 @@ private:
             send(encode_fault({request.id, -32600, "Session already opened"}));
             return read();
         }
-        const bool subscription = request.method == "session.subscribe";
         const auto weak = weak_from_this();
-        state->broker->submit(*connection_, request,
-            [weak, subscription](SessionBroker::Packet response) {
-                const auto peer = weak.lock();
-                const auto owner = peer ? peer->state_.lock() : nullptr;
-                if (!owner || !owner->alive)
-                    return;
-                asio::post(owner->io,
-                    [weak, subscription, response = std::move(response)]() mutable {
-                        if (const auto current = weak.lock()) {
-                            current->replied(std::move(response), subscription);
-                        }
-                    });
+        state->broker->submit(*connection_, request, [weak](SessionBroker::Packet response) {
+            const auto peer = weak.lock();
+            const auto owner = peer ? peer->state_.lock() : nullptr;
+            if (!owner || !owner->alive)
+                return;
+            asio::post(owner->io, [weak, response = std::move(response)]() mutable {
+                if (const auto current = weak.lock()) {
+                    current->replied(std::move(response));
+                }
             });
+        });
     }
 
     void authenticate(const Request& request, NetworkState& state)
@@ -267,6 +264,7 @@ private:
             const auto& session = std::get<OpenedSession>(opened);
             connection_ = session.connection;
             state.retire_others(id_, connection_->client);
+            set_subscription(session.subscribed);
             deadline_.cancel();
             send(encode_result(request.id, session.description));
             read();
@@ -277,26 +275,29 @@ private:
         }
     }
 
-    void replied(Packet response, bool subscription)
+    void set_subscription(bool enabled)
+    {
+        if (enabled == subscribed_)
+            return;
+        subscribed_ = enabled;
+        if (const auto state = state_.lock()) {
+            if (enabled)
+                ++state->subscribers;
+            else
+                --state->subscribers;
+        }
+        if (!enabled && latest_) {
+            queued_bytes_ -= latest_->size();
+            latest_.reset();
+        }
+    }
+
+    void replied(Packet response)
     {
         if (closed_)
             return;
-        if (subscription) {
-            const auto decoded = boost::json::parse(*response);
-            const auto* result = decoded.as_object().if_contains("result");
-            if (result && result->is_object()) {
-                const auto* value = result->as_object().if_contains("subscribed");
-                if (value && value->is_bool() && value->as_bool() != subscribed_) {
-                    subscribed_ = value->as_bool();
-                    if (const auto state = state_.lock()) {
-                        if (subscribed_)
-                            ++state->subscribers;
-                        else
-                            --state->subscribers;
-                    }
-                }
-            }
-        }
+        if (const auto state = state_.lock())
+            set_subscription(state->broker->subscription(*connection_).value_or(false));
         send(std::move(response));
         read();
     }
