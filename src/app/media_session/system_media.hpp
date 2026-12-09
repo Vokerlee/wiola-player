@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <wiola/app/media_session/media_session_export.hpp>
 #include <wiola/foundation/bounded_queue.hpp>
 
 #include <cstdint>
@@ -92,7 +93,7 @@ public:
 using SystemMediaFactory = std::function<std::unique_ptr<SystemMediaSession>(std::uintptr_t,
     std::shared_ptr<MediaCommandInbox>)>;
 
-[[nodiscard]] std::unique_ptr<SystemMediaSession> make_system_media_session(std::uintptr_t window,
-    std::shared_ptr<MediaCommandInbox> inbox);
+[[nodiscard]] WIOLA_MEDIA_SESSION_EXPORT std::unique_ptr<SystemMediaSession>
+make_system_media_session(std::uintptr_t window, std::shared_ptr<MediaCommandInbox> inbox);
 
 } // namespace wiola::app

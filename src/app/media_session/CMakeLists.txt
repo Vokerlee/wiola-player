@@ -6,6 +6,14 @@ add_library(wiola_media_session)
 
 add_library(wiola::media_session ALIAS wiola_media_session)
 
+include(GenerateExportHeader)
+
+generate_export_header(
+    wiola_media_session
+    BASE_NAME WIOLA_MEDIA_SESSION
+    EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/media_session_export.hpp"
+)
+
 target_compile_features(wiola_media_session PUBLIC cxx_std_23)
 
 target_link_libraries(
@@ -19,13 +27,6 @@ if(WIN32)
     target_sources(wiola_media_session PRIVATE system_media_windows.cpp)
 
     target_link_libraries(wiola_media_session PRIVATE runtimeobject uuid)
-
-    if(BUILD_SHARED_LIBS)
-        set_target_properties(
-            wiola_media_session
-            PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON
-        )
-    endif()
 else()
     target_sources(wiola_media_session PRIVATE system_media_fallback.cpp)
 endif()
@@ -33,7 +34,9 @@ endif()
 wiola_target_headers(
     wiola_media_session
     wiola/app/media_session
-    HEADERS system_media.hpp
+    HEADERS
+        system_media.hpp
+        "${CMAKE_CURRENT_BINARY_DIR}/media_session_export.hpp"
 )
 
 wiola_apply_build_controls(wiola_media_session)
