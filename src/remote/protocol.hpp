@@ -44,6 +44,7 @@ struct Fault {
     std::optional<std::uint64_t> id{};
     int code{};
     std::string message;
+    std::optional<boost::json::value> data{};
 };
 
 // IDs are canonical decimal strings: every client language retains all 64 bits.
