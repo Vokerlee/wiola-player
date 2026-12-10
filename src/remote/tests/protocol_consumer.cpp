@@ -20,8 +20,10 @@
 
 #include <wiola/remote/protocol.hpp>
 #include <wiola/remote/reply.hpp>
+#include <wiola/remote/response_array.hpp>
 
 #include <limits>
+#include <utility>
 
 int main()
 {
@@ -34,9 +36,17 @@ int main()
         request->method != "player.state")
         return 1;
 
-    const auto decoded_reply =
-        wiola::remote::decode_reply(wiola::remote::encode_result(request->id, true));
+    wiola::remote::ResponseArray values;
+
+    if (!values.append(true))
+        return 1;
+
+    const auto decoded_reply = wiola::remote::decode_reply(wiola::remote::encode_result(request->id,
+        std::move(values).release()));
     const auto* result = std::get_if<wiola::remote::ReplyResult>(&decoded_reply);
 
-    return result && result->id == request->id && result->value == true ? 0 : 1;
+    return result && result->id == request->id && result->value.is_array() &&
+            result->value.as_array().size() == 1 && result->value.as_array().front() == true
+        ? 0
+        : 1;
 }

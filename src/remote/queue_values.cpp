@@ -22,6 +22,7 @@
 #include "playback_values.hpp"
 #include "protocol.hpp"
 #include "queue_values.hpp"
+#include "response_array.hpp"
 #include "summary_text.hpp"
 
 #include <algorithm>
@@ -33,10 +34,9 @@
 namespace wiola::remote {
 namespace {
 
-constexpr std::size_t queue_tracks_byte_budget = maximum_response_bytes / 2;
 // JSON can escape a source byte using six output bytes. Four display fields plus fixed keys,
 // flags and the canonical occurrence ID must always fit at least one entry in a page.
-static_assert(4 * maximum_summary_text_bytes * 6 + 512 < queue_tracks_byte_budget);
+static_assert(4 * maximum_summary_text_bytes * 6 + 512 < ResponseArray::maximum_bytes);
 
 std::size_t revision(const Parameters& parameters, std::string_view field)
 {
@@ -123,24 +123,17 @@ QueueQuery read_queue_query(const boost::json::object& values)
 
 boost::json::value queue_value(const app::QueuePage& page)
 {
-    boost::json::array tracks;
-    std::size_t bytes{};
+    ResponseArray tracks;
 
     for (const auto& track : page.tracks) {
-        auto value = track_value(track);
-        const auto size = boost::json::serialize(value).size() + 1;
-
-        if (bytes + size > queue_tracks_byte_budget)
+        if (!tracks.append(track_value(track)))
             break;
-
-        bytes += size;
-        tracks.push_back(std::move(value));
     }
 
     auto next = page.next;
 
     if (tracks.size() < page.tracks.size()) {
-        assert(!tracks.empty());
+        assert(tracks.size() != 0);
         next = app::QueueCursor{page.version, page.tracks[tracks.size() - 1].id};
     }
 
@@ -150,7 +143,7 @@ boost::json::value queue_value(const app::QueuePage& page)
         {"selected",  occurrence_value(page.selected)},
         {"installed", identity_value(page.installed) },
         {"playing",   page.playing                   },
-        {"tracks",    std::move(tracks)              },
+        {"tracks",    std::move(tracks).release()    },
         {"next",      cursor_value(next)             }
     };
 }

@@ -165,6 +165,43 @@ TEST_F(RemoteEndpoint, WireClientCanDiscoverAndSelectNativePresets)
     EXPECT_EQ(call(*client, 3, "equalizer.state").at("result").at("matched"), selected);
 }
 
+TEST_F(RemoteEndpoint, IndependentClientsReadCompletionsWithoutConsumingEachOthersHistory)
+{
+    ASSERT_TRUE(load(playback));
+    player->synchronize();
+    auto first = connect();
+    auto second = connect();
+    const auto initial = call(*first, 1, "player.completions").at("result");
+    ASSERT_FALSE(initial.at("values").as_array().empty());
+    EXPECT_EQ(call(*second, 1, "player.completions").at("result"), initial);
+
+    const auto cursor = initial.at("next");
+    const auto effect = std::get<app::ControlEffect>(player->open_resources({
+        {"test", "next", "Next"}
+    }));
+    ASSERT_TRUE(effect.operation);
+    ASSERT_TRUE(complete_load(playback));
+    player->synchronize();
+
+    const auto updated = call(*first, 2, "player.completions",
+        {
+            {"after",
+             cursor}
+    }).at("result");
+    const auto& values = updated.at("values").as_array();
+    ASSERT_EQ(values.size(), 1);
+    EXPECT_EQ(std::string{values.front().at("operation").as_string()},
+        std::to_string(effect.operation->id));
+    EXPECT_EQ(call(
+                  *second, 2, "player.completions",
+                  {
+                      {"after", cursor}
+    }
+              ).at("result"),
+        updated);
+    EXPECT_EQ(initial.at("next"), cursor);
+}
+
 TEST_F(RemoteEndpoint, SubscriptionIsValidatedAndPublishesOwnedPlaybackState)
 {
     ASSERT_TRUE(load(playback));
