@@ -63,6 +63,19 @@ occurrence, even if the native page contained more rows; no entries are silently
 Bounding the wire representation does not yet bound the native source-record copy or search
 CPU work; those remain separate application-performance work.
 
+`player.completions` accepts an optional canonical string `after` cursor (default `"0"`). It
+reads the native load-outcome history without pumping playback or consuming another reader's
+events. Each value carries sequence, original operation ID/kind, completed/failed/retired status
+and an optional media/output-setup error. Diagnostics use the same bounded UTF-8 display policy.
+`resynchronize` preserves the history owner's overflow/future-cursor signal. If the reply-byte
+budget shortens a batch, `more` is true and `next` names the last emitted sequence; drain again
+from that cursor. Otherwise `next` is the current native history position, including gaps.
+
+`ResponseArray` owns the shared serialized-array budget for queue and completion pages. It counts
+actual JSON bytes including delimiters, rejects a candidate without changing accepted values,
+and only advances its byte count after insertion succeeds. The native operation codec chooses
+the corresponding semantic continuation; the wire builder never invents or advances a cursor.
+
 Parameters are checked before calling the native owner. Unknown fields reject rather than
 silently accepting a misspelling. Domain rejection and effect durability retain their native
 meaning. An unexpected exception reports an unknown outcome and asks the client to query state;

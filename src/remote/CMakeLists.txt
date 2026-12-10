@@ -1,6 +1,12 @@
 include(headers)
 
-add_library(wiola_control_protocol protocol.cpp parameters.cpp reply.cpp)
+add_library(
+    wiola_control_protocol
+    protocol.cpp
+    parameters.cpp
+    reply.cpp
+    response_array.cpp
+)
 
 add_library(wiola::control_protocol ALIAS wiola_control_protocol)
 
@@ -11,7 +17,7 @@ target_link_libraries(wiola_control_protocol PUBLIC Boost::json)
 wiola_target_headers(
     wiola_control_protocol
     wiola/remote
-    HEADERS protocol.hpp reply.hpp
+    HEADERS protocol.hpp reply.hpp response_array.hpp
 )
 
 wiola_apply_build_controls(wiola_control_protocol)
@@ -44,6 +50,7 @@ if(WIOLA_BUILD_TESTS)
         remote_protocol_test
         tests/protocol_test.cpp
         tests/reply_test.cpp
+        tests/response_array_test.cpp
     )
 
     target_include_directories(
@@ -53,7 +60,10 @@ if(WIOLA_BUILD_TESTS)
 
     target_link_libraries(
         remote_protocol_test
-        PRIVATE wiola::control_protocol GTest::gtest_main
+        PRIVATE
+            wiola::control_protocol
+            GTest::gtest_main
+            wiola_test_allocation_failure
     )
 
     wiola_apply_build_controls(remote_protocol_test)
@@ -121,6 +131,7 @@ if(TARGET wiola_player_control)
         playback_values.cpp
         queue_values.cpp
         summary_text.cpp
+        completion_values.cpp
     )
 
     add_library(wiola::remote_control ALIAS wiola_remote_control)
@@ -145,6 +156,7 @@ if(WIOLA_BUILD_TESTS)
             tests/dispatcher_test.cpp
             tests/preset_query_test.cpp
             tests/queue_query_test.cpp
+            tests/completion_query_test.cpp
         )
 
         target_include_directories(

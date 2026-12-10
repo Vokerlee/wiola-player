@@ -18,6 +18,7 @@
  * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "completion_values.hpp"
 #include "dispatcher.hpp"
 #include "parameters.hpp"
 #include "preset_values.hpp"
@@ -64,6 +65,11 @@ boost::json::value execute(app::PlayerControl& player, const Request& request)
     if (name == "player.state") {
         const Parameters parameters{values, {}};
         return state_value(player.state());
+    }
+    if (name == "player.completions") {
+        const Parameters parameters{values, {"after"}};
+        const auto after = values.contains("after") ? parameters.sequence("after") : 0;
+        return completion_value(player.completions(after));
     }
     if (name == "queue.list") {
         const auto query = read_queue_query(values);
