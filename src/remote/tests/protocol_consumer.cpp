@@ -1,0 +1,39 @@
+/**
+ * @file
+ * @brief Standalone consumer of the public control protocol target.
+ * @author Roman Glaz
+ * @copyright (c) 2026, <vokerlee@gmail.com>
+ *
+ * Wiola is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Wiola is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Wiola. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <wiola/remote/protocol.hpp>
+
+#include <limits>
+
+int main()
+{
+    const auto decoded = wiola::remote::decode_request(
+        R"({"jsonrpc":"2.0","id":"18446744073709551615","method":"player.state"})"
+    );
+    const auto* request = std::get_if<wiola::remote::Request>(&decoded);
+
+    if (!request || request->id != std::numeric_limits<std::uint64_t>::max() ||
+        request->method != "player.state")
+        return 1;
+
+    const auto result = boost::json::parse(wiola::remote::encode_result(request->id, true));
+
+    return result.at("id") == "18446744073709551615" && result.at("result") == true ? 0 : 1;
+}

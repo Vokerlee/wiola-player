@@ -4,6 +4,16 @@ This module owns the external wire boundary. Native player control remains in
 `src/app/control`; networking dependencies belong here. The JSON-RPC codec uses Boost.JSON,
 with bounded UTF-8 messages and decimal string IDs that retain their full width in clients.
 
+`wiola::control_protocol` owns wire parsing and parameter validation. It can configure through
+the `control-protocol` preset or `-DWIOLA_COMPONENTS=control_protocol`, without player, device,
+Qt, server or WebSocket dependencies. Its public consumer links only that target. Boost.JSON
+is a public dependency because the exported wire values use its types.
+
+Server-side retry/admission belongs to the separate `wiola::control_journal` implementation
+target. The journal depends on the codec and bounded queue; the WebSocket server depends on
+the journal. A client can therefore use the codec without compiling server state or pulling
+the native player into its dependency graph.
+
 Protocol version 1 uses JSON-RPC 2.0 envelopes. `session.open` reserves ID `"0"`; ordinary
 requests require positive IDs. Batches and command notifications are rejected so every admitted
 command has a correlated outcome. Invalid JSON has a null response ID. Unknown envelope fields
