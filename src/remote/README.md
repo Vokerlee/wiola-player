@@ -48,6 +48,21 @@ a returned ID with `equalizer.apply`; names and display order are not identities
 the current output mode, bypass, matched ID (null for custom sound), string library revision and
 whether migrated identities are durable. Detailed DSP programs remain outside these queries.
 
+`queue.list` accepts an optional integer `limit` (1–128) and optional `cursor` copied from a
+previous result. Its owned page contains occurrence IDs, selected/installed identity, playback
+state, total count, version and continuation. Versions and IDs are canonical decimal strings;
+the client passes a cursor unchanged. Queue replacement/reordering or metadata revision changes
+reject stale continuation instead of mixing observations from different queue generations.
+
+Rows contain bounded display labels/title/artist/album, not provider locators or DSP state.
+Each display field retains at most 1024 UTF-8 bytes, with `text_limited` marking shortening.
+An invalid emitted prefix is omitted and `text_valid` is false; the native record is untouched.
+The serialized track array uses at most half the response byte allowance, leaving space for
+the fixed page metadata and RPC envelope. A shortened page continues after its last emitted
+occurrence, even if the native page contained more rows; no entries are silently skipped.
+Bounding the wire representation does not yet bound the native source-record copy or search
+CPU work; those remain separate application-performance work.
+
 Parameters are checked before calling the native owner. Unknown fields reject rather than
 silently accepting a misspelling. Domain rejection and effect durability retain their native
 meaning. An unexpected exception reports an unknown outcome and asks the client to query state;
