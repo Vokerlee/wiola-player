@@ -40,6 +40,14 @@ The owner-thread dispatcher translates `player.state`, `player.play`, `player.pa
 `PlayerControl` calls. Explicit desired states remain idempotent. Seek includes the installed
 occurrence and load generation; delayed input cannot seek an unrelated replacement.
 
+`equalizer.presets` returns the bounded native preset catalog and its current state;
+`equalizer.state` returns that state alone. Both accept empty parameters. Catalog entries carry
+stable IDs, origin (`builtin`/`saved`), owned user names, optional stable genre keys and mode
+compatibility. Builtin names remain empty so clients can localize the genre/Flat labels. Select
+a returned ID with `equalizer.apply`; names and display order are not identities. State reports
+the current output mode, bypass, matched ID (null for custom sound), string library revision and
+whether migrated identities are durable. Detailed DSP programs remain outside these queries.
+
 Parameters are checked before calling the native owner. Unknown fields reject rather than
 silently accepting a misspelling. Domain rejection and effect durability retain their native
 meaning. An unexpected exception reports an unknown outcome and asks the client to query state;
