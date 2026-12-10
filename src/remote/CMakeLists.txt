@@ -1,6 +1,6 @@
 include(headers)
 
-add_library(wiola_control_protocol protocol.cpp parameters.cpp)
+add_library(wiola_control_protocol protocol.cpp parameters.cpp reply.cpp)
 
 add_library(wiola::control_protocol ALIAS wiola_control_protocol)
 
@@ -8,7 +8,11 @@ target_compile_features(wiola_control_protocol PUBLIC cxx_std_23)
 
 target_link_libraries(wiola_control_protocol PUBLIC Boost::json)
 
-wiola_target_headers(wiola_control_protocol wiola/remote HEADERS protocol.hpp)
+wiola_target_headers(
+    wiola_control_protocol
+    wiola/remote
+    HEADERS protocol.hpp reply.hpp
+)
 
 wiola_apply_build_controls(wiola_control_protocol)
 
@@ -36,7 +40,11 @@ if(BUILD_TESTING)
 endif()
 
 if(WIOLA_BUILD_TESTS)
-    add_executable(remote_protocol_test tests/protocol_test.cpp)
+    add_executable(
+        remote_protocol_test
+        tests/protocol_test.cpp
+        tests/reply_test.cpp
+    )
 
     target_include_directories(
         remote_protocol_test

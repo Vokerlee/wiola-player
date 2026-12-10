@@ -14,6 +14,14 @@ target. The journal depends on the codec and bounded queue; the WebSocket server
 the journal. A client can therefore use the codec without compiling server state or pulling
 the native player into its dependency graph.
 
+The public reply codec returns an owned result, server fault, notification or distinct wire
+problem. It preserves canonical 64-bit correlations, uncorrelated parse faults and optional
+structured fault data. Responses allow additive fields for compatible version-one evolution,
+while conflicting envelope kinds reject. Unknown notification methods remain owned observations
+for a client to handle or ignore. Messages are limited to 256 KiB and nesting depth 16; the
+smaller request limit does not truncate valid replies. Correlation with a pending request and
+validation of method-specific result fields belong to the client connection above this codec.
+
 Protocol version 1 uses JSON-RPC 2.0 envelopes. `session.open` reserves ID `"0"`; ordinary
 requests require positive IDs. Batches and command notifications are rejected so every admitted
 command has a correlated outcome. Invalid JSON has a null response ID. Unknown envelope fields

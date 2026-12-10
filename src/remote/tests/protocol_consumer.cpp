@@ -19,6 +19,7 @@
  */
 
 #include <wiola/remote/protocol.hpp>
+#include <wiola/remote/reply.hpp>
 
 #include <limits>
 
@@ -33,7 +34,9 @@ int main()
         request->method != "player.state")
         return 1;
 
-    const auto result = boost::json::parse(wiola::remote::encode_result(request->id, true));
+    const auto decoded_reply =
+        wiola::remote::decode_reply(wiola::remote::encode_result(request->id, true));
+    const auto* result = std::get_if<wiola::remote::ReplyResult>(&decoded_reply);
 
-    return result.at("id") == "18446744073709551615" && result.at("result") == true ? 0 : 1;
+    return result && result->id == request->id && result->value == true ? 0 : 1;
 }

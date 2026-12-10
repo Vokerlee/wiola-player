@@ -83,10 +83,18 @@ std::variant<Request, Fault> decode_request(std::string_view text)
 
 std::string encode_fault(const Fault& fault)
 {
+    boost::json::object error{
+        {"code",    fault.code   },
+        {"message", fault.message}
+    };
+
+    if (fault.data)
+        error["data"] = *fault.data;
+
     return boost::json::serialize(boost::json::object{
         {"jsonrpc", "2.0"                                                                          },
         {"id",      fault.id ? boost::json::value{std::to_string(*fault.id)} : boost::json::value{}},
-        {"error",   {{"code", fault.code}, {"message", fault.message}}                             }
+        {"error",   std::move(error)                                                               }
     });
 }
 
