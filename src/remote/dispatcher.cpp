@@ -21,6 +21,7 @@
 #include "dispatcher.hpp"
 #include "parameters.hpp"
 #include "preset_values.hpp"
+#include "queue_values.hpp"
 
 #include <array>
 #include <utility>
@@ -35,11 +36,6 @@ Value query_value(app::ControlQuery<Value> result)
         throw *error;
 
     return std::get<Value>(std::move(result));
-}
-
-boost::json::value occurrence(std::optional<engine::QueueEntryId> id)
-{
-    return id ? boost::json::value{std::to_string(id->value)} : boost::json::value{};
 }
 
 boost::json::value effect_value(app::ControlResult result)
@@ -68,6 +64,10 @@ boost::json::value execute(app::PlayerControl& player, const Request& request)
     if (name == "player.state") {
         const Parameters parameters{values, {}};
         return state_value(player.state());
+    }
+    if (name == "queue.list") {
+        const auto query = read_queue_query(values);
+        return queue_value(query_value(player.queue(query.limit, query.cursor)));
     }
     if (name == "player.play" || name == "player.pause" || name == "player.stop" ||
         name == "player.next" || name == "player.previous") {
@@ -128,38 +128,6 @@ boost::json::value execute(app::PlayerControl& player, const Request& request)
 }
 
 } // namespace
-
-boost::json::value state_value(const app::PlayerControlState& state)
-{
-    constexpr std::array states{"idle", "playing", "paused", "ended", "stopped", "faulted"};
-    constexpr std::array repeats{"none", "track", "all"};
-    const auto& playback = state.playback;
-    boost::json::object value{
-        {"state",          states.at(static_cast<std::size_t>(playback.state))},
-        {"playing",        playback.playing                                   },
-        {"loaded",         playback.loaded                                    },
-        {"seekable",       playback.seekable                                  },
-        {"accepting",      state.accepting                                    },
-        {"position",       playback.time_played.seconds()                     },
-        {"duration",
-         playback.total_time ? boost::json::value{playback.total_time->seconds()}
-                                : boost::json::value{}                        },
-        {"occurrence",     occurrence(state.occurrence)                       },
-        {"installed",      nullptr                                            },
-        {"volume",         state.volume_position                              },
-        {"volume_maximum", state.volume_maximum                               },
-        {"boosted",        state.boosted                                      },
-        {"shuffle",        state.shuffled                                     },
-        {"repeat",         repeats.at(static_cast<std::size_t>(state.repeat)) }
-    };
-    if (playback.identity) {
-        value["installed"] = boost::json::object{
-            {"occurrence", std::to_string(playback.identity->occurrence.value)},
-            {"generation", std::to_string(playback.identity->generation)      }
-        };
-    }
-    return value;
-}
 
 std::string dispatch(app::PlayerControl::Handle player, const Request& request)
 {

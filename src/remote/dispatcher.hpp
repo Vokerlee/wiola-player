@@ -20,13 +20,13 @@
 
 #pragma once
 
+#include "playback_values.hpp"
 #include "protocol.hpp"
 
 #include <wiola/app/control/player_control.hpp>
 
 namespace wiola::remote {
 
-[[nodiscard]] boost::json::value state_value(const app::PlayerControlState& state);
 // Executed only by the owner's pump; no player borrow enters a network callback.
 [[nodiscard]] std::string dispatch(app::PlayerControl::Handle player, const Request& request);
 

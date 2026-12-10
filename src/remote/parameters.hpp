@@ -39,6 +39,7 @@ public:
 
     [[nodiscard]] std::string text(std::string_view key) const;
     [[nodiscard]] std::uint64_t id(std::string_view key) const;
+    [[nodiscard]] std::uint64_t sequence(std::string_view key) const;
     [[nodiscard]] bool flag(std::string_view key) const;
     [[nodiscard]] int integer(std::string_view key) const;
     [[nodiscard]] double number(std::string_view key) const;

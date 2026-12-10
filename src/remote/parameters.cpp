@@ -56,8 +56,16 @@ std::string Parameters::text(std::string_view key) const
 
 std::uint64_t Parameters::id(std::string_view key) const
 {
+    const auto value = sequence(key);
+    if (!value)
+        throw InvalidParameters{};
+    return value;
+}
+
+std::uint64_t Parameters::sequence(std::string_view key) const
+{
     const auto value = decimal_id(text(key));
-    if (!value || !*value)
+    if (!value)
         throw InvalidParameters{};
     return *value;
 }

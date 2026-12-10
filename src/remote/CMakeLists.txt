@@ -118,6 +118,9 @@ if(TARGET wiola_player_control)
         dispatcher.cpp
         endpoint.cpp
         preset_values.cpp
+        playback_values.cpp
+        queue_values.cpp
+        summary_text.cpp
     )
 
     add_library(wiola::remote_control ALIAS wiola_remote_control)
@@ -141,6 +144,7 @@ if(WIOLA_BUILD_TESTS)
             remote_dispatcher_test
             tests/dispatcher_test.cpp
             tests/preset_query_test.cpp
+            tests/queue_query_test.cpp
         )
 
         target_include_directories(
