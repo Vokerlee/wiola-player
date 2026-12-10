@@ -23,6 +23,7 @@
 
 #include <allocation_failure.hpp>
 #include <app/control/tests/support.hpp>
+#include <wiola/app/playback/equalizer_control.hpp>
 
 #include <future>
 #include <thread>
@@ -142,6 +143,26 @@ TEST_F(RemoteEndpoint, NativeNavigationRetainsDuplicateSuppression)
     EXPECT_EQ(playback.snapshot().track.label(), "Second");
     EXPECT_EQ(call(*client, 1, "player.next"), first);
     EXPECT_EQ(playback.snapshot().track.label(), "Second");
+}
+
+TEST_F(RemoteEndpoint, WireClientCanDiscoverAndSelectNativePresets)
+{
+    app::EqualizerControl equalizer{playback, settings};
+    ASSERT_TRUE(equalizer.load_preset({}));
+    player->bind_equalizer(equalizer.handle());
+    auto client = connect();
+
+    const auto catalog = call(*client, 1, "equalizer.presets").at("result");
+    const auto& presets = catalog.at("presets").as_array();
+    ASSERT_GT(presets.size(), 1);
+    const auto selected = presets.back().at("id");
+
+    const auto applied = call(*client, 2, "equalizer.apply",
+        {
+            {"id", selected}
+    });
+    ASSERT_TRUE(applied.as_object().contains("result"));
+    EXPECT_EQ(call(*client, 3, "equalizer.state").at("result").at("matched"), selected);
 }
 
 TEST_F(RemoteEndpoint, SubscriptionIsValidatedAndPublishesOwnedPlaybackState)

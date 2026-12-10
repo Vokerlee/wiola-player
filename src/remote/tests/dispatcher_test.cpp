@@ -1,6 +1,5 @@
-#include "dispatcher.hpp"
+#include "dispatch_support.hpp"
 
-#include <app/control/tests/support.hpp>
 #include <wiola/app/playback/equalizer_control.hpp>
 
 #include <limits>
@@ -8,21 +7,7 @@
 namespace wiola::remote {
 namespace {
 
-class RemoteDispatch : public app::test::PlayerControlTest {
-protected:
-    app::PlayerControl player{playback, volume};
-
-    boost::json::value call(std::string method, std::string_view parameters)
-    {
-        return call(std::move(method), boost::json::parse(parameters).as_object());
-    }
-
-    boost::json::value call(std::string method, boost::json::object parameters = {})
-    {
-        return boost::json::parse(dispatch(player.handle(),
-            {1, std::move(method), std::move(parameters)}));
-    }
-};
+using test::RemoteDispatch;
 
 TEST_F(RemoteDispatch, StateAndExplicitTransportUseTheNativeOwner)
 {

@@ -113,7 +113,12 @@ endif()
 wiola_apply_build_controls(wiola_control_websocket)
 
 if(TARGET wiola_player_control)
-    add_library(wiola_remote_control dispatcher.cpp endpoint.cpp)
+    add_library(
+        wiola_remote_control
+        dispatcher.cpp
+        endpoint.cpp
+        preset_values.cpp
+    )
 
     add_library(wiola::remote_control ALIAS wiola_remote_control)
 
@@ -132,7 +137,11 @@ endif()
 
 if(WIOLA_BUILD_TESTS)
     if(TARGET wiola_remote_control)
-        add_executable(remote_dispatcher_test tests/dispatcher_test.cpp)
+        add_executable(
+            remote_dispatcher_test
+            tests/dispatcher_test.cpp
+            tests/preset_query_test.cpp
+        )
 
         target_include_directories(
             remote_dispatcher_test

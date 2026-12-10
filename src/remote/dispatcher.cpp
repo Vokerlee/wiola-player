@@ -20,12 +20,22 @@
 
 #include "dispatcher.hpp"
 #include "parameters.hpp"
+#include "preset_values.hpp"
 
 #include <array>
 #include <utility>
 
 namespace wiola::remote {
 namespace {
+
+template<typename Value>
+Value query_value(app::ControlQuery<Value> result)
+{
+    if (const auto* error = std::get_if<app::ControlError>(&result))
+        throw *error;
+
+    return std::get<Value>(std::move(result));
+}
 
 boost::json::value occurrence(std::optional<engine::QueueEntryId> id)
 {
@@ -101,6 +111,14 @@ boost::json::value execute(app::PlayerControl& player, const Request& request)
     if (name == "equalizer.enabled") {
         const Parameters parameters{values, {"enabled"}};
         return effect_value(player.set_equalizer_enabled(parameters.flag("enabled")));
+    }
+    if (name == "equalizer.presets") {
+        const Parameters parameters{values, {}};
+        return preset_value(query_value(player.preset_catalog()));
+    }
+    if (name == "equalizer.state") {
+        const Parameters parameters{values, {}};
+        return preset_value(query_value(player.preset_state()));
     }
     if (name == "equalizer.apply") {
         const Parameters parameters{values, {"id"}};
